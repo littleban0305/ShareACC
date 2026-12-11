@@ -1,0 +1,134 @@
+/* ShareACC 月租帳單（v1.3） */
+
+.bills-layout[hidden],
+#bills-guest[hidden],
+#bills-not-tenant[hidden] {
+  display: none !important;
+}
+
+.bills-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.bills-layout > .account-favorites:last-child { grid-column: 1 / -1; }
+
+.bills-summary-card {
+  display: grid;
+  gap: 6px;
+  border-left: 3px solid #50dbc5;
+}
+
+.bills-summary-card[data-status="due"] { border-left-color: #f1c35b; }
+.bills-summary-card[data-status="late"] { border-left-color: #ff9f5b; }
+.bills-summary-card[data-status="overdue"] { border-left-color: #ff6b6b; }
+
+.bills-total {
+  color: #e9eff1;
+  font-size: 32px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.bills-id-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bills-id-row code {
+  padding: 6px 10px;
+  color: #e9eff1;
+  font-size: 13px;
+  word-break: break-all;
+  background: #151f25;
+  border-radius: 8px;
+  user-select: all;
+}
+
+/* 卡片左邊的顏色 */
+.bill-card.bill-due,
+.rental-card.bill-due { border-left-color: #f1c35b; }
+.bill-card.bill-late,
+.rental-card.bill-late { border-left-color: #ff9f5b; }
+.bill-card.bill-overdue,
+.rental-card.bill-overdue { border-left-color: #ff6b6b; }
+.bill-card.bill-paid,
+.rental-card.bill-paid { border-left-color: #50dbc5; }
+.rental-card.bill-ended { border-left-color: #5d6b72; opacity: .75; }
+
+.bill-status-due { color: #f1c35b; background: rgba(241, 195, 91, .12); }
+.bill-status-late { color: #ffb37a; background: rgba(255, 159, 91, .14); }
+.bill-status-overdue { color: #ff8f8f; background: rgba(255, 107, 107, .14); }
+.bill-status-paid { color: #50dbc5; background: rgba(80, 219, 197, .12); }
+.bill-status-ended { color: #94a0a8; background: #1c2b30; }
+
+.bill-warning { color: #ff8f8f; }
+
+/* 管理頁 */
+.admin-rental-form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #1c2b30;
+}
+
+.admin-rental-form h2 {
+  margin: 0;
+  color: #e9eff1;
+  font-size: 16px;
+}
+
+.admin-rental-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+.bill-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.bill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 10px;
+  background: #10171d;
+  border-radius: 10px;
+}
+
+.bill-row-label {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.bill-row-amount { color: #a5b4b8; }
+
+.bill-row .bill-amount-input { width: 100px; flex: 0 0 auto; }
+.bill-row button { min-height: 36px; }
+
+.bill-history summary {
+  color: #829098;
+  cursor: pointer;
+}
+
+.bill-history[open] summary { margin-bottom: 8px; }
+.bill-history .bill-row { margin-top: 6px; }
+.bill-history .bill-row-amount { flex: 1 1 auto; }
+
+@media (max-width: 720px) {
+  .bills-layout { grid-template-columns: 1fr; }
+  .admin-rental-fields { grid-template-columns: 1fr 1fr; }
+  .admin-rental-fields .admin-field:first-child { grid-column: 1 / -1; }
+}

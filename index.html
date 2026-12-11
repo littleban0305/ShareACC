@@ -16,21 +16,23 @@
     <link rel="stylesheet" href="orders.css?v=3">
     <link rel="stylesheet" href="coupons.css?v=1">
     <link rel="stylesheet" href="wallet.css?v=1">
+    <link rel="stylesheet" href="bills.css?v=1">
     <link rel="stylesheet" href="shop.css?v=9">
     <link rel="stylesheet" href="rules.css?v=1">
     <link rel="stylesheet" href="mobile.css?v=1">
-    <script src="content.js?v=57" defer></script>
+    <script src="content.js?v=58" defer></script>
     <script src="item-details.js?v=3" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="prices.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=5" defer></script>
-    <script src="app.js?v=55" defer></script>
+    <script src="app.js?v=56" defer></script>
     <script src="auth.js?v=28" defer></script>
     <script src="admin.js?v=18" defer></script>
     <script src="orders.js?v=9" defer></script>
     <script src="wallet.js?v=3" defer></script>
     <script src="coupons.js?v=1" defer></script>
+    <script src="bills.js?v=1" defer></script>
     <script src="rules.js?v=1" defer></script>
   </head>
   <body>
@@ -49,6 +51,7 @@
         <a class="nav-link" href="#rules" data-page-link="rules" data-copy="nav.rules"></a>
         <a class="nav-link" id="admin-nav-link" href="#admin" data-page-link="admin" data-copy="nav.admin" hidden></a>
         <a class="nav-link nav-link-mobile nav-link-member" href="#wallet" data-page-link="wallet" data-copy="nav.wallet"></a>
+        <a class="nav-link nav-link-mobile nav-link-member" href="#bills" data-page-link="bills" data-copy="nav.bills"></a>
         <a class="nav-link nav-link-mobile nav-link-member" href="#notifications" data-page-link="notifications" data-copy="nav.notifications"></a>
         <a class="nav-link nav-link-mobile nav-link-member" href="#profile" data-page-link="profile" data-copy="nav.profile"></a>
         <a class="nav-link nav-link-mobile nav-link-member" href="#library" data-page-link="library" data-copy="library.pageTitle"></a>
@@ -226,6 +229,11 @@
               <li><span data-copy="profile.statusInventory"></span><strong id="status-inventory"></strong></li>
             </ul>
             <a class="admin-primary-button profile-status-goto" href="#settings" data-copy="profile.gotoSettings"></a>
+          </section>
+          <section class="account-card profile-bills-card">
+            <div class="account-section-heading"><h2 data-copy="bills.title"></h2></div>
+            <p class="account-sub" id="profile-bills-status"></p>
+            <a class="admin-primary-button profile-status-goto" href="#bills" data-copy="bills.goto"></a>
           </section>
           <section class="account-card profile-coupons-card">
             <div class="account-section-heading"><h2 data-copy="coupons.myTitle"></h2><span id="profile-coupons-count"></span></div>
@@ -492,6 +500,35 @@
         </div>
       </section>
 
+      <section class="page-view section-wrap bills-page" id="page-bills" data-page-view="bills" hidden>
+        <div class="page-heading"><div><h1 data-copy="bills.title"></h1></div></div>
+        <div class="account-guest" id="bills-guest">
+          <p data-copy="bills.loginRequired"></p>
+          <button class="admin-primary-button" id="bills-login" type="button" data-copy="nav.account"></button>
+        </div>
+        <div class="account-guest" id="bills-not-tenant" hidden>
+          <p data-copy="bills.notTenant"></p>
+          <div class="bills-id-row"><code id="bills-my-id"></code><button class="admin-ghost-button" id="bills-copy-id" type="button" data-copy="bills.copyId"></button></div>
+        </div>
+        <div class="bills-layout" id="bills-content" hidden>
+          <section class="account-card bills-summary-card" id="bills-summary-card">
+            <span class="wallet-label" data-copy="bills.dueNow"></span>
+            <strong class="bills-total">NT<span id="bills-total">0</span></strong>
+            <span class="wallet-sub" id="bills-summary-sub"></span>
+          </section>
+          <section class="account-favorites">
+            <div class="account-section-heading"><h2 data-copy="bills.unpaidTitle"></h2></div>
+            <div class="order-list" id="bills-unpaid"></div>
+            <p class="admin-empty" id="bills-unpaid-empty" data-copy="bills.unpaidEmpty" hidden></p>
+          </section>
+          <section class="account-favorites">
+            <div class="account-section-heading"><h2 data-copy="bills.historyTitle"></h2></div>
+            <div class="order-list" id="bills-history"></div>
+            <p class="admin-empty" id="bills-history-empty" data-copy="bills.historyEmpty" hidden></p>
+          </section>
+        </div>
+      </section>
+
       <section class="page-view section-wrap notifications-page" id="page-notifications" data-page-view="notifications" hidden>
         <div class="page-heading notifications-heading">
           <div><h1 data-copy="notifications.title"></h1></div>
@@ -530,6 +567,7 @@
           <button class="admin-tab" id="admin-tab-create" type="button" role="tab" aria-selected="false" aria-controls="admin-create-panel" data-admin-tab="create" data-copy="admin.tabCreate"></button>
           <button class="admin-tab" id="admin-tab-orders" type="button" role="tab" aria-selected="false" aria-controls="admin-orders-panel" data-admin-tab="orders"><span data-copy="admin.tabOrders"></span><span class="admin-tab-badge" id="admin-orders-badge" hidden>0</span></button>
           <button class="admin-tab" id="admin-tab-topups" type="button" role="tab" aria-selected="false" aria-controls="admin-topups-panel" data-admin-tab="topups"><span data-copy="wallet.adminTab"></span><span class="admin-tab-badge" id="admin-topups-badge" hidden>0</span></button>
+          <button class="admin-tab" id="admin-tab-bills" type="button" role="tab" aria-selected="false" aria-controls="admin-bills-panel" data-admin-tab="bills"><span data-copy="bills.adminTab"></span><span class="admin-tab-badge" id="admin-bills-badge" hidden>0</span></button>
           <button class="admin-tab" id="admin-tab-coupons" type="button" role="tab" aria-selected="false" aria-controls="admin-coupons-panel" data-admin-tab="coupons" data-copy="coupons.adminTab"></button>
           <button class="admin-tab" id="admin-tab-faq" type="button" role="tab" aria-selected="false" aria-controls="admin-faq-panel" data-admin-tab="faq" data-copy="admin.tabFaq"></button>
         </div>
@@ -646,6 +684,25 @@
           </div>
           <div class="order-list" id="admin-topup-list"></div>
           <p class="admin-empty" id="admin-topup-empty" data-copy="wallet.adminEmpty" hidden></p>
+        </section>
+        <section class="admin-card admin-bills-panel" id="admin-bills-panel" role="tabpanel" aria-labelledby="admin-tab-bills" hidden>
+          <form class="admin-rental-form" id="admin-rental-form" novalidate>
+            <h2 data-copy="bills.adminAddTitle"></h2>
+            <div class="admin-rental-fields">
+              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldUid"></span><input id="rental-uid" type="text" maxlength="128" autocomplete="off" spellcheck="false"></label>
+              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldName"></span><input id="rental-name" type="text" maxlength="30" autocomplete="off"></label>
+              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldStart"></span><input id="rental-start" type="month"></label>
+              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldFirstBill"></span><input id="rental-first-bill" type="month"></label>
+              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldRent"></span><input id="rental-rent" type="number" min="0" step="1" inputmode="numeric" value="100"></label>
+            </div>
+            <div class="account-form-footer">
+              <p class="account-status" id="rental-status" role="status" aria-live="polite"></p>
+              <button class="admin-primary-button" id="rental-submit" type="submit" data-copy="bills.adminSave"></button>
+            </div>
+          </form>
+          <div class="admin-toolbar"><span class="admin-count" id="admin-bills-count"></span></div>
+          <div class="order-list" id="admin-rental-list"></div>
+          <p class="admin-empty" id="admin-rental-empty" data-copy="bills.adminEmpty" hidden></p>
         </section>
         <section class="admin-card admin-coupons-panel" id="admin-coupons-panel" role="tabpanel" aria-labelledby="admin-tab-coupons" hidden>
           <form class="admin-coupon-form" id="admin-coupon-form" novalidate>

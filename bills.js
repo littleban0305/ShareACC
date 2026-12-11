@@ -1,0 +1,602 @@
+// 月租帳單（ShareACC v1.3）
+//   rentals/{uid}：租戶資料（管理員在管理頁「帳單」新增）
+//   bills/{uid}_{YYYY-MM}：繳費紀錄（管理員按「已收款」時建立）
+// 網站沒有自己的伺服器，所以帳單不用另外「產生」：
+//   從租戶的第一期帳單月算到這個月，每個月沒有繳費紀錄就是未繳，
+//   逾期天數和滯納金都在打開網頁時用台灣日期現算。
+// 帳單通知：管理員打開網站時，自動幫還沒收到通知的租戶發通知（出帳、逾期、逾期超過 14 天）。
+// 之後做「點數自動發放」時，可以接 elobillpaid 事件或 bills 文件的 onTime 欄位。
+(() => {
+  const text = window.eloText;
+  const $ = (selector) => document.querySelector(selector);
+
+  // 合約第二條
+  const DEFAULT_RENT = 100;
+  const GRACE_LAST_DAY = 7; // 每月 1～7 號繳
+  const LATE_FEE_PER_DAY = 5;
+  const SUSPEND_AFTER_DAYS = 14; // 逾期超過 14 天可停權
+  const MAX_SENT_NOTICES = 60;
+  const MONTH_PATTERN = /^20\d{2}-(0[1-9]|1[0-2])$/;
+
+  let currentUser = null;
+  let isAdmin = false;
+  let adminVerified = false;
+  let listeners = [];
+  let myRental = null;
+  let myRentalLoaded = false;
+  let myBills = [];
+  let adminRentals = [];
+  let adminBills = [];
+  let adminRentalsLoaded = false;
+  let adminBillsLoaded = false;
+  let noticesRunning = false;
+  const confirmTimers = new WeakMap();
+
+  const db = () => window.eloFirebaseDb || null;
+  const toast = (message) => window.eloApp?.showToast(message);
+  const canAdmin = () => isAdmin && adminVerified && Boolean(db());
+
+  // ---------- 日期（一律用台灣時間） ----------
+
+  const taipeiFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
+
+  function todayYmd(ms = Date.now()) {
+    return taipeiFormat.format(new Date(ms)); // 2026-12-11
+  }
+
+  function monthOf(ymd) {
+    return ymd.slice(0, 7);
+  }
+
+  function dayNumber(ymd) {
+    const [year, month, day] = ymd.split("-").map(Number);
+    return Math.round(Date.UTC(year, month - 1, day) / 86400000);
+  }
+
+  function addMonths(month, count) {
+    const [year, mon] = month.split("-").map(Number);
+    const index = year * 12 + (mon - 1) + count;
+    return `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, "0")}`;
+  }
+
+  function monthLabel(month) {
+    const [year, mon] = month.split("-").map(Number);
+    return text("bills.monthLabel", { year, month: mon });
+  }
+
+  function dateLabel(ymd) {
+    const [, mon, day] = ymd.split("-").map(Number);
+    return `${mon}/${day}`;
+  }
+
+  function graceEnd(month) {
+    return `${month}-${String(GRACE_LAST_DAY).padStart(2, "0")}`;
+  }
+
+  function lateDaysFor(month, ymd) {
+    return Math.max(0, dayNumber(ymd) - dayNumber(graceEnd(month)));
+  }
+
+  // ---------- 帳單計算 ----------
+
+  function rentOf(rental) {
+    const rent = Number(rental?.rent);
+    return Number.isInteger(rent) && rent >= 0 ? rent : DEFAULT_RENT;
+  }
+
+  function firstBillMonth(rental) {
+    return MONTH_PATTERN.test(rental.firstBillMonth || "") ? rental.firstBillMonth : addMonths(rental.startMonth, 1);
+  }
+
+  function lastBillMonth(rental, today) {
+    const current = monthOf(today);
+    return MONTH_PATTERN.test(rental.endMonth || "") && rental.endMonth < current ? rental.endMonth : current;
+  }
+
+  // 一個月的帳單狀態：paid（已繳）、due（寬限期內）、late（逾期）、overdue（逾期超過 14 天）
+  function billFor(rental, month, paidRecord, today) {
+    const rent = rentOf(rental);
+    if (paidRecord) return { month, rent, status: "paid", record: paidRecord };
+    const lateDays = lateDaysFor(month, today);
+    const lateFee = lateDays * LATE_FEE_PER_DAY;
+    const status = lateDays === 0 ? "due" : lateDays > SUSPEND_AFTER_DAYS ? "overdue" : "late";
+    return { month, rent, lateDays, lateFee, total: rent + lateFee, status };
+  }
+
+  function billsFor(rental, records, today = todayYmd()) {
+    if (!rental || !MONTH_PATTERN.test(rental.startMonth || "")) return [];
+    const paid = new Map(records.filter((record) => record.uid === rental.uid).map((record) => [record.month, record]));
+    const result = [];
+    const last = lastBillMonth(rental, today);
+    for (let month = firstBillMonth(rental); month <= last && result.length < 120; month = addMonths(month, 1)) {
+      result.push(billFor(rental, month, paid.get(month), today));
+    }
+    return result;
+  }
+
+  const STATUS_RANK = { overdue: 3, late: 2, due: 1, paid: 0 };
+
+  function worstStatus(bills) {
+    return bills.reduce((worst, bill) => STATUS_RANK[bill.status] > STATUS_RANK[worst] ? bill.status : worst, "paid");
+  }
+
+  function statusText(bill) {
+    if (bill.status === "due") return text("bills.statusDue", { date: dateLabel(graceEnd(bill.month)) });
+    if (bill.status === "late") return text("bills.statusLate", { days: bill.lateDays });
+    if (bill.status === "overdue") return text("bills.statusOverdue", { days: bill.lateDays });
+    return text("bills.statusPaid");
+  }
+
+  function amountText(bill) {
+    return bill.lateFee > 0
+      ? text("bills.amountWithFee", { rent: bill.rent, days: bill.lateDays, fee: bill.lateFee, total: bill.total })
+      : text("bills.amount", { rent: bill.rent });
+  }
+
+  // ---------- 共用 ----------
+
+  function element(tag, className, content) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (content !== undefined) node.textContent = content;
+    return node;
+  }
+
+  function shortId(id) {
+    return String(id).slice(-6).toUpperCase();
+  }
+
+  function armConfirm(button, resetText) {
+    if (button.classList.contains("is-confirming")) {
+      window.clearTimeout(confirmTimers.get(button));
+      return true;
+    }
+    button.classList.add("is-confirming");
+    button.textContent = text("bills.confirm");
+    confirmTimers.set(button, window.setTimeout(() => {
+      button.classList.remove("is-confirming");
+      button.textContent = resetText;
+    }, 3000));
+    return false;
+  }
+
+  async function notify(to, title, body, refId) {
+    await window.eloOrders.notify(to, title, body, "#bills", refId);
+  }
+
+  function billCard(bill, mode) {
+    const card = element("article", `order-card bill-card bill-${bill.status}`);
+    card.dataset.month = bill.month;
+    const head = element("div", "order-head");
+    head.append(
+      element("strong", "order-number", monthLabel(bill.month)),
+      element("span", `order-status bill-status-${bill.status}`, statusText(bill))
+    );
+    card.append(head);
+    if (bill.status === "paid") {
+      const record = bill.record;
+      card.append(element("div", "order-totals", text(record.onTime ? "bills.paidLineOnTime" : "bills.paidLineLate", {
+        amount: Number(record.amount || 0).toLocaleString(), date: dateLabel(record.paidDate || todayYmd(record.paidAt)), days: record.lateDays || 0
+      })));
+    } else {
+      const totals = element("div", "order-totals");
+      totals.append(element("strong", "", amountText(bill)));
+      card.append(totals);
+      if (mode === "user" && bill.status === "overdue") card.append(element("p", "order-note bill-warning", text("bills.overdueWarning")));
+    }
+    return card;
+  }
+
+  // ---------- 租戶：帳單頁、個人頁小卡 ----------
+
+  function renderMine() {
+    const signedIn = Boolean(currentUser);
+    $("#bills-guest").hidden = signedIn;
+    $("#bills-not-tenant").hidden = !signedIn || !myRentalLoaded || Boolean(myRental);
+    $("#bills-content").hidden = !signedIn || !myRental;
+    $("#bills-my-id").textContent = currentUser?.uid || "";
+    const profileStatus = $("#profile-bills-status");
+    if (!signedIn) return;
+    if (!myRentalLoaded) {
+      profileStatus.textContent = "";
+      return;
+    }
+    if (!myRental) {
+      profileStatus.textContent = text("bills.profileNotTenant");
+      return;
+    }
+
+    const today = todayYmd();
+    const all = billsFor(myRental, myBills, today);
+    const unpaid = all.filter((bill) => bill.status !== "paid");
+    const total = unpaid.reduce((sum, bill) => sum + bill.total, 0);
+    $("#bills-total").textContent = total.toLocaleString();
+
+    const current = monthOf(today);
+    const ended = MONTH_PATTERN.test(myRental.endMonth || "") && myRental.endMonth < current;
+    let sub;
+    if (unpaid.length) sub = text("bills.subUnpaid", { count: unpaid.length });
+    else if (ended) sub = text("bills.subEnded");
+    else if (current < firstBillMonth(myRental)) sub = text(current === myRental.startMonth ? "bills.subTrial" : "bills.subNext", { month: monthLabel(firstBillMonth(myRental)) });
+    else sub = text("bills.subNext", { month: monthLabel(addMonths(current, 1)) });
+    $("#bills-summary-sub").textContent = sub;
+    $("#bills-summary-card").dataset.status = worstStatus(unpaid);
+
+    $("#bills-unpaid").replaceChildren(...unpaid.reverse().map((bill) => billCard(bill, "user")));
+    $("#bills-unpaid-empty").hidden = unpaid.length > 0;
+    const paid = all.filter((bill) => bill.status === "paid").reverse();
+    $("#bills-history").replaceChildren(...paid.map((bill) => billCard(bill, "user")));
+    $("#bills-history-empty").hidden = paid.length > 0;
+
+    profileStatus.textContent = unpaid.length ? text("bills.profileUnpaid", { total: total.toLocaleString() }) : sub;
+  }
+
+  $("#bills-login").addEventListener("click", () => $("#profile-shortcut")?.click());
+  $("#bills-copy-id").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(currentUser?.uid || "");
+      toast(text("bills.copied"));
+    } catch {
+      toast(text("bills.copyFailed"));
+    }
+  });
+
+  // ---------- 管理員：租戶清單 ----------
+
+  const rentalForm = $("#admin-rental-form");
+  const rentalStatus = $("#rental-status");
+
+  function setRentalStatus(key, kind, values) {
+    rentalStatus.textContent = key ? text(key, values) : "";
+    rentalStatus.dataset.kind = kind || "";
+  }
+
+  function resetRentalForm() {
+    rentalForm.reset();
+    const current = monthOf(todayYmd());
+    $("#rental-start").value = current;
+    $("#rental-first-bill").value = addMonths(current, 1);
+    $("#rental-rent").value = String(DEFAULT_RENT);
+    $("#rental-uid").readOnly = false;
+  }
+
+  $("#rental-start").addEventListener("change", () => {
+    if (MONTH_PATTERN.test($("#rental-start").value)) $("#rental-first-bill").value = addMonths($("#rental-start").value, 1);
+  });
+
+  rentalForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!canAdmin()) return;
+    const uid = $("#rental-uid").value.trim();
+    const name = $("#rental-name").value.trim();
+    const startMonth = $("#rental-start").value;
+    const firstBill = $("#rental-first-bill").value;
+    const rent = Number($("#rental-rent").value);
+    if (!/^[A-Za-z0-9]{10,128}$/.test(uid)) return setRentalStatus("bills.errorUid", "error");
+    if (!name) return setRentalStatus("bills.errorName", "error");
+    if (!MONTH_PATTERN.test(startMonth) || !MONTH_PATTERN.test(firstBill) || firstBill <= startMonth) return setRentalStatus("bills.errorMonth", "error");
+    if (!Number.isInteger(rent) || rent < 0 || rent > 100000) return setRentalStatus("bills.errorRent", "error");
+    const submit = $("#rental-submit");
+    submit.disabled = true;
+    setRentalStatus("bills.saving", "info");
+    try {
+      const reference = db().collection("rentals").doc(uid);
+      const existing = adminRentals.find((rental) => rental.uid === uid);
+      const now = Date.now();
+      if (existing) {
+        await reference.update({ name: name.slice(0, 30), startMonth, firstBillMonth: firstBill, rent, updatedAt: now });
+      } else {
+        await reference.set({ uid, name: name.slice(0, 30), startMonth, firstBillMonth: firstBill, endMonth: "", rent, sentNotices: [], createdAt: now, updatedAt: now });
+      }
+      resetRentalForm();
+      setRentalStatus(existing ? "bills.updated" : "bills.added", "success", { name });
+    } catch (error) {
+      setRentalStatus("bills.saveError", "error", { message: error.message });
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  function rentalCard(rental, bills, today) {
+    const unpaid = bills.filter((bill) => bill.status !== "paid");
+    const worst = worstStatus(unpaid);
+    const current = monthOf(today);
+    const ended = MONTH_PATTERN.test(rental.endMonth || "");
+    const card = element("article", `order-card rental-card bill-${ended && !unpaid.length ? "ended" : worst}`);
+    card.dataset.uid = rental.uid;
+
+    const head = element("div", "order-head");
+    head.append(element("strong", "order-number", rental.name || shortId(rental.uid)));
+    if (unpaid.length) head.append(element("span", `order-status bill-status-${worst}`, text(worst === "overdue" ? "bills.tagOverdue" : "bills.tagUnpaid", { count: unpaid.length })));
+    else head.append(element("span", `order-status bill-status-${ended ? "ended" : "paid"}`, text(ended ? "bills.tagEnded" : "bills.tagClear")));
+    head.append(element("span", "order-time", `ID …${shortId(rental.uid)}`));
+    card.append(head);
+
+    const info = [text("bills.infoStart", { month: monthLabel(rental.startMonth) }), text("bills.infoRent", { rent: rentOf(rental) })];
+    if (current === rental.startMonth) info.push(text("bills.infoTrial"));
+    if (ended) info.push(text("bills.infoEnded", { month: monthLabel(rental.endMonth) }));
+    card.append(element("div", "order-buyer", info.join(" · ")));
+
+    if (unpaid.length) {
+      const rows = element("div", "bill-rows");
+      unpaid.forEach((bill) => {
+        const row = element("div", `bill-row bill-${bill.status}`);
+        row.dataset.month = bill.month;
+        const label = element("div", "bill-row-label");
+        label.append(element("strong", "", monthLabel(bill.month)), element("span", `order-status bill-status-${bill.status}`, statusText(bill)), element("span", "bill-row-amount", amountText(bill)));
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0";
+        input.step = "1";
+        input.inputMode = "numeric";
+        input.className = "order-admin-note-input bill-amount-input";
+        input.value = String(bill.total);
+        input.setAttribute("aria-label", text("bills.amountAria", { month: monthLabel(bill.month) }));
+        const button = element("button", "admin-primary-button", text("bills.markPaid"));
+        button.type = "button";
+        button.dataset.billAction = "paid";
+        row.append(label, input, button);
+        rows.append(row);
+      });
+      card.append(rows);
+    }
+
+    const paid = bills.filter((bill) => bill.status === "paid").reverse();
+    if (paid.length) {
+      const details = element("details", "bill-history");
+      details.append(element("summary", "", text("bills.historyCount", { count: paid.length })));
+      paid.forEach((bill) => {
+        const row = element("div", "bill-row bill-paid");
+        row.dataset.month = bill.month;
+        const record = bill.record;
+        row.append(
+          element("strong", "", monthLabel(bill.month)),
+          element("span", "bill-row-amount", text(record.onTime ? "bills.paidLineOnTime" : "bills.paidLineLate", {
+            amount: Number(record.amount || 0).toLocaleString(), date: dateLabel(record.paidDate || todayYmd(record.paidAt)), days: record.lateDays || 0
+          }))
+        );
+        const undo = element("button", "admin-faq-delete", text("bills.undoPaid"));
+        undo.type = "button";
+        undo.dataset.billAction = "undo";
+        row.append(undo);
+        details.append(row);
+      });
+      card.append(details);
+    }
+
+    const actions = element("div", "order-actions");
+    const edit = element("button", "admin-ghost-button", text("bills.edit"));
+    edit.type = "button";
+    edit.dataset.rentalAction = "edit";
+    const end = element("button", "admin-ghost-button", text(ended ? "bills.resume" : "bills.end"));
+    end.type = "button";
+    end.dataset.rentalAction = ended ? "resume" : "end";
+    const remove = element("button", "admin-faq-delete", text("bills.remove"));
+    remove.type = "button";
+    remove.dataset.rentalAction = "remove";
+    const status = element("span", "order-action-status");
+    status.setAttribute("role", "status");
+    actions.append(edit, end, remove, status);
+    card.append(actions);
+    return card;
+  }
+
+  function renderAdmin() {
+    if (!canAdmin()) return;
+    const list = $("#admin-rental-list");
+    if (list.contains(document.activeElement) && document.activeElement.matches("input")) return;
+    const today = todayYmd();
+    const entries = adminRentals.map((rental) => {
+      const bills = billsFor(rental, adminBills, today);
+      const unpaid = bills.filter((bill) => bill.status !== "paid");
+      return { rental, bills, unpaidCount: unpaid.length, rank: STATUS_RANK[worstStatus(unpaid)], ended: Boolean(rental.endMonth) };
+    }).sort((a, b) => (a.ended - b.ended) || (b.rank - a.rank) || String(a.rental.name).localeCompare(String(b.rental.name), "zh-Hant"));
+    list.replaceChildren(...entries.map((entry) => rentalCard(entry.rental, entry.bills, today)));
+    $("#admin-rental-empty").hidden = entries.length > 0;
+    $("#admin-bills-count").textContent = text("bills.adminCount", { total: entries.length });
+    const owing = entries.filter((entry) => entry.unpaidCount > 0).length;
+    $("#admin-bills-badge").textContent = owing;
+    $("#admin-bills-badge").hidden = owing === 0;
+  }
+
+  $("#admin-rental-list").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-bill-action], [data-rental-action]");
+    if (!button || !canAdmin()) return;
+    const card = button.closest(".rental-card");
+    const rental = adminRentals.find((item) => item.uid === card.dataset.uid);
+    if (!rental) return;
+    const status = card.querySelector(".order-action-status");
+    const fail = (message) => {
+      status.textContent = message;
+      status.dataset.kind = "error";
+      button.disabled = false;
+    };
+
+    const rentalAction = button.dataset.rentalAction;
+    if (rentalAction === "edit") {
+      $("#rental-uid").value = rental.uid;
+      $("#rental-uid").readOnly = true;
+      $("#rental-name").value = rental.name || "";
+      $("#rental-start").value = rental.startMonth;
+      $("#rental-first-bill").value = firstBillMonth(rental);
+      $("#rental-rent").value = String(rentOf(rental));
+      setRentalStatus("bills.editing", "info", { name: rental.name });
+      rentalForm.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    const billAction = button.dataset.billAction;
+    const row = button.closest(".bill-row");
+    let amount = 0;
+    if (billAction === "paid") {
+      amount = Number(row.querySelector(".bill-amount-input").value.trim());
+      if (!Number.isInteger(amount) || amount < 0 || amount > 100000) {
+        status.textContent = text("bills.amountInvalid");
+        status.dataset.kind = "error";
+        return;
+      }
+    }
+    // 結束租借、刪除、已收款、撤銷都要按兩下確認
+    if (rentalAction !== "resume" && !armConfirm(button, button.textContent)) return;
+
+    button.disabled = true;
+    status.textContent = text("bills.saving");
+    status.dataset.kind = "info";
+    const rentalReference = db().collection("rentals").doc(rental.uid);
+    try {
+      if (rentalAction === "end") {
+        await rentalReference.update({ endMonth: monthOf(todayYmd()), updatedAt: Date.now() });
+        return;
+      }
+      if (rentalAction === "resume") {
+        await rentalReference.update({ endMonth: "", updatedAt: Date.now() });
+        return;
+      }
+      if (rentalAction === "remove") {
+        await rentalReference.delete();
+        return;
+      }
+
+      const month = row.dataset.month;
+      const billReference = db().collection("bills").doc(`${rental.uid}_${month}`);
+      if (billAction === "undo") {
+        await billReference.delete();
+        return;
+      }
+
+      // 已收款
+      const now = Date.now();
+      const paidDate = todayYmd(now);
+      const lateDays = lateDaysFor(month, paidDate);
+      const record = {
+        uid: rental.uid,
+        name: String(rental.name || "").slice(0, 30),
+        month,
+        rent: rentOf(rental),
+        lateDays,
+        lateFee: lateDays * LATE_FEE_PER_DAY,
+        amount,
+        onTime: lateDays === 0, // 點數獎勵（準時 30 點）之後看這個
+        paidAt: now,
+        paidDate,
+        createdAt: now
+      };
+      await billReference.set(record);
+      await notify(rental.uid, text("bills.notifyPaidTitle", { month: monthLabel(month) }), text("bills.notifyPaidBody", { amount: amount.toLocaleString() }), billReference.id);
+      window.dispatchEvent(new CustomEvent("elobillpaid", { detail: { id: billReference.id, ...record } }));
+    } catch (error) {
+      fail(text("bills.saveError", { message: error.message }));
+    }
+  });
+
+  // ---------- 管理員打開網站時自動發帳單通知 ----------
+
+  const NOTICE_RANK = { bill: 1, late: 2, overdue: 3 };
+
+  async function sendNotices() {
+    if (noticesRunning || !canAdmin() || !adminRentalsLoaded || !adminBillsLoaded || !window.eloOrders?.notify) return;
+    noticesRunning = true;
+    try {
+      const today = todayYmd();
+      for (const rental of adminRentals) {
+        const sent = Array.isArray(rental.sentNotices) ? rental.sentNotices : [];
+        const newKeys = [];
+        for (const bill of billsFor(rental, adminBills, today)) {
+          if (bill.status === "paid") continue;
+          const kind = bill.status === "overdue" ? "overdue" : bill.status === "late" ? "late" : "bill";
+          if (sent.includes(`${bill.month}:${kind}`)) continue;
+          const values = { month: monthLabel(bill.month), rent: bill.rent, date: dateLabel(graceEnd(bill.month)), days: bill.lateDays, total: bill.total };
+          await notify(rental.uid, text(`bills.notify_${kind}_title`, values), text(`bills.notify_${kind}_body`, values), `${rental.uid}_${bill.month}`);
+          // 一次只發最嚴重的那則，比它輕的當作已發過
+          Object.keys(NOTICE_RANK).filter((name) => NOTICE_RANK[name] <= NOTICE_RANK[kind]).forEach((name) => newKeys.push(`${bill.month}:${name}`));
+        }
+        if (newKeys.length) {
+          const merged = [...new Set([...sent, ...newKeys])].slice(-MAX_SENT_NOTICES);
+          await db().collection("rentals").doc(rental.uid).update({ sentNotices: merged, updatedAt: Date.now() });
+        }
+      }
+    } catch (error) {
+      console.warn("Bill notices failed:", error);
+    } finally {
+      noticesRunning = false;
+    }
+  }
+
+  // ---------- Listeners ----------
+
+  function stopListeners() {
+    listeners.forEach((stop) => { if (typeof stop === "function") stop(); });
+    listeners = [];
+    myRental = null;
+    myRentalLoaded = false;
+    myBills = [];
+    adminRentals = [];
+    adminBills = [];
+    adminRentalsLoaded = false;
+    adminBillsLoaded = false;
+  }
+
+  function startListeners() {
+    stopListeners();
+    renderMine();
+    if (!currentUser || !db()) return;
+    const uid = currentUser.uid;
+    listeners.push(db().collection("rentals").doc(uid).onSnapshot((snapshot) => {
+      myRental = snapshot.exists ? { uid, ...snapshot.data() } : null;
+      myRentalLoaded = true;
+      renderMine();
+    }, (error) => console.warn("Rental unavailable:", error)));
+    listeners.push(db().collection("bills").where("uid", "==", uid).onSnapshot((snapshot) => {
+      const next = [];
+      snapshot.forEach((document) => next.push({ id: document.id, ...document.data() }));
+      myBills = next;
+      renderMine();
+    }, (error) => console.warn("Bills unavailable:", error)));
+    if (canAdmin()) {
+      resetRentalForm();
+      listeners.push(db().collection("rentals").onSnapshot((snapshot) => {
+        const next = [];
+        snapshot.forEach((document) => next.push({ uid: document.id, ...document.data() }));
+        adminRentals = next;
+        adminRentalsLoaded = true;
+        renderAdmin();
+        sendNotices();
+      }, (error) => console.warn("Admin rentals unavailable:", error)));
+      listeners.push(db().collection("bills").onSnapshot((snapshot) => {
+        const next = [];
+        snapshot.forEach((document) => next.push({ id: document.id, ...document.data() }));
+        adminBills = next;
+        adminBillsLoaded = true;
+        renderAdmin();
+        sendNotices();
+      }, (error) => console.warn("Admin bills unavailable:", error)));
+    }
+  }
+
+  window.addEventListener("eloauthchange", (event) => {
+    const detail = event.detail || {};
+    const nextUser = detail.user || null;
+    const changed = nextUser?.uid !== currentUser?.uid || Boolean(detail.isAdmin) !== isAdmin || Boolean(detail.emailVerified) !== adminVerified;
+    currentUser = nextUser;
+    isAdmin = Boolean(detail.isAdmin);
+    adminVerified = Boolean(detail.emailVerified);
+    if (changed) startListeners();
+    else renderMine();
+  });
+
+  window.addEventListener("elofirebaseready", () => { if (currentUser) startListeners(); });
+  window.addEventListener("elopagechange", (event) => {
+    const page = event.detail?.page;
+    if (page === "bills" || page === "profile") renderMine();
+    if (page === "admin") renderAdmin();
+  });
+  // 跨日、從背景切回來時重算逾期天數，管理員順便補發通知
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    renderMine();
+    renderAdmin();
+    sendNotices();
+  });
+
+  window.eloBills = { billsFor, todayYmd, lateDaysFor };
+  renderMine();
+})();

@@ -437,6 +437,47 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // ---------- 月租帳單（v1.3） ----------
+    function validMonth(value) {
+      return value is string && value.matches("^20[0-9]{2}-(0[1-9]|1[0-2])$");
+    }
+
+    function validRental(data, userId) {
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
+        && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
+        && data.uid == userId
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 30
+        && validMonth(data.startMonth)
+        && validMonth(data.firstBillMonth) && data.firstBillMonth > data.startMonth
+        && (data.endMonth == "" || validMonth(data.endMonth))
+        && data.rent is int && data.rent >= 0 && data.rent <= 100000
+        && data.sentNotices is list && data.sentNotices.size() <= 60
+        && data.createdAt is int && data.updatedAt is int;
+    }
+
+    match /rentals/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create, update: if isAdmin() && validRental(request.resource.data, userId);
+      allow delete: if isAdmin();
+    }
+
+    match /bills/{billId} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["uid", "name", "month", "rent", "lateDays", "lateFee", "amount", "onTime", "paidAt", "paidDate", "createdAt"])
+        && request.resource.data.keys().hasAll(["uid", "name", "month", "rent", "lateDays", "lateFee", "amount", "onTime", "paidAt", "paidDate", "createdAt"])
+        && validMonth(request.resource.data.month)
+        && billId == request.resource.data.uid + "_" + request.resource.data.month
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30
+        && request.resource.data.rent is int && request.resource.data.lateDays is int && request.resource.data.lateFee is int
+        && request.resource.data.amount is int && request.resource.data.amount >= 0 && request.resource.data.amount <= 100000
+        && request.resource.data.onTime is bool
+        && request.resource.data.paidAt is int && request.resource.data.createdAt is int
+        && request.resource.data.paidDate is string && request.resource.data.paidDate.size() == 10;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
