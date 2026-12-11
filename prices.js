@@ -2,7 +2,7 @@
 // 免費方案限制：每分鐘 30 次、24 小時內 100 次。查到的價格存進 Firestore 的 marketPrices 大家共用，
 // 別人查過的物品你就不用再花次數。金鑰會自動存到雲端（userSecrets），申請後在 SteamAnalyst 看不到第二次，雲端那份就是備份。
 window.eloPrices = (() => {
-  const TWD_PER_EC = 0.03;
+  const TWD_PER_EC = 1; // ShareACC：1 點 = NT1
   const API_URL = "https://api.steamanalyst.com/v1/prices?market_name=";
   const PER_MINUTE = 30;
   const PER_DAY = 100;

@@ -1160,7 +1160,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v1.3.1"
+    copyright: "© 2026 ShareACC v1.3.2"
   },
   messages: {
     favoriteAdded: "已加入收藏",
