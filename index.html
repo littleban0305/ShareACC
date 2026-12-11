@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101412">
+    <meta name="description" data-copy-content="meta.description">
+    <title data-copy="meta.title"></title>
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=1.0">
+    <script src="config.js?v=1.0" defer></script>
+    <script src="content.js?v=1.0" defer></script>
+    <script src="contract.js?v=1.0" defer></script>
+    <script src="billing.js?v=1.0" defer></script>
+    <script src="core.js?v=1.0" defer></script>
+    <script src="account.js?v=1.0" defer></script>
+    <script src="shop.js?v=1.0" defer></script>
+    <script src="requests.js?v=1.0" defer></script>
+    <script src="booking.js?v=1.0" defer></script>
+    <script src="admin.js?v=1.0" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#home" data-copy-aria="brand.homeAria">
+        <img class="brand-logo" src="assets/logo.svg" alt="">
+        <span><span data-copy="brand.prefix"></span><span class="brand-accent" data-copy="brand.accent"></span></span>
+      </a>
+      <nav class="main-nav" data-copy-aria="nav.aria">
+        <a class="nav-link" href="#home" data-page-link="home" data-copy="nav.home"></a>
+        <a class="nav-link" href="#rules" data-page-link="rules" data-copy="nav.rules"></a>
+        <a class="nav-link" href="#shop" data-page-link="shop" data-copy="nav.shop"></a>
+        <a class="nav-link" href="#booking" data-page-link="booking" data-copy="nav.booking"></a>
+        <a class="nav-link" href="#requests" data-page-link="requests" data-copy="nav.requests"></a>
+        <a class="nav-link" href="#admin" data-page-link="admin" data-copy="nav.admin" data-admin-only hidden></a>
+      </nav>
+      <div class="header-actions">
+        <a class="chip mobile-only" href="#admin" data-admin-only data-copy="nav.admin" hidden></a>
+        <a class="points-chip" id="points-chip" href="#account" hidden><strong id="points-chip-value">0</strong><span data-copy="common.points"></span></a>
+        <a class="icon-button" id="notify-button" href="#notifications" data-copy-aria="nav.notifications" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" fill="currentColor"/></svg>
+          <span class="badge" id="notify-count" hidden>0</span>
+        </a>
+        <button class="account-button" id="account-button" type="button" data-copy="nav.login"></button>
+      </div>
+    </header>
+
+    <main>
+      <!-- 首頁 -->
+      <section class="page" id="page-home" data-page="home">
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="live-dot"></span><span data-copy="home.eyebrow"></span></p>
+            <h1><span data-copy="home.titleLead"></span><span class="accent" data-copy="home.titleAccent"></span></h1>
+            <p data-copy="home.description"></p>
+            <div class="hero-actions">
+              <a class="primary-button" id="home-cta" href="#account" data-copy="home.ctaApply"></a>
+              <a class="ghost-button" href="#rules" data-copy="home.ctaRules"></a>
+            </div>
+          </div>
+          <div class="plan-card">
+            <p class="plan-label" data-copy="home.planLabel"></p>
+            <p class="plan-price"><small>NT</small><strong id="plan-price">100</strong><span data-copy="home.perMonth"></span></p>
+            <ul class="plan-list" id="plan-list"></ul>
+          </div>
+        </section>
+        <section class="section-wrap">
+          <h2 class="section-title" data-copy="home.announcementsTitle"></h2>
+          <div class="card-list" id="home-announcements"></div>
+        </section>
+        <section class="section-wrap">
+          <h2 class="section-title" data-copy="home.howTitle"></h2>
+          <ol class="steps" id="home-steps"></ol>
+        </section>
+      </section>
+
+      <!-- 規則 -->
+      <section class="page section-wrap" id="page-rules" data-page="rules" hidden>
+        <div class="page-heading"><h1 data-copy="rules.title"></h1><p class="muted" data-copy="rules.subtitle"></p></div>
+        <div class="card-list" id="rules-announcements"></div>
+        <article class="contract" id="contract"></article>
+      </section>
+
+      <!-- 商店 -->
+      <section class="page section-wrap" id="page-shop" data-page="shop" hidden>
+        <div class="page-heading">
+          <h1 data-copy="shop.title"></h1>
+          <p class="muted" data-copy="shop.subtitle"></p>
+        </div>
+        <div class="filter-row" id="shop-filters"></div>
+        <div class="item-grid" id="shop-grid"></div>
+        <p class="empty" id="shop-empty" data-copy="shop.empty" hidden></p>
+      </section>
+
+      <!-- 預約 -->
+      <section class="page section-wrap" id="page-booking" data-page="booking" hidden>
+        <div class="page-heading">
+          <h1 data-copy="booking.title"></h1>
+          <p class="muted" id="booking-subtitle"></p>
+        </div>
+        <div class="login-gate" data-login-gate></div>
+        <div data-member-only>
+          <div class="day-tabs" id="booking-days"></div>
+          <div class="slot-grid" id="booking-slots"></div>
+          <div class="booking-bar">
+            <span id="booking-selected"></span>
+            <button class="primary-button" id="booking-submit" type="button" data-copy="booking.submit" disabled></button>
+          </div>
+          <h2 class="section-title" data-copy="booking.mine"></h2>
+          <div class="card-list" id="booking-mine"></div>
+        </div>
+      </section>
+
+      <!-- 申請 -->
+      <section class="page section-wrap" id="page-requests" data-page="requests" hidden>
+        <div class="page-heading"><h1 data-copy="requests.title"></h1><p class="muted" data-copy="requests.subtitle"></p></div>
+        <div class="login-gate" data-login-gate></div>
+        <div data-member-only>
+          <div class="request-types" id="request-types"></div>
+          <form class="panel form" id="request-form" hidden></form>
+          <h2 class="section-title" data-copy="requests.mine"></h2>
+          <div class="card-list" id="request-mine"></div>
+        </div>
+      </section>
+
+      <!-- 我的 -->
+      <section class="page section-wrap" id="page-account" data-page="account" hidden>
+        <div class="page-heading"><h1 data-copy="account.title"></h1></div>
+        <div class="login-gate" data-login-gate></div>
+        <div data-member-only>
+          <div class="account-grid">
+            <section class="panel" id="lease-panel"></section>
+            <section class="panel" id="points-panel"></section>
+          </div>
+          <section class="panel" id="bills-panel"></section>
+          <section class="panel" id="profile-panel">
+            <h2 data-copy="account.profileTitle"></h2>
+            <form class="form" id="profile-form">
+              <label class="field"><span data-copy="account.nickname"></span><input id="profile-name" maxlength="30" required></label>
+              <p class="muted small" id="profile-email"></p>
+              <div class="form-actions">
+                <button class="primary-button" type="submit" data-copy="common.save"></button>
+                <button class="ghost-button" id="logout-button" type="button" data-copy="account.logout"></button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <!-- 通知 -->
+      <section class="page section-wrap" id="page-notifications" data-page="notifications" hidden>
+        <div class="page-heading"><h1 data-copy="notifications.title"></h1></div>
+        <div class="login-gate" data-login-gate></div>
+        <div data-member-only>
+          <button class="ghost-button small" id="notify-read-all" type="button" data-copy="notifications.readAll"></button>
+          <div class="card-list" id="notify-list"></div>
+        </div>
+      </section>
+
+      <!-- 管理 -->
+      <section class="page section-wrap" id="page-admin" data-page="admin" hidden>
+        <div class="page-heading"><h1 data-copy="admin.title"></h1><p class="muted" id="admin-summary"></p></div>
+        <div class="filter-row" id="admin-tabs"></div>
+        <div id="admin-body"></div>
+      </section>
+
+      <footer class="site-footer">
+        <span data-copy="footer.text"></span> · <span id="footer-version"></span>
+      </footer>
+    </main>
+
+    <!-- 手機底部選單 -->
+    <nav class="bottom-nav" data-copy-aria="nav.aria">
+      <a href="#home" data-page-link="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><span data-copy="nav.home"></span></a>
+      <a href="#shop" data-page-link="shop"><svg viewBox="0 0 24 24"><path d="M4 7h16l-1.5 12h-13zM8 7a4 4 0 0 1 8 0"/></svg><span data-copy="nav.shop"></span></a>
+      <a href="#booking" data-page-link="booking"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg><span data-copy="nav.booking"></span></a>
+      <a href="#requests" data-page-link="requests"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg><span data-copy="nav.requests"></span></a>
+      <a href="#account" data-page-link="account"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0"/></svg><span data-copy="nav.account"></span></a>
+    </nav>
+
+    <!-- 登入視窗 -->
+    <div class="modal-backdrop" id="login-modal" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
+        <header class="modal-header">
+          <h2 id="login-title" data-copy="login.title"></h2>
+          <button class="close-button" type="button" data-close-modal data-copy-aria="common.close">×</button>
+        </header>
+        <button class="google-button" id="google-login" type="button">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" referrerpolicy="no-referrer">
+          <span data-copy="login.google"></span>
+        </button>
+        <p class="divider"><span data-copy="login.or"></span></p>
+        <form class="form" id="email-login-form">
+          <label class="field"><span data-copy="login.email"></span><input id="login-email" type="email" autocomplete="email" required></label>
+          <label class="field"><span data-copy="login.password"></span><input id="login-password" type="password" autocomplete="current-password" minlength="6" required></label>
+          <button class="primary-button wide" type="submit" data-copy="login.emailSubmit"></button>
+          <button class="link-button" id="password-reset" type="button" data-copy="login.reset"></button>
+        </form>
+        <p class="status" id="login-status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+
+    <!-- 通用對話框 -->
+    <div class="modal-backdrop" id="dialog" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <header class="modal-header">
+          <h2 id="dialog-title"></h2>
+          <button class="close-button" type="button" data-close-modal data-copy-aria="common.close">×</button>
+        </header>
+        <div id="dialog-body"></div>
+      </section>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

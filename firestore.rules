@@ -1,0 +1,211 @@
+rules_version = '2';
+
+// ShareACC v1.0 Firestore 安全規則
+// 每次改完都要到 Firebase Console → Firestore Database → 規則，整份貼上並按「發布」
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 共用 ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // 管理員：要跟 config.js 的 adminEmails 一樣
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == "littleban0305@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function str(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function nowMs() {
+      return request.time.toMillis();
+    }
+
+    function tenantPath() {
+      return /databases/$(database)/documents/tenants/$(request.auth.uid);
+    }
+
+    function tenantStatus() {
+      return exists(tenantPath()) ? get(tenantPath()).data.status : "none";
+    }
+
+    // ---------- 使用者 ----------
+
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(["displayName", "email", "createdAt", "updatedAt"])
+        && str(request.resource.data.displayName, 30) && request.resource.data.displayName.size() > 0
+        && str(request.resource.data.email, 200);
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["displayName", "updatedAt"])
+        && str(request.resource.data.displayName, 30) && request.resource.data.displayName.size() > 0;
+      allow delete: if false;
+    }
+
+    // ---------- 租約（新租戶表單）----------
+
+    match /tenants/{uid} {
+      function formKeys() {
+        return ["status", "realName", "steamName", "preload", "lockIndex", "wantsBoost", "note", "agreedAt", "createdAt", "updatedAt"];
+      }
+      function validForm(d) {
+        return d.status == "pending"
+          && str(d.realName, 30) && d.realName.size() > 0
+          && str(d.steamName, 32) && d.steamName.size() > 0
+          && d.preload is list && d.preload.size() <= 3
+          && d.lockIndex is int && d.lockIndex >= -1 && d.lockIndex < 3
+          && d.wantsBoost is bool
+          && str(d.note, 300)
+          && d.agreedAt is int && d.createdAt is int && d.updatedAt is int;
+      }
+
+      allow read: if isSelf(uid) || isAdmin();
+      allow create: if isAdmin()
+        || (isSelf(uid) && request.resource.data.keys().hasOnly(formKeys()) && validForm(request.resource.data));
+      // 本人只能在「審核中、被退回、已結束」時修改表單，核准、停權等狀態只有管理員能改
+      allow update: if isAdmin()
+        || (isSelf(uid)
+          && resource.data.status in ["pending", "rejected", "ended"]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(formKeys())
+          && validForm(request.resource.data));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- 點數 ----------
+
+    match /points/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(["balance", "updatedAt"])
+        && request.resource.data.balance is int && request.resource.data.balance >= 0;
+    }
+
+    match /pointLedger/{entryId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["uid", "amount", "balanceAfter", "type", "note", "refId", "createdAt"])
+        && request.resource.data.amount is int
+        && request.resource.data.balanceAfter is int && request.resource.data.balanceAfter >= 0
+        && request.resource.data.type in ["welcome", "onTime", "purchase", "keep", "adjust"];
+      allow update, delete: if false;
+    }
+
+    // ---------- 帳單（只有管理員能開、能改）----------
+
+    match /bills/{billId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // ---------- 商店（價格由管理員設定）----------
+
+    match /shopItems/{itemId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- 申請 ----------
+
+    match /requests/{requestId} {
+      function itemPriceOk(d) {
+        let item = get(/databases/$(database)/documents/shopItems/$(d.itemId)).data;
+        return item.active == true
+          && d.payMethod in ["points", "cash"]
+          && (d.payMethod == "points" || item.allowCash == true)
+          && ((d.type == "purchase" && d.price == item.price && (item.keptBy == null || item.keptBy == request.auth.uid))
+            || (d.type == "keep" && item.keepPrice > 0 && d.price == item.keepPrice && item.keptBy == null));
+      }
+      function priceOk(d) {
+        return (d.type in ["purchase", "keep"] && d.itemId.size() > 0 && exists(/databases/$(database)/documents/shopItems/$(d.itemId)) && itemPriceOk(d))
+          || (d.type in ["pick", "deposit", "rename"] && d.price == 0 && d.payMethod == "none")
+          || (d.type == "boost" && d.price == 0 && d.payMethod == "cash")
+          || (d.type == "topup" && d.price > 0 && d.payMethod == "cash")
+          || (d.type == "leave" && ((d.price == 0 && d.payMethod == "none") || (d.price == 100 && d.payMethod == "cash")));
+      }
+
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["uid", "userName", "type", "status", "itemId", "itemName", "price", "payMethod", "input", "note", "adminNote", "createdAt", "updatedAt"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == "pending"
+        && request.resource.data.adminNote == ""
+        && request.resource.data.type in ["purchase", "keep", "pick", "deposit", "rename", "topup", "boost", "leave"]
+        && request.resource.data.price is int && request.resource.data.price >= 0 && request.resource.data.price <= 100000
+        && str(request.resource.data.userName, 60)
+        && str(request.resource.data.itemId, 60)
+        && str(request.resource.data.itemName, 80)
+        && str(request.resource.data.input, 200)
+        && str(request.resource.data.note, 200)
+        && request.resource.data.createdAt is int
+        && (tenantStatus() == "active" || (tenantStatus() == "suspended" && request.resource.data.type == "leave"))
+        && priceOk(request.resource.data);
+      // 本人只能把「處理中」的申請取消
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.uid == request.auth.uid
+          && resource.data.status == "pending"
+          && request.resource.data.status == "cancelled"
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"]));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- 預約（文件 id = 日期-小時，同一格只能建立一次）----------
+
+    match /bookings/{slotId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && tenantStatus() == "active"
+        && slotId.matches("^[0-9]{8}-[0-9]{2}$")
+        && request.resource.data.keys().hasOnly(["uid", "name", "start", "createdAt"])
+        && request.resource.data.uid == request.auth.uid
+        && str(request.resource.data.name, 32)
+        && request.resource.data.start is int
+        && request.resource.data.start > nowMs() - 3600000
+        && request.resource.data.start < nowMs() + 8 * 86400000;
+      allow update: if false;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // ---------- 通知 ----------
+
+    match /notifications/{notificationId} {
+      function canSee() {
+        return signedIn()
+          && (resource.data.to == request.auth.uid || (resource.data.to == "admin" && isAdmin()));
+      }
+      allow read: if canSee();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["to", "from", "title", "body", "link", "read", "createdAt"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.read == false
+        && str(request.resource.data.title, 80)
+        && str(request.resource.data.body, 300)
+        && str(request.resource.data.link, 100)
+        && (isAdmin() || request.resource.data.to == "admin");
+      allow update: if canSee() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"]);
+      allow delete: if canSee();
+    }
+
+    // ---------- 公告 ----------
+
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 其他全部禁止
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
