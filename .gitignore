@@ -1,4 +1,7 @@
-node_modules/
+relay/serviceAccount.json
+relay/node_modules/
 *.serviceAccount.json
-serviceAccount.json
-.DS_Store
+relay/last-inventory.json
+relay/bot-config.json
+relay/*.maFile
+relay/bot-data/

@@ -1,0 +1,637 @@
+/* ELOSKIN2 個人頁面 */
+
+.account-guest[hidden],
+.account-layout[hidden],
+.account-status[hidden],
+#profile-favorites-grid[hidden] {
+  display: none !important;
+}
+
+.account-guest {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 56px 20px;
+  color: #a5b4b8;
+  text-align: center;
+  background: #10171d;
+  border-radius: 18px;
+}
+
+.account-guest p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.account-guest .admin-primary-button {
+  min-width: 140px;
+  min-height: 42px;
+  font-size: 14px;
+}
+
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.account-card {
+  padding: 22px;
+  background: #10171d;
+  border-radius: 18px;
+}
+
+.account-card h2,
+.account-section-heading h2 {
+  margin: 0;
+  color: #e9eff1;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.account-identity {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.account-avatar {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  margin-bottom: 6px;
+  color: #07120f;
+  font-size: 38px;
+  font-weight: 800;
+  background: #50dbc5;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #151f25, 0 0 0 5px rgba(80, 219, 197, .35);
+}
+
+.account-avatar .account-avatar-initial {
+  font-size: 38px !important;
+  line-height: 1;
+}
+
+.account-avatar-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.account-avatar-image[hidden],
+.account-avatar-initial[hidden] {
+  display: none !important;
+}
+
+.account-identity h2 {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.account-sub {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: #829098;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.account-provider {
+  padding: 3px 10px;
+  color: #50dbc5;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(80, 219, 197, .12);
+  border-radius: 999px;
+}
+
+.account-provider:empty { display: none; }
+
+.account-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.account-actions button {
+  min-height: 38px;
+}
+
+.account-actions button[hidden] { display: none; }
+
+.account-status {
+  margin: 0;
+  color: #a5b4b8;
+  font-size: 12px;
+}
+
+.account-status[data-kind="success"] { color: #50dbc5; }
+.account-status[data-kind="error"] { color: #ff8f8f; }
+
+.account-settings {
+  display: grid;
+  gap: 16px;
+}
+
+.account-form {
+  display: grid;
+  gap: 14px;
+}
+
+.account-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+}
+
+.account-form-footer .admin-primary-button {
+  min-width: 110px;
+  min-height: 40px;
+  font-size: 13px;
+}
+
+.account-favorites {
+  grid-column: 1 / -1;
+  padding: 18px;
+  background: #10171d;
+  border-radius: 18px;
+}
+
+.account-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.account-section-heading span {
+  padding: 2px 9px;
+  color: #50dbc5;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(80, 219, 197, .12);
+  border-radius: 999px;
+}
+
+@media (max-width: 760px) {
+  .account-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-form-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+/* ---------- SteamAnalyst 金鑰 ---------- */
+
+.price-key-steps {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  color: #b7c4c9;
+  line-height: 1.6;
+}
+
+.price-key-steps a,
+.trade-price-hint a {
+  color: #50dbc5;
+  word-break: break-all;
+}
+
+.price-key-usage {
+  margin: 12px 0 0;
+  color: #8fa0a6;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.price-key-usage:empty { display: none; }
+
+.trade-price-hint {
+  margin: 4px 0 10px;
+}
+
+.trade-price-hint[hidden] { display: none; }
+
+.trade-price-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #8fa0a6;
+  line-height: 1.6;
+}
+
+.trade-price-hint .admin-ghost-button { min-height: 32px; padding-inline: 12px; }
+
+#price-key-modal .price-key-steps { margin-top: 4px; }
+#price-key-modal form { display: grid; gap: 12px; }
+.price-key-later { width: 100%; min-height: 40px; }
+
+/* ---------- 設定欄：帳號設定、金鑰、庫存都放右邊同一欄 ---------- */
+
+.account-settings-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.account-settings-stack > .account-card[hidden] { display: none; }
+
+.account-price-key,
+.account-inventory {
+  display: grid;
+  gap: 12px;
+}
+
+.account-price-key .price-key-steps { margin-bottom: 0; }
+.account-inventory .account-section-heading { margin-bottom: 0; }
+.account-inventory .account-section-heading span:empty { display: none; }
+.inventory-status:empty { display: none; }
+
+.inventory-methods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.inventory-methods[hidden] { display: none; }
+
+.inventory-method {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 16px;
+  background: #151f25;
+  border-radius: 14px;
+}
+
+.inventory-method > strong { color: #50dbc5; }
+
+.inventory-method p {
+  margin: 0;
+  color: #9fb0b6;
+  line-height: 1.6;
+}
+
+.inventory-method .admin-paste-steps {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  color: #b7c4c9;
+}
+
+.inventory-method .admin-paste-steps a { color: #50dbc5; }
+.inventory-method .account-status:empty { display: none; }
+.inventory-method .bookmarklet-actions .admin-primary-button { min-height: 38px; padding-inline: 14px; }
+
+.inventory-manual summary {
+  color: #8fa0a6;
+  cursor: pointer;
+}
+
+.inventory-manual textarea {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.inventory-mobile-only { display: none; }
+
+@media (hover: none) and (pointer: coarse) {
+  .inventory-desktop-only { display: none !important; }
+  .inventory-mobile-only { display: block; }
+}
+
+.trade-inv-goto {
+  justify-self: start;
+  margin: 4px 0 10px;
+  min-height: 36px;
+  padding-inline: 14px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.trade-inv-goto[hidden] { display: none !important; }
+
+@media (max-width: 900px) {
+  .inventory-methods { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- 自動讀取（中繼站） ---------- */
+
+.inventory-auto {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: #151f25;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgba(80, 219, 197, .25);
+}
+
+.inventory-auto[hidden] { display: none; }
+
+.inventory-auto-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inventory-auto-head strong { color: #50dbc5; }
+
+.relay-badge {
+  padding: 3px 10px;
+  color: #ff8f8f;
+  background: rgba(255, 143, 143, .12);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.relay-badge[data-online="true"] {
+  color: #50dbc5;
+  background: rgba(80, 219, 197, .12);
+}
+
+.inventory-auto-text {
+  margin: 0;
+  color: #9fb0b6;
+  line-height: 1.6;
+}
+
+.inventory-auto .admin-primary-button {
+  justify-self: start;
+  min-height: 40px;
+  padding-inline: 18px;
+}
+
+.inventory-auto .admin-primary-button:disabled { opacity: .5; cursor: default; }
+
+.inventory-other > summary {
+  color: #8fa0a6;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+.inventory-modal-actions { display: grid; gap: 10px; margin-top: 14px; }
+.inventory-modal-actions .auth-submit:disabled { opacity: .55; cursor: default; }
+
+/* ---------- 我的物品庫 ---------- */
+
+.account-library .account-section-heading { margin-bottom: 6px; }
+
+.library-total {
+  margin: 0 0 12px;
+  color: #50dbc5;
+  font-weight: 700;
+}
+
+.library-total:empty { display: none; }
+
+.library-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.library-toolbar .trade-inv-search { flex: 1 1 220px; margin: 0; }
+
+.library-toolbar select {
+  min-height: 40px;
+  padding: 0 12px;
+  color: #dce5e8;
+  background: #151f25;
+  border: 1px solid #263540;
+  border-radius: 10px;
+}
+
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.library-grid:empty { display: none; }
+
+.library-item {
+  --rarity: #3a4a52;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 10px;
+  color: #dce5e8;
+  background: #151f25;
+  border-radius: 12px;
+  box-shadow: inset 0 -3px 0 var(--rarity);
+}
+
+.library-art {
+  height: 84px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0d1418;
+  border-radius: 8px;
+}
+
+.library-art img { width: 100%; height: 100%; object-fit: contain; }
+
+.library-item strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.library-item small {
+  overflow: hidden;
+  color: #829098;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.library-price {
+  color: #50dbc5;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.library-price.is-muted { color: #829098; font-weight: 400; }
+
+@media (max-width: 720px) {
+  .library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .library-art { height: 64px; }
+}
+
+/* ---------- 個人頁總覽 + 子頁面 ---------- */
+
+.profile-status-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.profile-status-card .account-section-heading { margin-bottom: 0; }
+
+.profile-status-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.profile-status-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  color: #b7c4c9;
+  border-bottom: 1px solid #1d2a31;
+}
+
+.profile-status-list li:last-child { border-bottom: 0; }
+
+.profile-status-list strong {
+  color: #ff8f8f;
+  font-weight: 700;
+  text-align: right;
+}
+
+.profile-status-list strong[data-done="true"] { color: #50dbc5; }
+
+.profile-status-goto {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 18px;
+  text-decoration: none;
+}
+
+.preview-more {
+  margin-left: auto;
+  color: #50dbc5;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.preview-more::after { content: " →"; }
+.preview-more:hover { text-decoration: underline; }
+
+.profile-preview .account-section-heading { flex-wrap: wrap; }
+
+.subpage-back {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: #8fa0a6;
+  text-decoration: none;
+}
+
+.subpage-back:hover { color: #50dbc5; }
+
+.profile-subpage-body[hidden] { display: none !important; }
+
+.settings-page-stack {
+  max-width: 860px;
+}
+
+@media (max-width: 720px) {
+  .profile-status-list li { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .profile-status-list strong { text-align: left; }
+}
+
+#preview-library-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+@media (max-width: 900px) {
+  #preview-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  #preview-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+button.library-item {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+}
+
+button.library-item:hover { background: #1a262d; }
+button.library-item:focus-visible { outline: 2px solid #50dbc5; outline-offset: 2px; }
+
+/* ---------- 登入方式綁定 ---------- */
+
+.account-links {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+}
+
+.account-links[hidden] { display: none; }
+.account-links .account-section-heading { margin-bottom: 0; }
+.account-links-description { margin: 0; color: #8fa0a6; }
+
+.account-link-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.account-link-list li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #1d2a31;
+}
+
+.account-link-list li:last-child { border-bottom: 0; }
+.account-link-name { color: #e5ecef; font-weight: 700; }
+.account-link-value { min-width: 0; overflow: hidden; color: #829098; text-overflow: ellipsis; white-space: nowrap; }
+.account-link-value[data-linked="true"] { color: #50dbc5; }
+.account-link-list .admin-ghost-button { min-height: 34px; padding-inline: 14px; white-space: nowrap; }
+.account-link-list .admin-ghost-button[hidden] { display: none; }
+.account-link-list .admin-ghost-button:disabled { opacity: .45; cursor: not-allowed; }
+
+.link-email-form {
+  padding: 14px;
+  background: #151f25;
+  border-radius: 12px;
+}
+
+.link-email-form[hidden] { display: none; }
+.account-links .account-status:empty { display: none; }
+
+@media (max-width: 720px) {
+  .account-link-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .account-link-value { grid-column: 1 / 2; grid-row: 2; white-space: normal; overflow-wrap: anywhere; }
+}

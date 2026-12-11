@@ -1,0 +1,566 @@
+/* ELOSKIN2 商店下拉篩選、交易頁自己的庫存 */
+
+/* ---------- 商店篩選 ---------- */
+
+.store-controls.shop-filters {
+  position: relative;
+  z-index: 6;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.shop-filters .trade-filter {
+  position: relative;
+  flex: 0 1 220px;
+}
+
+.shop-filters .trade-filter-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max(100%, 220px);
+  background: #121b21;
+  border-radius: 12px;
+}
+
+.shop-filters .trade-filter.is-open .trade-filter-panel {
+  box-shadow: 0 18px 38px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(80, 219, 197, .18);
+}
+
+.shop-filters .trade-filter-options {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.shop-filters .trade-filter-note {
+  margin: 8px;
+  color: #829098;
+}
+
+.shop-filters .shop-reset-filters {
+  width: auto;
+  min-height: 43px;
+  margin: 0;
+  padding: 0 16px;
+}
+
+@media (max-width: 720px) {
+  .shop-filters .trade-filter {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .shop-filters .trade-filter:nth-child(even) .trade-filter-panel {
+    right: 0;
+    left: auto;
+  }
+
+  .shop-filters .shop-reset-filters {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- 交易頁：我的 Steam 庫存 ---------- */
+
+.trade-inv-status:empty { display: none; }
+
+.trade-inv-paste[hidden],
+.trade-inv-search[hidden] {
+  display: none !important;
+}
+
+.trade-inv-search {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  color: #eef3f4;
+  font: inherit;
+  background: #182229;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(164, 186, 191, .12);
+}
+
+.trade-inv-search:focus {
+  outline: 0;
+  box-shadow: inset 0 0 0 1px rgba(80, 219, 197, .72);
+}
+
+/* 自己的庫存跟右邊「可選擇的物品」用同一種卡片和排列，只多了最高高度、超過可以捲動 */
+.trade-own-grid {
+  max-height: 520px;
+  overflow-y: auto;
+  padding: 0 10px 10px;
+  /* 卡片有 overflow: hidden，不加這兩行的話格子會被壓扁塞進最高高度裡 */
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+
+.trade-own-card.is-selected .product-visual,
+.trade-own-card.is-selected .product-info { opacity: .45; }
+
+.trade-own-grid:empty { display: none; }
+
+.trade-own-item {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  color: #dce5e8;
+  text-align: left;
+  background: #151f25;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px transparent;
+  cursor: pointer;
+  transition: background .2s ease, box-shadow .2s ease;
+}
+
+.trade-own-item:hover { background: #1a262d; box-shadow: inset 0 0 0 1px rgba(80, 219, 197, .5); }
+.trade-own-item:focus-visible { outline: 2px solid #50dbc5; outline-offset: 2px; }
+.trade-own-cell {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.trade-own-cell .trade-own-item { width: 100%; }
+.trade-own-cell .inspect-link { justify-self: start; margin: 0 8px 6px; }
+.trade-own-cell.is-selected { opacity: .45; }
+.trade-own-cell.is-selected .trade-own-item { cursor: default; }
+
+.trade-own-art {
+  height: 56px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0d1418;
+  border-radius: 8px;
+}
+
+.trade-own-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.trade-own-item strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trade-own-item small {
+  overflow: hidden;
+  color: #829098;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trade-manual-heading { margin-top: 6px; }
+
+.trade-selected-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.trade-own-price {
+  color: #50dbc5;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+/* ---------- 一鍵讀取 Steam 庫存（書籤小工具） ---------- */
+
+.bookmarklet-box {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 4px;
+  padding: 12px;
+  background: rgba(80, 219, 197, .07);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(80, 219, 197, .25);
+}
+
+.bookmarklet-box strong { color: #50dbc5; }
+
+.bookmarklet-box p {
+  margin: 0;
+  color: #a5b4b8;
+  line-height: 1.6;
+}
+
+.bookmarklet-box .account-status:empty { display: none; }
+
+.bookmarklet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.bookmarklet-link {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  color: #07120f;
+  font-weight: 700;
+  background: #50dbc5;
+  border-radius: 10px;
+  cursor: grab;
+}
+
+.bookmarklet-link:not([href]) { opacity: .4; pointer-events: none; }
+
+.bookmarklet-steam {
+  display: inline-flex;
+  align-items: center;
+}
+
+.paste-divider {
+  margin: 10px 0 0;
+  color: #829098;
+  font-weight: 700;
+}
+
+/* ---------- 物品細節：磨損、磨損值、圖案、貼紙、吊飾、命名牌 ---------- */
+
+.item-detail {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: #9fb0b6;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.item-detail > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.item-detail.is-stattrak > span:first-child { color: #f0a35e; }
+.item-detail.is-souvenir > span:first-child { color: #ffd76a; }
+.item-detail-extra { color: #7f9198; }
+
+.order-item-detail {
+  display: block;
+  color: #8fa0a6;
+  font-size: 12px;
+  white-space: normal;
+}
+
+/* ---------- 在遊戲中檢視 ---------- */
+
+.inspect-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px 10px;
+  color: #50dbc5;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: none;
+  background: rgba(80, 219, 197, .1);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.inspect-link::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 6px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}
+
+.inspect-link:hover { background: rgba(80, 219, 197, .2); }
+.inspect-link:focus-visible { outline: 2px solid #50dbc5; outline-offset: 2px; }
+
+.product-info .inspect-link { margin: 2px 0 4px; }
+.trade-selected-info .inspect-link { margin-top: 2px; padding: 1px 8px; font-size: 11px; }
+.order-item-name .inspect-link { display: inline-flex; margin-top: 4px; }
+
+/* ---------- 物品卡片：點了開詳細資料 ---------- */
+
+.product-card.is-openable { cursor: pointer; }
+.product-card.is-openable:focus-visible { outline: 2px solid #50dbc5; outline-offset: 3px; }
+
+.trade-own-cell { position: relative; }
+.trade-own-cell .trade-own-item { padding-bottom: 10px; }
+
+.trade-own-add {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #0b1a17;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  background: #50dbc5;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+}
+
+.trade-own-add:disabled { opacity: .35; cursor: default; }
+
+button.trade-selected-info {
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* ---------- 物品詳細資料視窗 ---------- */
+
+.item-modal-backdrop { z-index: 70 !important; }
+.item-modal-backdrop[hidden] { display: none !important; }
+body.item-modal-open { overflow: hidden; }
+
+.item-modal {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: min(88vh, 760px);
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  overflow: auto;
+  color: #dce5e8;
+  background: #10171d;
+  border-radius: 18px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, .6), inset 0 0 0 1px #22313a;
+}
+
+.item-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  color: #dce5e8;
+  font-size: 22px;
+  line-height: 1;
+  background: #151f25;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.item-modal-art {
+  --rarity: #3a4a52;
+  min-height: 260px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--rarity) 35%, transparent), transparent 70%), #0d1418;
+  border-bottom: 3px solid var(--rarity);
+}
+
+.item-modal-art img { width: 100%; max-height: 240px; object-fit: contain; }
+
+.item-modal-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 24px 24px 22px;
+}
+
+.item-modal-body h2 {
+  margin: 0;
+  padding-right: 40px;
+  color: #f1f5f6;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.item-modal-type { margin: -6px 0 0; color: #829098; }
+.item-modal-type[hidden], .item-modal-price[hidden], .item-modal-specs[hidden], .item-modal-wear[hidden] { display: none; }
+
+.item-modal-price {
+  color: #50dbc5;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.item-modal-price small { margin-left: 6px; color: #8fa0a6; font-size: 14px; font-weight: 600; }
+.item-modal-price .is-muted { color: #829098; font-size: 15px; font-weight: 600; }
+
+.wear-bar {
+  position: relative;
+  height: 10px;
+  display: flex;
+  gap: 2px;
+  margin: 4px 0 6px;
+}
+
+.wear-segment { height: 100%; background: #22313a; border-radius: 3px; }
+.wear-segment:nth-child(1) { background: #2f8f6f; }
+.wear-segment:nth-child(2) { background: #5fa35a; }
+.wear-segment:nth-child(3) { background: #b39b3e; }
+.wear-segment:nth-child(4) { background: #b8703c; }
+.wear-segment:nth-child(5) { background: #a8453f; }
+.wear-segment:not(.is-active) { opacity: .45; }
+
+.wear-marker {
+  position: absolute;
+  top: -5px;
+  width: 4px;
+  height: 20px;
+  margin-left: -2px;
+  background: #f1f5f6;
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px #10171d;
+}
+
+.item-modal-specs {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+}
+
+.item-modal-specs dt { color: #829098; white-space: nowrap; }
+.item-modal-specs dd { margin: 0; color: #e5ecef; overflow-wrap: anywhere; }
+
+.item-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.item-modal-actions .admin-primary-button { min-height: 42px; padding-inline: 18px; }
+.item-modal-actions .admin-primary-button:disabled { opacity: .5; cursor: default; }
+.item-modal-actions .inspect-link { min-height: 42px; padding-inline: 16px; font-size: 13px; }
+
+@media (max-width: 720px) {
+  .item-modal-backdrop { align-items: end !important; padding: 0 !important; }
+  .item-modal {
+    width: 100%;
+    max-height: 90vh;
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 18px 18px 0 0;
+  }
+  .item-modal-art { min-height: 170px; padding: 16px; }
+  .item-modal-art img { max-height: 150px; }
+  .item-modal-body { padding: 18px 16px 24px; }
+}
+
+/* ---------- 卡片動作：滑鼠移上去（手機點一下）從下面出現兩個按鈕 ---------- */
+
+.has-card-actions {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.card-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: linear-gradient(to top, rgba(10, 16, 21, .97) 70%, rgba(10, 16, 21, 0));
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.has-card-actions.is-actions-open .card-actions,
+.has-card-actions:focus-within .card-actions {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .has-card-actions:hover .card-actions {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+}
+
+.card-action {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  color: #dce5e8;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #1c2930;
+  border: 1px solid #2b3c45;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.card-action:hover { background: #24343c; }
+.card-action.is-primary { color: #0b1a17; background: #50dbc5; border-color: #50dbc5; }
+.card-action.is-primary:hover { background: #6fe6d3; }
+.card-action:disabled { color: #829098; background: #1a242a; border-color: #263540; cursor: default; }
+.card-action:focus-visible { outline: 2px solid #50dbc5; outline-offset: 2px; }
+
+.trade-own-cell .trade-own-item { cursor: pointer; }
+.trade-own-cell .card-actions { padding: 6px; gap: 4px; }
+.trade-own-cell .card-action { min-height: 30px; font-size: 12px; }
+.trade-own-cell.is-selected { opacity: 1; }
+.trade-own-cell.is-selected .trade-own-item { opacity: .45; }
+.trade-own-add { display: none; }
+
+/* ---------- 購物車縮圖 ---------- */
+
+.cart-row-visual.has-thumb {
+  width: 64px !important;
+  height: 48px !important;
+  overflow: hidden;
+  padding: 4px;
+  background: #0d1418 !important;
+  border: 1px solid #22313a !important;
+  border-radius: 8px !important;
+}
+
+.cart-row-visual.has-thumb img,
+.cart-row-visual.has-thumb svg,
+.cart-row-visual.has-thumb .product-art {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain;
+}
