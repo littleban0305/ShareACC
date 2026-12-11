@@ -1,0 +1,36 @@
+/* ShareACC v1.2 線上規則頁（條文收合樣式沿用首頁 Q&A 的 .home-faq-*） */
+
+.rules-page {
+  min-height: 72vh;
+  padding-block: 68px 100px;
+}
+
+.rules-list {
+  width: min(760px, 100%);
+}
+
+.rules-clauses {
+  margin: 12px 44px 0 0;
+  padding-left: 1.4em;
+  color: #a2aaa1;
+  line-height: 1.8;
+}
+
+.rules-clauses li + li {
+  margin-top: 4px;
+}
+
+@media (max-width: 720px) {
+  .rules-page {
+    padding-top: 20px;
+    padding-bottom: 60px;
+  }
+
+  .rules-clauses {
+    margin-right: 0;
+  }
+
+  .rules-item .home-faq-answer p {
+    margin-right: 0;
+  }
+}

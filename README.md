@@ -1,4 +1,4 @@
-# ShareACC v1.1
+# ShareACC v1.2
 
 同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://littleban0305.github.io/ShareACC/
 
@@ -28,6 +28,7 @@
 - `admin.js`：管理頁（商品、上架、訂單、儲值、Q&A）
 - `orders.js`：購買與交易訂單、通知
 - `wallet.js`：點數錢包與儲值
+- `rules.js`、`rules.css`：規則頁（合約 v2.0），條文寫在 `content.js` 的 `rules`，改合約只要改那裡
 - `coupons.js`：折價券、禮品券（管理頁「禮券」建立，使用者在「兌換禮券」頁兌換、購物車選券）
 - `prices.js`：SteamAnalyst 查價（每分鐘 30 次、24 小時 100 次排隊）
 - `inventory-import.js`：書籤、剪貼簿讀庫存
@@ -65,5 +66,7 @@
 
 ## 版本紀錄
 
-- **v1.1**（2026-12-11）：改回 ELOSKIN2 原本的功能，名稱、文字、logo 換成 ShareACC；EC → 點數（1 點 = NT1）；Firebase 換成 shareacc 專案；Steam 登入先隱藏。
+- **v1.2**（2026-12-11）：新增線上規則頁（導覽列「規則」，`#rules`），放租借合約 v2.0 第一到十一條，可點開收合。
+- v1.1.1（2026-12-11）：改用新網址 littleban0305.github.io/ShareACC。
+- v1.1（2026-12-11）：改回 ELOSKIN2 原本的功能，名稱、文字、logo 換成 ShareACC；EC → 點數（1 點 = NT1）；Firebase 換成 shareacc 專案；Steam 登入先隱藏。
 - v1.0：自己重寫的版本（已撤掉）。

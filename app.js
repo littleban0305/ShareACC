@@ -804,7 +804,7 @@ function updateMarketIndicator() {
 }
 
 function navigateTo(page, shouldScroll = true) {
-  const validPages = ["home", "shop", "trade", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "redeem", ...(window.eloIsAdmin ? ["admin"] : [])];
+  const validPages = ["home", "shop", "trade", "rules", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "redeem", ...(window.eloIsAdmin ? ["admin"] : [])];
   // 「#redeem?code=XXX」這種帶參數的網址，只看問號前面
   const name = String(page || "").split("?")[0];
   const destination = validPages.includes(name) ? name : "home";

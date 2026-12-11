@@ -17,19 +17,21 @@
     <link rel="stylesheet" href="coupons.css?v=1">
     <link rel="stylesheet" href="wallet.css?v=1">
     <link rel="stylesheet" href="shop.css?v=9">
+    <link rel="stylesheet" href="rules.css?v=1">
     <link rel="stylesheet" href="mobile.css?v=1">
-    <script src="content.js?v=56" defer></script>
+    <script src="content.js?v=57" defer></script>
     <script src="item-details.js?v=3" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="prices.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=5" defer></script>
-    <script src="app.js?v=54" defer></script>
+    <script src="app.js?v=55" defer></script>
     <script src="auth.js?v=28" defer></script>
     <script src="admin.js?v=18" defer></script>
     <script src="orders.js?v=9" defer></script>
     <script src="wallet.js?v=3" defer></script>
     <script src="coupons.js?v=1" defer></script>
+    <script src="rules.js?v=1" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -44,6 +46,7 @@
         <a class="nav-link active" href="#home" data-page-link="home" data-copy="nav.home"></a>
         <a class="nav-link" href="#shop" data-page-link="shop" data-copy="nav.shop"></a>
         <a class="nav-link" href="#trade" data-page-link="trade" data-copy="nav.trade"></a>
+        <a class="nav-link" href="#rules" data-page-link="rules" data-copy="nav.rules"></a>
         <a class="nav-link" id="admin-nav-link" href="#admin" data-page-link="admin" data-copy="nav.admin" hidden></a>
         <a class="nav-link nav-link-mobile nav-link-member" href="#wallet" data-page-link="wallet" data-copy="nav.wallet"></a>
         <a class="nav-link nav-link-mobile nav-link-member" href="#notifications" data-page-link="notifications" data-copy="nav.notifications"></a>
@@ -500,6 +503,16 @@
         </div>
         <div class="notification-list" id="notification-list"></div>
         <p class="admin-empty" id="notifications-empty" data-copy="notifications.empty" hidden></p>
+      </section>
+
+      <section class="page-view section-wrap rules-page" id="page-rules" data-page-view="rules" hidden>
+        <div class="page-heading rules-heading">
+          <div>
+            <h1 data-copy="rules.title"></h1>
+            <p data-copy="rules.effectiveDate"></p>
+          </div>
+        </div>
+        <div class="rules-list" id="rules-list"></div>
       </section>
 
       <section class="page-view section-wrap admin-page" id="page-admin" data-page-view="admin" hidden>
