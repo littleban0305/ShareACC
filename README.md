@@ -1,6 +1,6 @@
 # ShareACC v1.1
 
-同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://elo-shareacc.github.io/ShareACC/
+同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://littleban0305.github.io/ShareACC/
 
 - Firebase 專案：`shareacc-8c4b1`
 - Steam 登入先關掉了（要另外為新的 Firebase 專案部署 Cloudflare Worker 才能用）

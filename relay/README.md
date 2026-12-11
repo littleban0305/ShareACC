@@ -14,7 +14,7 @@ Steam 會擋雲端主機（Cloudflare、GitHub），但不會擋家用 Wi-Fi 或
 pkg update -y && pkg upgrade -y
 pkg install -y nodejs git
 termux-setup-storage
-git clone https://github.com/ELO-ShareACC/ShareACC.git
+git clone https://github.com/littleban0305/ShareACC.git
 cd ShareACC/relay
 npm install
 ```

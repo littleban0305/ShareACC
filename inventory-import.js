@@ -1,7 +1,7 @@
 // Steam 庫存匯入共用工具：解析貼上的庫存 JSON（內容被截斷時盡量救回）、產生書籤小工具、接收書籤帶回來的資料。
 window.eloInventoryImport = (() => {
   const ICON_BASE = "https://community.cloudflare.steamstatic.com/economy/image/";
-  const SITE_URL = "https://elo-shareacc.github.io/ShareACC/";
+  const SITE_URL = "https://littleban0305.github.io/ShareACC/";
   // 舊書籤帶回 trade-import，新書籤帶回 profile-import，兩個都交給個人頁處理
   const HASH_KEYS = { "trade-import": "profile", "profile-import": "profile", "admin-import": "admin" };
   const HASH_PAGES = { "trade-import": "settings", "profile-import": "settings", "admin-import": "admin" };
