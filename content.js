@@ -883,11 +883,11 @@ window.ELOSKIN2_TEXT = {
     topupTitle: "儲值點數",
     methodAria: "儲值方式",
     methodAdmin: "管理員驗證",
-    methodAdminDesc: "附上說明與截圖，由管理員確認後入帳",
+    methodAdminDesc: "寫下付現的日期和金額，管理員確認收到後入帳",
     methodSkin: "CS2 皮膚儲值",
     comingSoon: "即將推出",
     messageLabel: "說明",
-    messagePlaceholder: "例如：已轉帳 100 元，帳號末五碼 12345",
+    messagePlaceholder: "例如：12/11 午休當面付現 100 元",
     twdLabel: "台幣 NT$（選填）",
     ecLabel: "想儲值的點數",
     attachments: "附件（最多 3 張圖片）",
@@ -1043,7 +1043,7 @@ window.ELOSKIN2_TEXT = {
     pageTitle: "兌換禮券",
     shopLink: "兌換禮券",
     codeLabel: "輸入代碼",
-    codePlaceholder: "例如：ELO-2026",
+    codePlaceholder: "例如：SHARE-2026",
     lookup: "查看",
     looking: "查詢中…",
     notFound: "找不到這個代碼，請確認有沒有打錯",
@@ -1160,7 +1160,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v1.3.2"
+    copyright: "© 2026 ShareACC v1.3.3"
   },
   messages: {
     favoriteAdded: "已加入收藏",
