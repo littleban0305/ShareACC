@@ -176,7 +176,7 @@ profileSetupForm.addEventListener("submit", async (event) => {
     profileSetupStatus.dataset.kind = "error";
     return;
   }
-  if (!isValidSteamTradeUrl(tradeUrl)) {
+  if (tradeUrl && !isValidSteamTradeUrl(tradeUrl)) {
     profileSetupStatus.textContent = authText("profile.setupInvalidTradeUrl");
     profileSetupStatus.dataset.kind = "error";
     return;
@@ -238,7 +238,7 @@ profileEditForm.addEventListener("submit", async (event) => {
     profileEditName.focus();
     return;
   }
-  if (!isValidSteamTradeUrl(tradeUrl)) {
+  if (tradeUrl && !isValidSteamTradeUrl(tradeUrl)) {
     setProfileEditStatus(authText("profile.setupInvalidTradeUrl"), "error");
     profileEditTradeUrl.focus();
     return;

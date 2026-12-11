@@ -169,7 +169,7 @@
 
   async function submitPurchase() {
     const status = $("#cart-status");
-    if (!requireSignedIn(status) || !requireTradeUrl(status)) return;
+    if (!requireSignedIn(status)) return;
     const entries = app().cartEntries();
     if (!entries.length) return;
     for (const { product, quantity } of entries) {
@@ -198,7 +198,7 @@
       type: "purchase",
       uid: currentUser.uid,
       buyerName: buyerName(),
-      tradeUrl: window.eloUserProfile.tradeUrl,
+      tradeUrl: window.eloUserProfile?.tradeUrl || "",
       items,
       offerItems: [],
       total: subtotal - (coupon?.discount || 0),

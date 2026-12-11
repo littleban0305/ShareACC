@@ -569,8 +569,8 @@ window.ELOSKIN2_TEXT = {
     autoRegistering: "找不到此電子郵件帳號，正在為你建立帳號…",
     autoRegistered: "已為你建立帳號並登入。",
     setupTitle: "完成首次註冊",
-    setupDescription: "請設定顯示名稱與 Steam 交易連結，完成後即可使用帳號。",
-    tradeUrl: "Steam 交易連結",
+    setupDescription: "請設定顯示名稱，完成後即可使用帳號。Steam 交易連結可以之後再填。",
+    tradeUrl: "Steam 交易連結（選填）",
     tradeUrlPlaceholder: "https://steamcommunity.com/tradeoffer/new/?partner=...&token=...",
     saveProfile: "儲存並繼續",
     setupLoading: "正在確認帳號資料…",
@@ -1160,7 +1160,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v1.3.3"
+    copyright: "© 2026 ShareACC v1.3.4"
   },
   messages: {
     favoriteAdded: "已加入收藏",
