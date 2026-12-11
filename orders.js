@@ -335,7 +335,7 @@
     const value = Number.isInteger(item.price) ? item.price : Number(item.value) || 0;
     meta.textContent = [
       quantityLabel && item.quantity > 1 ? text("orders.quantity", { count: item.quantity }) : "",
-      value ? `${value.toLocaleString()} EC` : ""
+      value ? `${value.toLocaleString()} 點` : ""
     ].filter(Boolean).join(" · ");
     row.append(art, name, meta);
     return row;
@@ -388,17 +388,17 @@
     const totals = element("div", "order-totals");
     if (order.type === "trade") {
       const difference = Math.max(0, (order.total || 0) - (order.offerTotal || 0));
-      totals.append(element("span", "", `${text("orders.youGive")} ${Number(order.offerTotal || 0).toLocaleString()} EC`));
-      totals.append(element("span", "", `${text("orders.youGet")} ${Number(order.total || 0).toLocaleString()} EC`));
-      totals.append(element("strong", "", `${text("orders.difference")} ${difference.toLocaleString()} EC（${text("orders.approxTwd", { twd: formatTwd(difference) })}）`));
+      totals.append(element("span", "", `${text("orders.youGive")} ${Number(order.offerTotal || 0).toLocaleString()} 點`));
+      totals.append(element("span", "", `${text("orders.youGet")} ${Number(order.total || 0).toLocaleString()} 點`));
+      totals.append(element("strong", "", `${text("orders.difference")} ${difference.toLocaleString()} 點（${text("orders.approxTwd", { twd: formatTwd(difference) })}）`));
     } else if (order.type === "gift") {
       totals.append(element("strong", "", text("orders.giftTotal", { code: order.couponCode || "" })));
     } else {
       if (order.couponCode && Number(order.discount) > 0) {
-        totals.append(element("span", "", `${text("orders.subtotal")} ${Number(order.subtotal || 0).toLocaleString()} EC`));
-        totals.append(element("span", "order-discount", `${text("orders.couponDiscount", { code: order.couponCode })} −${Number(order.discount).toLocaleString()} EC`));
+        totals.append(element("span", "", `${text("orders.subtotal")} ${Number(order.subtotal || 0).toLocaleString()} 點`));
+        totals.append(element("span", "order-discount", `${text("orders.couponDiscount", { code: order.couponCode })} −${Number(order.discount).toLocaleString()} 點`));
       }
-      totals.append(element("strong", "", `${text("orders.total")} ${Number(order.total || 0).toLocaleString()} EC（${text("orders.approxTwd", { twd: formatTwd(order.total || 0) })}）`));
+      totals.append(element("strong", "", `${text("orders.total")} ${Number(order.total || 0).toLocaleString()} 點（${text("orders.approxTwd", { twd: formatTwd(order.total || 0) })}）`));
     }
     card.append(totals);
 

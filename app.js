@@ -643,7 +643,7 @@ function renderOfferSide() {
     const art = /^https:\/\//.test(item.iconUrl || "")
       ? `<img src="${escapeHtml(item.iconUrl)}" alt="" loading="lazy">`
       : `<span class="product-art-placeholder" aria-hidden="true">${escapeHtml(copy.games.cs2)}</span>`;
-    return `<div class="trade-selected-item"><div class="trade-selected-art">${art}</div><button class="trade-selected-info" type="button" data-offer-open="${escapeHtml(item.assetId || "")}" aria-label="${escapeHtml(t("itemModal.openAria", { name: item.name }))}"><strong title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong><small>${item.value ? `${Number(item.value).toLocaleString()} EC` : escapeHtml(t("trade.offerNoValue"))}</small></button><button type="button" data-trade-remove="${escapeHtml(item.id)}" data-trade-side="offer" aria-label="${escapeHtml(removeLabel)}">×</button></div>`;
+    return `<div class="trade-selected-item"><div class="trade-selected-art">${art}</div><button class="trade-selected-info" type="button" data-offer-open="${escapeHtml(item.assetId || "")}" aria-label="${escapeHtml(t("itemModal.openAria", { name: item.name }))}"><strong title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong><small>${item.value ? `${Number(item.value).toLocaleString()} 點` : escapeHtml(t("trade.offerNoValue"))}</small></button><button type="button" data-trade-remove="${escapeHtml(item.id)}" data-trade-side="offer" aria-label="${escapeHtml(removeLabel)}">×</button></div>`;
   }).join("");
   const placeholders = Array.from({ length: Math.max(0, 4 - tradeState.offer.length) }, () =>
     `<div class="trade-slot"><span aria-hidden="true">+</span><small>${escapeHtml(t("trade.emptyOffer"))}</small></div>`
@@ -661,7 +661,7 @@ function renderTradeSide(side, container, emptyKey, totalElement) {
       ? `<img src="${escapeHtml(product.iconUrl)}" alt="" loading="lazy">`
       : productArtwork(product);
     const removeLabel = t(side === "offer" ? "trade.removeOffer" : "trade.removeReceive", { name: product.name });
-    return `<div class="trade-selected-item"><div class="trade-selected-art">${art}</div><div class="trade-selected-info"><strong title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</strong><small>${product.price.toLocaleString()} EC</small></div><button type="button" data-trade-remove="${escapeHtml(id)}" data-trade-side="${side}" aria-label="${escapeHtml(removeLabel)}">×</button></div>`;
+    return `<div class="trade-selected-item"><div class="trade-selected-art">${art}</div><div class="trade-selected-info"><strong title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</strong><small>${product.price.toLocaleString()} 點</small></div><button type="button" data-trade-remove="${escapeHtml(id)}" data-trade-side="${side}" aria-label="${escapeHtml(removeLabel)}">×</button></div>`;
   }).join("");
   const placeholders = Array.from({ length: Math.max(0, 4 - selected.length) }, () =>
     `<div class="trade-slot"><span aria-hidden="true">+</span><small>${escapeHtml(t(emptyKey))}</small></div>`
@@ -2184,7 +2184,7 @@ function openProductModal(productId, side = "") {
     iconUrl: product.iconUrl,
     artHtml: product.iconUrl ? "" : productArtwork(product),
     rarity: details.rc,
-    price: priced ? `${escapeHtml(product.price.toLocaleString())} EC` : `<span class="is-muted">${escapeHtml(t("product.noPrice"))}</span>`,
+    price: priced ? `${escapeHtml(product.price.toLocaleString())} 點` : `<span class="is-muted">${escapeHtml(t("product.noPrice"))}</span>`,
     wear: wearBarMarkup(details.f),
     specs,
     actions: [action, inspectLinkMarkup(details, product.name)].filter(Boolean).join("")

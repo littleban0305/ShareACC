@@ -378,8 +378,8 @@
     select.value = cartSelection;
     const discount = cartSelection ? discountFor(couponCache.get(cartSelection), subtotal) : 0;
     $("#cart-discount-lines").hidden = !discount;
-    $("#cart-subtotal").textContent = `${subtotal.toLocaleString()} EC`;
-    $("#cart-discount").textContent = `−${discount.toLocaleString()} EC`;
+    $("#cart-subtotal").textContent = `${subtotal.toLocaleString()} 點`;
+    $("#cart-discount").textContent = `−${discount.toLocaleString()} 點`;
     $("#cart-total").textContent = (subtotal - discount).toLocaleString();
   }
 

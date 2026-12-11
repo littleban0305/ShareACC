@@ -105,7 +105,7 @@
       row.append(
         element("span", "wallet-ledger-note", entry.note || ""),
         element("time", "wallet-ledger-time", formatTime(entry.createdAt)),
-        element("strong", amount >= 0 ? "is-income" : "is-expense", `${amount >= 0 ? "+" : ""}${amount.toLocaleString()} EC`)
+        element("strong", amount >= 0 ? "is-income" : "is-expense", `${amount >= 0 ? "+" : ""}${amount.toLocaleString()} 點`)
       );
       return row;
     }));
@@ -293,7 +293,7 @@
       }
       await notify("admin", text("wallet.notifyNewTitle"), text("wallet.notifyNewBody", {
         name: userName(),
-        amount: requestedAmount ? `${requestedAmount.toLocaleString()} EC` : text("wallet.amountUnspecified")
+        amount: requestedAmount ? `${requestedAmount.toLocaleString()} 點` : text("wallet.amountUnspecified")
       }), "#admin", reference.id);
       topupForm.reset();
       pendingFiles = [];
@@ -325,8 +325,8 @@
     card.append(message);
 
     const amounts = element("div", "order-totals");
-    amounts.append(element("span", "", `${text("wallet.requested")} ${topup.requestedAmount ? `${Number(topup.requestedAmount).toLocaleString()} EC（${text("wallet.approxTwd", { twd: twd(topup.requestedAmount) })}）` : text("wallet.amountUnspecified")}`));
-    if (topup.status === "approved") amounts.append(element("strong", "", `${text("wallet.credited")} ${Number(topup.creditedAmount || 0).toLocaleString()} EC`));
+    amounts.append(element("span", "", `${text("wallet.requested")} ${topup.requestedAmount ? `${Number(topup.requestedAmount).toLocaleString()} 點（${text("wallet.approxTwd", { twd: twd(topup.requestedAmount) })}）` : text("wallet.amountUnspecified")}`));
+    if (topup.status === "approved") amounts.append(element("strong", "", `${text("wallet.credited")} ${Number(topup.creditedAmount || 0).toLocaleString()} 點`));
     card.append(amounts);
 
     if (topup.attachmentCount > 0) {
