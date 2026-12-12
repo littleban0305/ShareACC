@@ -319,5 +319,5 @@
     if (currentUser) startListeners();
   });
 
-  window.eloSellBack = { section, renderWallet };
+  window.eloSellBack = { section, renderWallet, all: () => [...everyone.values()] };
 })();

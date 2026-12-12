@@ -266,7 +266,35 @@
     $("#rental-first-bill").value = addMonths(current, 1);
     $("#rental-rent").value = String(DEFAULT_RENT);
     $("#rental-uid").readOnly = false;
+    $("#rental-pick-field").hidden = false;
   }
+
+  // v2.0：新增／修改租戶的表單平常收起來，按「新增租戶」或租戶卡片上的「修改」才打開
+  function openForm(rental) {
+    resetRentalForm();
+    setRentalStatus("", "");
+    if (rental) {
+      $("#rental-uid").value = rental.uid;
+      $("#rental-uid").readOnly = true;
+      $("#rental-pick-field").hidden = true;
+      $("#rental-name").value = rental.name || "";
+      $("#rental-start").value = rental.startMonth;
+      $("#rental-first-bill").value = firstBillMonth(rental);
+      $("#rental-rent").value = String(rentOf(rental));
+      setRentalStatus("bills.editing", "info", { name: rental.name });
+    }
+    rentalForm.hidden = false;
+    window.dispatchEvent(new Event("elorentalformopen"));
+    rentalForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function closeForm() {
+    rentalForm.hidden = true;
+    resetRentalForm();
+    setRentalStatus("", "");
+  }
+
+  $("#rental-cancel").addEventListener("click", closeForm);
 
   $("#rental-start").addEventListener("change", () => {
     if (MONTH_PATTERN.test($("#rental-start").value)) $("#rental-first-bill").value = addMonths($("#rental-start").value, 1);
@@ -296,8 +324,9 @@
       } else {
         await reference.set({ uid, name: name.slice(0, 30), startMonth, firstBillMonth: firstBill, endMonth: "", rent, sentNotices: [], createdAt: now, updatedAt: now });
       }
-      resetRentalForm();
-      setRentalStatus(existing ? "bills.updated" : "bills.added", "success", { name });
+      closeForm();
+      toast(text(existing ? "bills.updated" : "bills.added", { name }));
+      window.dispatchEvent(new CustomEvent("elorentalsaved", { detail: { uid } }));
     } catch (error) {
       setRentalStatus("bills.saveError", "error", { message: error.message });
     } finally {
@@ -399,17 +428,23 @@
     const list = $("#admin-rental-list");
     if (list.contains(document.activeElement) && document.activeElement.matches("input")) return;
     const today = todayYmd();
-    const entries = adminRentals.map((rental) => {
+    const entries = adminRentals.filter((rental) => window.eloTenants?.matches(rental.uid) ?? true).map((rental) => {
       const bills = billsFor(rental, adminBills, today);
       const unpaid = bills.filter((bill) => bill.status !== "paid");
       return { rental, bills, unpaidCount: unpaid.length, rank: STATUS_RANK[worstStatus(unpaid)], ended: Boolean(rental.endMonth) };
     }).sort((a, b) => (a.ended - b.ended) || (b.rank - a.rank) || String(a.rental.name).localeCompare(String(b.rental.name), "zh-Hant"));
     list.replaceChildren(...entries.map((entry) => rentalCard(entry.rental, entry.bills, today)));
-    $("#admin-rental-empty").hidden = entries.length > 0;
-    $("#admin-bills-count").textContent = text("bills.adminCount", { total: entries.length });
-    const owing = entries.filter((entry) => entry.unpaidCount > 0).length;
-    $("#admin-bills-badge").textContent = owing;
-    $("#admin-bills-badge").hidden = owing === 0;
+  }
+
+  // v2.0：給管理頁「租戶」卡片用的本期帳單摘要
+  function adminSummary(rental) {
+    const unpaid = billsFor(rental, adminBills, todayYmd()).filter((bill) => bill.status !== "paid");
+    return { unpaidCount: unpaid.length, worst: worstStatus(unpaid), ended: MONTH_PATTERN.test(rental.endMonth || "") };
+  }
+
+  function adminChanged() {
+    renderAdmin();
+    window.dispatchEvent(new Event("eloadmindata"));
   }
 
   $("#admin-rental-list").addEventListener("click", async (event) => {
@@ -427,14 +462,7 @@
 
     const rentalAction = button.dataset.rentalAction;
     if (rentalAction === "edit") {
-      $("#rental-uid").value = rental.uid;
-      $("#rental-uid").readOnly = true;
-      $("#rental-name").value = rental.name || "";
-      $("#rental-start").value = rental.startMonth;
-      $("#rental-first-bill").value = firstBillMonth(rental);
-      $("#rental-rent").value = String(rentOf(rental));
-      setRentalStatus("bills.editing", "info", { name: rental.name });
-      rentalForm.scrollIntoView({ behavior: "smooth", block: "start" });
+      openForm(rental);
       return;
     }
     const billAction = button.dataset.billAction;
@@ -622,7 +650,7 @@
         snapshot.forEach((document) => next.push({ uid: document.id, ...document.data() }));
         adminRentals = next;
         adminRentalsLoaded = true;
-        renderAdmin();
+        adminChanged();
         sendNotices();
       }, (error) => console.warn("Admin rentals unavailable:", error)));
       listeners.push(db().collection("bills").onSnapshot((snapshot) => {
@@ -630,14 +658,14 @@
         snapshot.forEach((document) => next.push({ id: document.id, ...document.data() }));
         adminBills = next;
         adminBillsLoaded = true;
-        renderAdmin();
+        adminChanged();
         sendNotices();
       }, (error) => console.warn("Admin bills unavailable:", error)));
       listeners.push(db().collection("pointRewards").onSnapshot((snapshot) => {
         const next = new Map();
         snapshot.forEach((document) => next.set(document.id, document.data()));
         adminRewards = next;
-        renderAdmin();
+        adminChanged();
       }, (error) => console.warn("Point rewards unavailable:", error)));
     }
   }
@@ -659,6 +687,7 @@
     if (page === "bills" || page === "profile") renderMine();
     if (page === "admin") renderAdmin();
   });
+  window.addEventListener("elotenantview", renderAdmin);
   // 跨日、從背景切回來時重算逾期天數，管理員順便補發通知
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
@@ -667,6 +696,13 @@
     sendNotices();
   });
 
-  window.eloBills = { billsFor, todayYmd, lateDaysFor };
+  window.eloBills = {
+    billsFor,
+    todayYmd,
+    lateDaysFor,
+    adminRentals: () => adminRentals,
+    adminSummary,
+    openForm: () => { if (canAdmin()) openForm(null); }
+  };
   renderMine();
 })();

@@ -292,8 +292,9 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // v2.0：管理員可以讀，「新增租戶」時從註冊的使用者挑人
     match /userProfiles/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
       allow create, update: if request.auth != null
         && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(["displayName", "tradeUrl"])

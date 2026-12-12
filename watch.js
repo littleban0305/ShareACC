@@ -165,7 +165,7 @@
     $("#watch-set-baseline").disabled = !stateMatches();
 
     // 違規紀錄
-    const sorted = [...violations].sort((a, b) => (Number(b.detectedAt) || 0) - (Number(a.detectedAt) || 0));
+    const sorted = violations.filter((item) => window.eloTenants?.matches(item.uid || "") ?? true).sort((a, b) => (Number(b.detectedAt) || 0) - (Number(a.detectedAt) || 0));
     $("#watch-violations").replaceChildren(...sorted.map((item) => violationCard(item, "admin")));
     $("#watch-violations-empty").hidden = sorted.length > 0;
   }
@@ -370,6 +370,7 @@
       violations = [];
       snapshot.forEach((document) => violations.push({ id: document.id, ...document.data() }));
       renderAdmin();
+      window.dispatchEvent(new Event("eloadmindata"));
     }, (error) => console.warn("Admin violations unavailable:", error)));
     listeners.push(db().collection("rentals").onSnapshot((snapshot) => {
       rentals = [];
@@ -392,4 +393,8 @@
   window.addEventListener("elofirebaseready", () => {
     if (currentUser) startListeners();
   });
+  // v2.0：管理頁「租戶」切換租戶時重畫違規紀錄
+  window.addEventListener("elotenantview", renderAdmin);
+
+  window.eloWatch = { violations: () => violations };
 })();

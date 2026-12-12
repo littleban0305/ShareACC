@@ -510,15 +510,16 @@
     if (list.contains(document.activeElement) && document.activeElement.matches("input")) return;
     const filter = $("#admin-topup-filter").value;
     const matching = adminTopups
+      .filter((topup) => window.eloTenants?.matches(topup.uid) ?? true)
       .filter((topup) => filter === "all" || topup.status === filter)
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     list.replaceChildren(...matching.map((topup) => buildTopupCard(topup, "admin")));
     $("#admin-topup-empty").hidden = matching.length > 0;
     $("#admin-topup-count").textContent = text("orders.count", { total: matching.length });
-    const pending = adminTopups.filter((topup) => topup.status === "pending").length;
-    $("#admin-topups-badge").textContent = pending;
-    $("#admin-topups-badge").hidden = pending === 0;
   }
+
+  // v2.0：管理頁「租戶」切換租戶時重畫
+  window.addEventListener("elotenantview", () => { if (isAdmin && adminVerified) renderAdminTopups(); });
 
   // ---------- Listeners ----------
 
@@ -562,6 +563,7 @@
         snapshot.forEach((document) => next.push({ id: document.id, ...document.data() }));
         adminTopups = next;
         renderAdminTopups();
+        window.dispatchEvent(new Event("eloadmindata"));
       }, (error) => console.warn("Admin top-ups unavailable:", error)));
     }
   }
@@ -591,7 +593,8 @@
   window.eloWallet = {
     balance: () => balance,
     available,
-    loaded: () => walletLoaded
+    loaded: () => walletLoaded,
+    adminTopups: () => adminTopups
   };
   renderChip();
   renderWalletPage();

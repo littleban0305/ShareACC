@@ -1,4 +1,4 @@
-# ShareACC v1.9.3
+# ShareACC v2.0
 
 同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://littleban0305.github.io/ShareACC/
 
@@ -23,12 +23,13 @@
 - `content.js`：網站上所有文字。改文案只要改這裡，HTML 用 `data-copy` 系列屬性、JS 用 `t("區塊.鍵名")` 讀取
 - `app.js`：商店、個人頁（庫存讀取、網站小助理狀態）、手機選單
 - `auth.js`：Firebase 初始化、登入、個人資料
-- `admin.js`：管理頁（商品、上架、訂單、儲值、Q&A）
+- `admin.js`：管理頁（商品、上架、分頁切換）
+- `tenants.js`：管理頁「租戶」分頁（v2.0）：設定區、租戶卡片、點進租戶看帳單／訂單／儲值／違規／點數紀錄、其他使用者
 - `orders.js`：購買訂單、通知
-- `sellback.js`：賣回換點數（訂單卡片上的「賣回」按鈕、儲值頁的「CS2 皮膚儲值」、管理頁「訂單」上方的退幾成設定）
+- `sellback.js`：賣回換點數（訂單卡片上的「賣回」按鈕、儲值頁的「CS2 皮膚儲值」、管理頁「租戶」設定區的退幾成設定）
 - `wallet.js`：點數錢包與儲值
-- `watch.js`：偵測偷改設定（管理頁「帳單」最上面的監控設定和違規紀錄、帳單頁的違規紀錄）；小助理那邊是 `helper/watch.mjs`
-- `bills.js`、`bills.css`：月租帳單（帳單頁 `#bills`、管理頁「帳單」、自動發帳單通知、準時繳費送點、首次租借送點）
+- `watch.js`：偵測偷改設定（管理頁「租戶」設定區的監控設定、租戶頁裡的違規紀錄、帳單頁的違規紀錄）；小助理那邊是 `helper/watch.mjs`
+- `bills.js`、`bills.css`：月租帳單（帳單頁 `#bills`、管理頁「租戶」、自動發帳單通知、準時繳費送點、首次租借送點）
 - `rules.js`、`rules.css`：規則頁（合約 v2.0），條文寫在 `content.js` 的 `rules`，改合約只要改那裡
 - `inventory-import.js`：書籤、剪貼簿讀庫存
 - `item-details.js`：從 Steam 資料抓磨損等級、磨損值、圖案編號、StatTrak™、貼紙、吊飾、命名牌（網站和網站小助理共用）
@@ -42,7 +43,7 @@
 | `listings` | 上架商品 |
 | `orders`、`notifications` | 訂單、通知 |
 | `wallets`、`walletTransactions`、`topups` | 點數餘額、紀錄、儲值申請 |
-| `userProfiles` | 顯示名稱、Steam 交易連結 |
+| `userProfiles` | 顯示名稱、Steam 交易連結（管理員可讀，新增租戶時挑人用） |
 | `userInventories` | 使用者的 Steam 庫存（同步到不同裝置） |
 | `inventoryRequests`、`helperStatus`、`adminInventory` | 讀庫存請求、網站小助理的在線狀態（`helperStatus/main`）、管理頁上架用庫存 |
 | `productFavorites`、`productFavoriteCounts` | 收藏 |
@@ -64,6 +65,7 @@
 
 ## 版本紀錄
 
+- **v2.0**（2026-12-12）：管理頁重整。「訂單」「儲值」「帳單」三個分頁合併成「租戶」：最上面是設定區（網站小助理狀態、賣回比例、租借帳號監控），下面是租戶卡片（名稱、本期帳單狀態、點數、待處理數量）和「新增租戶」按鈕（可以從註冊的使用者挑，也可以貼 ID）；點進租戶看他的帳單與設定、訂單與賣回、儲值申請、違規紀錄、點數紀錄。不是租戶的人的訂單／儲值和還沒指定租戶的違規放在「其他使用者」。待確認訂單、待處理賣回、待審儲值、新違規會在卡片和分頁標籤上顯示數字。Firestore 規則有改（管理員可以讀 `userProfiles`），要重新發布；小助理沒改。
 - **v1.9.3**（2026-12-12）：刪掉常見問題（Q&A）：首頁區塊、管理頁 Q&A 分頁、預設問題文字、相關程式和樣式都拿掉；規則頁的收合樣式搬到 `rules.css`。Firestore 規則刪掉 `siteSettings/faq`，要重新發布（不發布也不影響網站）。小助理沒改。
 - **v1.9.2**（2026-12-12）：刪掉多餘的介紹文字，保持網站簡潔：拿掉首頁 FAQ 副標題、偷改設定區塊的說明段落；縮短 CS2 皮膚儲值、儲值方式、帳單、個人資料設定的提示。合約和規則條文沒動。Firestore 規則和小助理都沒改。
 - **v1.9.1**（2026-12-12）：偵測偷改設定照合約第五條，名稱和頭像每 7 天第一次換（兩個一起換算一次）不記違規，小助理自動更新正確設定並推播告知，7 天內再換才記；拿掉 Steam 等級檢查；刪掉 `steam-config.js` 沒用到的 `tradeOfferUrl`。Firestore 規則沒改，小助理要更新重開。

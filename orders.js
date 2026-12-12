@@ -379,16 +379,16 @@
     const list = $("#admin-order-list");
     if (list.contains(document.activeElement) && document.activeElement.matches("input")) return;
     const matching = adminOrders
+      .filter((order) => window.eloTenants?.matches(order.uid) ?? true)
       .filter((order) => filter === "all" || (filter === "open" ? OPEN_STATUSES.includes(order.status) : order.status === filter))
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     list.replaceChildren(...matching.map((order) => buildOrderCard(order, "admin")));
     $("#admin-order-empty").hidden = matching.length > 0;
     $("#admin-order-count").textContent = text("orders.count", { total: matching.length });
-    const pending = adminOrders.filter((order) => order.status === "pending").length;
-    const badge = $("#admin-orders-badge");
-    badge.textContent = pending;
-    badge.hidden = pending === 0;
   }
+
+  // v2.0：管理頁「租戶」切換租戶時重畫
+  window.addEventListener("elotenantview", () => { if (isAdmin && adminVerified) renderAdminOrders(); });
 
   $("#admin-order-filter").addEventListener("change", renderAdminOrders);
 
@@ -565,7 +565,7 @@
     if (item.link && /^#[a-z]+$/.test(item.link)) {
       history.pushState(null, "", item.link);
       window.dispatchEvent(new Event("hashchange"));
-      if (item.link === "#admin") $("#admin-tab-orders")?.click();
+      if (item.link === "#admin") $("#admin-tab-tenants")?.click();
     }
   });
 
@@ -681,6 +681,7 @@
         snapshot.forEach((document) => next.push({ id: document.id, ...document.data() }));
         adminOrders = next;
         renderAdminOrders();
+        window.dispatchEvent(new Event("eloadmindata"));
       }, (error) => console.warn("Admin orders unavailable:", error)));
       listeners.push(db().collection("helperStatus").doc("main").onSnapshot((snapshot) => {
         const previous = botOnline();
@@ -725,6 +726,6 @@
     if (event.detail?.page === "notifications") renderNotifications();
   });
 
-  window.eloOrders = { submitPurchase, notify, openOrdersCharge, userOrders: () => userOrders };
+  window.eloOrders = { submitPurchase, notify, openOrdersCharge, userOrders: () => userOrders, adminOrders: () => adminOrders };
   renderNotifications();
 })();

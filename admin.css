@@ -861,3 +861,79 @@
 .admin-steam-item.has-card-actions { min-height: 150px; }
 .admin-steam-item .card-actions { padding: 8px; gap: 5px; }
 .admin-steam-item .card-action { min-height: 32px; font-size: 12px; }
+
+/* v2.0 租戶分頁 */
+#tenant-home[hidden],
+.tenant-detail[hidden],
+.tenant-block[hidden],
+.admin-rental-form[hidden],
+#rental-pick-field[hidden] { display: none !important; }
+
+#rental-pick-field { grid-column: 1 / -1; }
+
+.tenant-block {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #1c2b30;
+}
+
+.tenant-block:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+
+.tenant-block h2,
+.tenant-block h3,
+.tenant-detail-head h2 {
+  margin: 0;
+  color: #e9eff1;
+  font-size: 16px;
+}
+
+.tenant-block h3 { font-size: 15px; }
+
+.tenant-settings .admin-watch { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+
+.tenant-list-head,
+.tenant-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tenant-detail-head { justify-content: flex-start; margin-bottom: 14px; }
+.tenant-balance { margin-left: auto; color: #50dbc5; font-weight: 700; }
+
+.tenant-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.tenant-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  color: #dce5e8;
+  text-align: left;
+  background: #151f25;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.tenant-card:hover,
+.tenant-card:focus-visible { background: #1a272e; }
+
+.tenant-card-head,
+.tenant-card-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tenant-card-head strong { font-size: 15px; }
+.tenant-card-points { color: #50dbc5; font-size: 13px; font-weight: 700; }
+.tenant-card-others { color: #a2aaa1; }
