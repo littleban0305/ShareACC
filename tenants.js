@@ -54,14 +54,15 @@
     return false;
   }
 
-  // 待處理：待確認訂單、待處理賣回、待審儲值、新違規、申請取消租借
+  // 待處理：待確認訂單、待處理賣回、待審儲值、新違規、申請取消租借、申請換方案
   function pendingCount(test) {
     const orders = (window.eloOrders?.adminOrders?.() || []).filter((order) => order.status === "pending" && test(order.uid || ""));
     const sells = (window.eloSellBack?.all?.() || []).filter((sell) => sell.status === "pending" && test(sell.uid || ""));
     const topups = (window.eloWallet?.adminTopups?.() || []).filter((topup) => topup.status === "pending" && test(topup.uid || ""));
     const violations = (window.eloWatch?.violations?.() || []).filter((item) => item.status === "open" && test(item.uid || ""));
     const cancels = rentals().filter((rental) => !rental.endMonth && window.eloBills?.cancelRequested?.(rental.uid) && test(rental.uid));
-    return orders.length + sells.length + topups.length + violations.length + cancels.length;
+    const plans = rentals().filter((rental) => !rental.endMonth && window.eloBills?.planRequest?.(rental.uid) && test(rental.uid));
+    return orders.length + sells.length + topups.length + violations.length + cancels.length + plans.length;
   }
 
   function hasOthers(uids) {
@@ -98,7 +99,10 @@
     head.append(element("strong", "", rental.name || `…${shortId(rental.uid)}`), badge(pendingCount((uid) => uid === rental.uid)));
     const info = element("span", "tenant-card-info");
     info.append(billTag(rental));
+    if (window.eloBills?.planOf?.(rental, window.eloBills.currentMonth()) === "vip") info.append(element("span", "order-status tenant-vip-tag", text("plan.tagVip")));
     if (!rental.endMonth && window.eloBills?.cancelRequested?.(rental.uid)) info.append(element("span", "order-status bill-status-late", text("plan.tagRequested")));
+    const planRequest = !rental.endMonth && window.eloBills?.planRequest?.(rental.uid);
+    if (planRequest) info.append(element("span", "order-status bill-status-late", text(planRequest.plan === "vip" ? "plan.tagChangeVip" : "plan.tagChangeStandard")));
     info.append(element("span", "tenant-card-points", balanceText(rental.uid)));
     card.append(head, info);
     return card;

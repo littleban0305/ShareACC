@@ -49,7 +49,8 @@ window.ELOSKIN2_TEXT = {
           "月租 NT100。",
           "帳號 Premier 成本約 NT500（= NT100 × 5），因此試用期結束後若續租，乙方承諾至少租借 5 個付費月。",
           "起始月為免費試用期，不計入 5 個付費月。",
-          "未滿 5 個付費月就提前退出，須支付違約金 NT100。"
+          "未滿 5 個付費月就提前退出，須支付違約金 NT100。",
+          "乙方可申請 VIP 方案，月租 NT200，經甲方同意後於下個月 1 號起生效；VIP 月份計入 5 個付費月。"
         ]
       },
       {
@@ -67,7 +68,8 @@ window.ELOSKIN2_TEXT = {
         items: [
           "1 點 = NT1，只能兌換商店內物品（造型、改名等），不能換現金。",
           "每月在寬限期內準時繳清租金，贈送 30 點；逾期繳納不贈點。",
-          "首次租借帳號贈送 50 點。"
+          "首次租借帳號贈送 50 點。",
+          "VIP 方案每月繳費後贈送 100 點，準時繳清另贈 30 點。"
         ]
       },
       {
@@ -84,7 +86,8 @@ window.ELOSKIN2_TEXT = {
         title: "第五條　名稱與頭像",
         items: [
           "每 7 天可免費更換一次名稱與頭像。",
-          "若要指定特定名稱或頭像，須另付費用或使用點數。"
+          "若要指定特定名稱或頭像，須另付費用或使用點數。",
+          "VIP 方案的乙方可隨時自行更改名稱與頭像，但不得使用髒話、辱罵或不雅內容，違者依第八條處理。"
         ]
       },
       {
@@ -690,6 +693,7 @@ window.ELOSKIN2_TEXT = {
     title: "偵測偷改設定",
     freeUsed: "{time} 免費換過名稱／頭像，{next} 前再換記違規",
     freeReady: "可以免費換一次名稱／頭像",
+    freeVip: "VIP 方案：名稱和頭像可隨時改，不記違規",
     steamIdLabel: "他租的帳號 SteamID64",
     saveId: "儲存",
     checkNow: "立即檢查",
@@ -848,6 +852,9 @@ window.ELOSKIN2_TEXT = {
     add: "新增條文",
     save: "儲存",
     import: "匯入現在的條文",
+    addVip: "加入 VIP 條文",
+    vipAdded: "已加入第一、三、五條，按「儲存」才會生效",
+    vipMissing: "找不到第一、三、五條，請手動加入",
     confirm: "再按一次確認",
     titleLabel: "條文標題",
     titlePlaceholder: "例如：第九條　其他",
@@ -889,7 +896,25 @@ window.ELOSKIN2_TEXT = {
     monthly: "月租 NT{rent}",
     since: "{month}開始",
     changeTitle: "修改方案",
-    changeSoon: "之後會新增更多方案。",
+    nameStandard: "標準方案",
+    nameVip: "VIP 方案",
+    switching: "{month}起改成{name}",
+    vipInfo: "VIP 方案：月租 NT{rent}，每月繳費送 {points} 點，準時再送 {bonus} 點，可隨時自己改名稱和頭像。管理員同意後下個月 1 號生效。",
+    standardInfo: "標準方案：月租 NT{standard}，準時繳費送 {bonus} 點，名稱和頭像每 7 天免費換一次。管理員同意後下個月 1 號生效。",
+    toVip: "申請升級 VIP",
+    toStandard: "申請改回標準方案",
+    changeRequested: "{date} 已申請改成{name}，等管理員同意。",
+    changeSent: "已送出申請",
+    adminChangeRequested: "{date} 申請改成{name}",
+    tagVip: "VIP",
+    tagChangeVip: "申請 VIP",
+    tagChangeStandard: "申請改標準",
+    approve: "同意改成{name}（下個月起）",
+    decline: "拒絕",
+    notifyApprovedTitle: "已同意改成{name}",
+    notifyApprovedBody: "{month}起改成{name}，帳單會用新的月租。",
+    notifyDeclinedTitle: "換方案的申請沒有通過",
+    notifyDeclinedBody: "管理員沒有同意改成{name}，有問題再找管理員。",
     cancelTitle: "取消訂閱",
     cancelInfo: "申請後由管理員處理，這個月用完就不再續租。",
     cancel: "申請取消",
@@ -926,6 +951,7 @@ window.ELOSKIN2_TEXT = {
     paidLineOnTime: "{date} 繳 NT{amount}・準時",
     paidLineOnTimeReward: "{date} 繳 NT{amount}・準時 +{points} 點",
     paidLineLate: "{date} 繳 NT{amount}・逾期 {days} 天",
+    paidLineLateReward: "{date} 繳 NT{amount}・逾期 {days} 天 +{points} 點",
     subUnpaid: "{count} 期未繳，請當面交給管理員",
     subTrial: "這個月是免費試用，第一期帳單是 {month}",
     subNext: "下一期帳單：{month} 1 號",
@@ -937,7 +963,7 @@ window.ELOSKIN2_TEXT = {
     fieldName: "名稱",
     fieldStart: "開始月（試用月）",
     fieldFirstBill: "第一期帳單",
-    fieldRent: "月租 NT",
+    fieldRent: "標準方案月租 NT",
     adminSave: "儲存租戶",
     errorUid: "ID 格式不對，請貼上租戶帳單頁的整串 ID。",
     errorName: "請填名稱。",
@@ -961,6 +987,7 @@ window.ELOSKIN2_TEXT = {
     welcomeAlready: "這位租戶已經送過首次租借點數了。",
     alreadyPaid: "這期已經標記收款了。",
     ledgerOnTime: "準時繳 {month} 租金獎勵",
+    ledgerVip: "VIP {month} 每月贈點",
     ledgerWelcome: "首次租借贈點",
     amountAria: "{month} 實收金額",
     amountInvalid: "實收金額要是 0 以上的整數。",
@@ -975,6 +1002,7 @@ window.ELOSKIN2_TEXT = {
     notifyPaidTitle: "已收到 {month} 租金",
     notifyPaidBody: "收款 NT{amount}，謝謝！",
     notifyPaidBodyReward: "收款 NT{amount}，準時繳費送你 {points} 點，謝謝！",
+    notifyPaidBodyVip: "收款 NT{amount}，VIP 方案送你 {points} 點，謝謝！",
     notifyWelcomeTitle: "歡迎！送你 {points} 點",
     notifyWelcomeBody: "首次租借贈送 {points} 點，可以到商店兌換物品。",
     notify_bill_title: "{month} 帳單 NT{rent}",
@@ -1027,7 +1055,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.3.2"
+    copyright: "© 2026 ShareACC v2.4"
   },
   messages: {
     favoriteAdded: "已加入收藏",

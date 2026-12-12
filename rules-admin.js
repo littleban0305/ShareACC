@@ -12,6 +12,13 @@
   const MAX_TITLE = 80;
   const MAX_LINE = 500;
   const MAX_TEXT = 3000;
+  // v2.4：已經存過條文的話，可以一鍵把 VIP 條文加到第一、三、五條（從預設條文拿同一句）
+  const VIP_LINES = [["第一條", "VIP 方案，月租"], ["第三條", "VIP 方案每月"], ["第五條", "VIP 方案的乙方"]]
+    .map(([prefix, marker]) => {
+      const line = (defaults.find((article) => String(article.title || "").startsWith(prefix))?.items || []).find((item) => item.includes(marker)) || "";
+      return { prefix, line };
+    })
+    .filter((entry) => entry.line);
 
   let isAdmin = false;
   let adminVerified = false;
@@ -108,6 +115,7 @@
     status.textContent = text(key, { time: formatTime(saved?.updatedAt) });
     status.dataset.kind = dirty ? "error" : "";
     $("#rules-admin-import").hidden = Boolean(saved) || !loaded;
+    $("#rules-admin-vip").hidden = !saved || !loaded || !missingVip(saved.articles);
     $("#rules-admin-save").disabled = !canAdmin();
   }
 
@@ -196,6 +204,38 @@
     } catch (error) {
       toast(error.message);
     }
+  });
+
+  function missingVip(articles) {
+    return VIP_LINES.some(({ prefix, line }) => {
+      const article = (articles || []).find((entry) => String(entry.title || "").startsWith(prefix));
+      return article && Array.isArray(article.items) && !article.items.includes(line);
+    });
+  }
+
+  $("#rules-admin-vip").addEventListener("click", () => {
+    let articles;
+    try {
+      articles = collect();
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    let added = 0;
+    VIP_LINES.forEach(({ prefix, line }) => {
+      const article = articles.find((entry) => entry.title.startsWith(prefix));
+      if (article && Array.isArray(article.items) && !article.items.includes(line)) {
+        article.items.push(line);
+        added += 1;
+      }
+    });
+    if (!added) {
+      toast(text("rulesAdmin.vipMissing"));
+      return;
+    }
+    load(articles);
+    markDirty();
+    toast(text("rulesAdmin.vipAdded"));
   });
 
   $("#rules-admin-import").addEventListener("click", (event) => {

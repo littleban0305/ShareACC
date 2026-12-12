@@ -3,6 +3,7 @@
 //   名稱、頭像、自訂網址、個人檔案公開狀態、庫存公開狀態，以及庫存有沒有物品不見。
 // 合約第五條：每 7 天可免費更換一次名稱與頭像。7 天內第一次換（名稱、頭像一起換也算一次）不記違規，
 //   自動更新成新的正確設定並推播告知；7 天內再換才記違規。（v1.9.1）
+// v2.4：這個月是 VIP 方案的租戶可以隨時改名稱和頭像，一律不記違規、自動更新正確設定，也不佔用 7 天免費次數。
 // 只讀 Steam 公開網頁，不需要也不會用到租借帳號的密碼或 Steam Guard。
 //   watchSettings/{租戶uid}：管理頁租戶頁寫的設定（租的帳號 SteamID64、正確設定 baseline、立即檢查、重設物品清單）
 //   watchStates/{租戶uid}：小助理寫的最新讀取結果（管理頁顯示用）
@@ -68,6 +69,24 @@ export function splitFreeChanges(changes, lastFreeAt, time) {
   const free = changes.filter((change) => FREE_FIELDS.includes(change.field));
   if (!free.length || time - (Number(lastFreeAt) || 0) < FREE_CHANGE_MS) return { free: [], counted: changes };
   return { free, counted: changes.filter((change) => !FREE_FIELDS.includes(change.field)) };
+}
+
+// 某個月用哪個方案（跟網站 bills.js 的 planOf 一樣）：rentals/{uid}.planHistory 裡月份 ≤ 那個月的最後一筆，沒有就是標準
+export function planOf(rental, month) {
+  let plan = "standard";
+  (Array.isArray(rental?.planHistory) ? rental.planHistory : [])
+    .filter((entry) => /^20\d{2}-(0[1-9]|1[0-2])$/.test(String(entry?.month || "")) && ["standard", "vip"].includes(entry?.plan))
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .forEach((entry) => { if (entry.month <= month) plan = entry.plan; });
+  return plan;
+}
+
+// VIP：名稱、頭像的變動全部算免費
+export function splitVipChanges(changes) {
+  return {
+    free: changes.filter((change) => FREE_FIELDS.includes(change.field)),
+    counted: changes.filter((change) => !FREE_FIELDS.includes(change.field))
+  };
 }
 
 // 上次還在、這次不見的物品。小助理自己拿走的（賣回）不算
@@ -185,9 +204,9 @@ export function createWatch({ db, uid, push = null, now = () => Date.now(), fetc
     return data && data.steamId === steamId ? data : {};
   }
 
-  async function tenantName() {
+  async function tenantRental() {
     const snapshot = await db.collection("rentals").doc(uid).get();
-    return snapshot.exists ? String(snapshot.data().name || "").slice(0, 30) : "";
+    return snapshot.exists ? snapshot.data() : null;
   }
 
   async function run() {
@@ -211,9 +230,12 @@ export function createWatch({ db, uid, push = null, now = () => Date.now(), fetc
       }
 
       const time = now();
-      const name = await tenantName();
+      const rental = await tenantRental();
+      const name = String(rental?.name || "").slice(0, 30);
       const who = name || "租戶";
-      const { free, counted } = splitFreeChanges(diffProfile(settings.baseline, current), state.lastFreeChangeAt, time);
+      const vip = planOf(rental, monthNow(time)) === "vip";
+      const profileChanges = diffProfile(settings.baseline, current);
+      const { free, counted } = vip ? splitVipChanges(profileChanges) : splitFreeChanges(profileChanges, state.lastFreeChangeAt, time);
       let lastFreeChangeAt = Number(state.lastFreeChangeAt) || 0;
       if (free.length) {
         // 合約第五條的免費更換：直接更新正確設定，不記違規（每個帳號分開算）
@@ -221,11 +243,14 @@ export function createWatch({ db, uid, push = null, now = () => Date.now(), fetc
         free.forEach((change) => { update[`baseline.${change.field}`] = change.to; });
         await settingsRef.update(update);
         settings = { ...settings, baseline: { ...settings.baseline, ...Object.fromEntries(free.map((change) => [change.field, change.to])) } };
-        lastFreeChangeAt = time;
+        if (!vip) lastFreeChangeAt = time;
         const what = free.map((change) => change.field === "avatar" ? "頭像" : `名稱（${change.from || "空白"} → ${change.to || "空白"}）`).join("、");
-        log(`${who}的帳號換了${what}，合約第五條每 7 天免費一次，已更新正確設定`);
+        log(vip ? `${who}（VIP）的帳號換了${what}，VIP 可隨時改，已更新正確設定` : `${who}的帳號換了${what}，合約第五條每 7 天免費一次，已更新正確設定`);
         if (push) {
-          push({ title: `${who}的租借帳號換了名稱／頭像`, message: `換了${what}。合約第五條每 7 天可免費換一次，這次不算違規，已更新正確設定。7 天內再換就會記違規。`.slice(0, 900) })
+          const message = vip
+            ? `換了${what}。VIP 方案可隨時改名稱和頭像，不算違規，已更新正確設定。請確認沒有髒話或不雅內容。`
+            : `換了${what}。合約第五條每 7 天可免費換一次，這次不算違規，已更新正確設定。7 天內再換就會記違規。`;
+          push({ title: `${who}的租借帳號換了名稱／頭像`, message: message.slice(0, 900) })
             .catch((error) => log("推播失敗：", error.message));
         }
       }

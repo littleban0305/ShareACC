@@ -66,6 +66,7 @@
 .bill-status-overdue { color: #ff8f8f; background: rgba(255, 107, 107, .14); }
 .bill-status-paid { color: #50dbc5; background: rgba(80, 219, 197, .12); }
 .bill-status-ended { color: #94a0a8; background: #1c2b30; }
+.tenant-vip-tag { color: #f1c35b; background: rgba(241, 195, 91, .16); font-weight: 800; }
 
 .bill-warning { color: #ff8f8f; }
 

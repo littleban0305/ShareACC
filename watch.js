@@ -166,8 +166,12 @@
     else checked.textContent = text("watch.checkedAt", { time: formatTime(state.checkedAt), count: state.itemCount ?? "—" });
     const free = $("#watch-free");
     const lastFree = Number(state?.lastFreeChangeAt) || 0;
-    free.hidden = !hasId || !lastFree || state.steamId !== settings.steamId;
-    if (!free.hidden) {
+    const rental = (window.eloBills?.adminRentals?.() || []).find((entry) => entry.uid === uid);
+    const vip = Boolean(rental) && window.eloBills?.planOf?.(rental, window.eloBills.currentMonth()) === "vip";
+    free.hidden = !hasId || (!vip && (!lastFree || state.steamId !== settings.steamId));
+    if (!free.hidden && vip) {
+      free.textContent = text("watch.freeVip");
+    } else if (!free.hidden) {
       const next = lastFree + FREE_CHANGE_MS;
       free.textContent = text(next > Date.now() ? "watch.freeUsed" : "watch.freeReady", { time: formatTime(lastFree), next: formatTime(next) });
     }

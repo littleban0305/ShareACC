@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseProfileXml, diffProfile, splitFreeChanges, missingItems, activeTenant, violationId, settingViolationId, createWatch, migrateLegacy, FREE_CHANGE_MS } from "./watch.mjs";
+import { parseProfileXml, diffProfile, splitFreeChanges, splitVipChanges, planOf, missingItems, activeTenant, violationId, settingViolationId, createWatch, migrateLegacy, FREE_CHANGE_MS } from "./watch.mjs";
 
 test("parseProfileXml 讀名稱、頭像、自訂網址、公開狀態", () => {
   const xml = `<?xml version="1.0"?><profile><steamID64>76561190000000000</steamID64><steamID><![CDATA[小明]]></steamID><privacyState>public</privacyState><avatarFull><![CDATA[https://avatars.example/a_full.jpg]]></avatarFull><customURL><![CDATA[xiaoming]]></customURL></profile>`;
@@ -16,6 +16,21 @@ test("diffProfile 只比兩邊都有的項目", () => {
     { field: "inventory", from: "public", to: "private" }
   ]);
   assert.deepEqual(diffProfile(null, current), []);
+});
+
+test("planOf：照 planHistory 的月份換方案", () => {
+  const rental = { planHistory: [{ month: "2027-03", plan: "standard" }, { month: "2027-01", plan: "vip" }] };
+  assert.equal(planOf(rental, "2026-12"), "standard");
+  assert.equal(planOf(rental, "2027-01"), "vip");
+  assert.equal(planOf(rental, "2027-02"), "vip");
+  assert.equal(planOf(rental, "2027-03"), "standard");
+  assert.equal(planOf(null, "2027-01"), "standard");
+});
+
+test("splitVipChanges：VIP 的名稱／頭像一律免費，其他照記", () => {
+  const changes = [{ field: "name" }, { field: "avatar" }, { field: "privacy" }];
+  assert.deepEqual(splitVipChanges(changes).free.map((c) => c.field), ["name", "avatar"]);
+  assert.deepEqual(splitVipChanges(changes).counted.map((c) => c.field), ["privacy"]);
 });
 
 test("splitFreeChanges：滿 7 天第一次換名稱／頭像免費，其他照記", () => {

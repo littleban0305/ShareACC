@@ -383,7 +383,7 @@ service cloud.firestore {
     }
 
     function validRental(data, userId) {
-      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "createdAt", "updatedAt"])
         && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
         && data.uid == userId
         && data.name is string && data.name.size() > 0 && data.name.size() <= 30
@@ -392,6 +392,7 @@ service cloud.firestore {
         && (data.endMonth == "" || validMonth(data.endMonth))
         && data.rent is int && data.rent >= 0 && data.rent <= 100000
         && data.sentNotices is list && data.sentNotices.size() <= 60
+        && (!("planHistory" in data) || (data.planHistory is list && data.planHistory.size() <= 24))
         && data.createdAt is int && data.updatedAt is int;
     }
 
@@ -414,10 +415,25 @@ service cloud.firestore {
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
     }
 
+    // v2.4 租借 → 方案 → 修改方案：租戶申請改成 VIP／標準，管理員同意或拒絕後刪掉
+    match /planRequests/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create: if request.auth != null && request.auth.uid == userId
+        && exists(/databases/$(database)/documents/rentals/$(userId))
+        && request.resource.data.keys().hasOnly(["uid", "plan", "requestedAt"])
+        && request.resource.data.keys().hasAll(["uid", "plan", "requestedAt"])
+        && request.resource.data.uid == userId
+        && request.resource.data.plan in ["standard", "vip"]
+        && request.resource.data.requestedAt is int;
+      allow update: if false;
+      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+    }
+
     match /bills/{billId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(["uid", "name", "month", "rent", "lateDays", "lateFee", "amount", "onTime", "reward", "paidAt", "paidDate", "createdAt"])
+        && request.resource.data.keys().hasOnly(["uid", "name", "month", "rent", "plan", "lateDays", "lateFee", "amount", "onTime", "reward", "paidAt", "paidDate", "createdAt"])
+        && (!("plan" in request.resource.data) || request.resource.data.plan in ["standard", "vip"])
         && request.resource.data.keys().hasAll(["uid", "name", "month", "rent", "lateDays", "lateFee", "amount", "onTime", "reward", "paidAt", "paidDate", "createdAt"])
         && request.resource.data.reward is int && request.resource.data.reward >= 0 && request.resource.data.reward <= 1000
         && validMonth(request.resource.data.month)
@@ -432,7 +448,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 送過的點數（v1.5）：準時繳費 {uid}_{YYYY-MM}、首次租借 {uid}_welcome。
+    // 送過的點數（v1.5）：準時繳費 {uid}_{YYYY-MM}、首次租借 {uid}_welcome、VIP 每月贈點 {uid}_{YYYY-MM}_vip（v2.4）。
     // 只能新增，連管理員都不能改或刪，用來保證同一期、同一位租戶不會重複送。
     match /pointRewards/{rewardId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
@@ -444,7 +460,9 @@ service cloud.firestore {
         && ((request.resource.data.kind == "onTime" && validMonth(request.resource.data.month)
               && rewardId == request.resource.data.uid + "_" + request.resource.data.month)
           || (request.resource.data.kind == "welcome" && request.resource.data.month == ""
-              && rewardId == request.resource.data.uid + "_welcome"));
+              && rewardId == request.resource.data.uid + "_welcome")
+          || (request.resource.data.kind == "vip" && validMonth(request.resource.data.month)
+              && rewardId == request.resource.data.uid + "_" + request.resource.data.month + "_vip"));
       allow update, delete: if false;
     }
 

@@ -15,12 +15,12 @@
     <link rel="stylesheet" href="profile.css?v=14">
     <link rel="stylesheet" href="orders.css?v=5">
     <link rel="stylesheet" href="wallet.css?v=2">
-    <link rel="stylesheet" href="bills.css?v=3">
+    <link rel="stylesheet" href="bills.css?v=4">
     <link rel="stylesheet" href="shop.css?v=11">
     <link rel="stylesheet" href="rules.css?v=2">
     <link rel="stylesheet" href="mobile.css?v=4">
-    <link rel="stylesheet" href="ui.css?v=2">
-    <script src="content.js?v=79" defer></script>
+    <link rel="stylesheet" href="ui.css?v=3">
+    <script src="content.js?v=80" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
@@ -30,11 +30,11 @@
     <script src="orders.js?v=16" defer></script>
     <script src="sellback.js?v=3" defer></script>
     <script src="wallet.js?v=6" defer></script>
-    <script src="bills.js?v=5" defer></script>
+    <script src="bills.js?v=6" defer></script>
     <script src="rules.js?v=3" defer></script>
-    <script src="watch.js?v=4" defer></script>
-    <script src="tenants.js?v=3" defer></script>
-    <script src="rules-admin.js?v=1" defer></script>
+    <script src="watch.js?v=5" defer></script>
+    <script src="tenants.js?v=4" defer></script>
+    <script src="rules-admin.js?v=2" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -396,10 +396,11 @@
             <strong class="bills-total" id="plan-name"></strong>
             <span class="wallet-sub" id="plan-sub"></span>
           </section>
-          <section class="account-card plan-block">
+          <section class="account-card plan-block" id="plan-change">
             <h2 data-copy="plan.changeTitle"></h2>
-            <p data-copy="plan.changeSoon"></p>
-            <button class="admin-ghost-button" type="button" disabled data-copy="plan.changeTitle"></button>
+            <p id="plan-change-text"></p>
+            <button class="admin-ghost-button" id="plan-change-button" type="button"></button>
+            <p class="account-status" id="plan-change-status" role="status" aria-live="polite"></p>
           </section>
           <section class="account-card plan-block">
             <h2 data-copy="plan.cancelTitle"></h2>
@@ -602,6 +603,7 @@
           <div class="admin-toolbar">
             <span class="admin-count" id="rules-admin-status" role="status" aria-live="polite"></span>
             <button class="admin-ghost-button" id="rules-admin-import" type="button" data-copy="rulesAdmin.import" hidden></button>
+            <button class="admin-ghost-button" id="rules-admin-vip" type="button" data-copy="rulesAdmin.addVip" hidden></button>
             <button class="admin-ghost-button" id="rules-admin-add" type="button" data-copy="rulesAdmin.add"></button>
             <button class="admin-primary-button" id="rules-admin-save" type="button" data-copy="rulesAdmin.save"></button>
           </div>

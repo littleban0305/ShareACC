@@ -9,6 +9,9 @@
 // 帳單通知：管理員打開網站時，自動幫還沒收到通知的租戶發通知（出帳、逾期、逾期超過 14 天）。
 // 點數獎勵（合約第三條）：寬限期內按「已收款」自動送 30 點；首次租借 50 點由管理員在租戶卡片按一次。
 // v2.2 租借 →「方案」：顯示目前方案；取消訂閱＝租戶寫一筆 cancelRequests/{uid}，管理員在租戶頁看到後按「結束租借」。
+// v2.4 VIP 方案：月租 NT200，每月繳費送 100 點（準時再 +30），可隨時自己改名稱和頭像。
+//   租戶在「方案」申請 → planRequests/{uid}；管理員在租戶頁按「同意」→ rentals/{uid}.planHistory 加一筆
+//   { month: 下個月, plan }，從那個月起帳單用新月租。planHistory 保留每次換方案的月份，所以舊帳單照舊價錢算。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
@@ -22,6 +25,10 @@
   const MONTH_PATTERN = /^20\d{2}-(0[1-9]|1[0-2])$/;
   const ON_TIME_REWARD = 30; // 準時繳費送的點數
   const WELCOME_REWARD = 50; // 首次租借送的點數
+  const VIP_RENT = 200; // VIP 月租
+  const VIP_MONTHLY_REWARD = 100; // VIP 每月繳費送的點數（準時另外再送 ON_TIME_REWARD）
+  const PLANS = ["standard", "vip"];
+  const MAX_PLAN_HISTORY = 24;
 
   let currentUser = null;
   let isAdmin = false;
@@ -37,6 +44,8 @@
   let adminRewards = new Map();
   let myCancel = null;
   let adminCancels = new Map();
+  let myPlanRequest = null;
+  let adminPlanRequests = new Map();
   let noticesRunning = false;
   const confirmTimers = new WeakMap();
 
@@ -92,6 +101,25 @@
     return Number.isInteger(rent) && rent >= 0 ? rent : DEFAULT_RENT;
   }
 
+  // 某個月用哪個方案：planHistory 裡月份 ≤ 那個月的最後一筆；沒有就是標準方案
+  function planOf(rental, month) {
+    const history = Array.isArray(rental?.planHistory) ? rental.planHistory : [];
+    let plan = "standard";
+    [...history]
+      .filter((entry) => MONTH_PATTERN.test(entry?.month || "") && PLANS.includes(entry?.plan))
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .forEach((entry) => { if (entry.month <= month) plan = entry.plan; });
+    return plan;
+  }
+
+  function rentFor(rental, month) {
+    return planOf(rental, month) === "vip" ? VIP_RENT : rentOf(rental);
+  }
+
+  function planName(plan) {
+    return text(plan === "vip" ? "plan.nameVip" : "plan.nameStandard");
+  }
+
   function firstBillMonth(rental) {
     return MONTH_PATTERN.test(rental.firstBillMonth || "") ? rental.firstBillMonth : addMonths(rental.startMonth, 1);
   }
@@ -103,7 +131,7 @@
 
   // 一個月的帳單狀態：paid（已繳）、due（寬限期內）、late（逾期）、overdue（逾期超過 14 天）
   function billFor(rental, month, paidRecord, today) {
-    const rent = rentOf(rental);
+    const rent = rentFor(rental, month);
     if (paidRecord) return { month, rent, status: "paid", record: paidRecord };
     const lateDays = lateDaysFor(month, today);
     const lateFee = lateDays * LATE_FEE_PER_DAY;
@@ -137,7 +165,7 @@
 
   function paidLine(record) {
     const values = { amount: Number(record.amount || 0).toLocaleString(), date: dateLabel(record.paidDate || todayYmd(record.paidAt)), days: record.lateDays || 0, points: Number(record.reward) || 0 };
-    if (!record.onTime) return text("bills.paidLineLate", values);
+    if (!record.onTime) return text(values.points > 0 ? "bills.paidLineLateReward" : "bills.paidLineLate", values);
     return text(values.points > 0 ? "bills.paidLineOnTimeReward" : "bills.paidLineOnTime", values);
   }
 
@@ -208,9 +236,16 @@
     $("#plan-not-tenant").hidden = !signedIn || !myRentalLoaded || Boolean(myRental);
     $("#plan-content").hidden = !signedIn || !myRental;
     if (!signedIn || !myRental) return;
-    $("#plan-name").textContent = text("plan.monthly", { rent: rentOf(myRental) });
-    $("#plan-sub").textContent = text("plan.since", { month: monthLabel(myRental.startMonth) });
+    const current = monthOf(todayYmd());
+    const next = addMonths(current, 1);
+    const plan = planOf(myRental, current);
+    const nextPlan = planOf(myRental, next);
+    $("#plan-name").textContent = planName(plan);
+    const sub = [text("plan.monthly", { rent: rentFor(myRental, current) }), text("plan.since", { month: monthLabel(myRental.startMonth) })];
+    if (nextPlan !== plan) sub.push(text("plan.switching", { month: monthLabel(next), name: planName(nextPlan) }));
+    $("#plan-sub").textContent = sub.join(" · ");
     const ended = MONTH_PATTERN.test(myRental.endMonth || "");
+    renderPlanChange(nextPlan, ended);
     const button = $("#plan-cancel");
     if (button.classList.contains("is-confirming")) return;
     if (ended) {
@@ -229,6 +264,50 @@
       button.dataset.action = "cancel";
     }
   }
+
+  // 修改方案：只會在「標準 ↔ VIP」之間換，管理員同意後下個月 1 號生效
+  function renderPlanChange(nextPlan, ended) {
+    const block = $("#plan-change");
+    block.hidden = ended;
+    const button = $("#plan-change-button");
+    if (ended || button.classList.contains("is-confirming")) return;
+    if (myPlanRequest) {
+      $("#plan-change-text").textContent = text("plan.changeRequested", {
+        date: dateLabel(todayYmd(Number(myPlanRequest.requestedAt) || Date.now())), name: planName(myPlanRequest.plan)
+      });
+      button.textContent = text("plan.withdraw");
+      button.dataset.action = "withdraw";
+      return;
+    }
+    const target = nextPlan === "vip" ? "standard" : "vip";
+    $("#plan-change-text").textContent = text(target === "vip" ? "plan.vipInfo" : "plan.standardInfo", { rent: VIP_RENT, standard: rentOf(myRental), points: VIP_MONTHLY_REWARD, bonus: ON_TIME_REWARD });
+    button.textContent = text(target === "vip" ? "plan.toVip" : "plan.toStandard");
+    button.dataset.action = target;
+  }
+
+  $("#plan-change-button").addEventListener("click", async () => {
+    const button = $("#plan-change-button");
+    if (!currentUser || !db() || !myRental) return;
+    const action = button.dataset.action;
+    const reset = button.textContent;
+    if (action !== "withdraw" && !armConfirm(button, reset)) return;
+    button.classList.remove("is-confirming");
+    button.disabled = true;
+    const status = $("#plan-change-status");
+    status.textContent = "";
+    try {
+      const reference = db().collection("planRequests").doc(currentUser.uid);
+      if (action === "withdraw") await reference.delete();
+      else if (PLANS.includes(action)) await reference.set({ uid: currentUser.uid, plan: action, requestedAt: Date.now() });
+      toast(text(action === "withdraw" ? "plan.withdrawn" : "plan.changeSent"));
+    } catch (error) {
+      status.dataset.kind = "error";
+      status.textContent = text("plan.cancelError", { message: error.message });
+    } finally {
+      button.disabled = false;
+      renderPlan();
+    }
+  });
 
   $("#plan-login").addEventListener("click", () => $("#profile-shortcut")?.click());
   $("#plan-cancel").addEventListener("click", async () => {
@@ -408,7 +487,12 @@
     head.append(element("span", "order-time", `ID …${shortId(rental.uid)}`));
     card.append(head);
 
-    const info = [text("bills.infoStart", { month: monthLabel(rental.startMonth) }), text("bills.infoRent", { rent: rentOf(rental) })];
+    const plan = planOf(rental, current);
+    const nextPlan = planOf(rental, addMonths(current, 1));
+    const info = [text("bills.infoStart", { month: monthLabel(rental.startMonth) }), `${planName(plan)} ${text("bills.infoRent", { rent: rentFor(rental, current) })}`];
+    if (nextPlan !== plan && !ended) info.push(text("plan.switching", { month: monthLabel(addMonths(current, 1)), name: planName(nextPlan) }));
+    const planRequest = adminPlanRequests.get(rental.uid);
+    if (planRequest && !ended) info.push(text("plan.adminChangeRequested", { date: dateLabel(todayYmd(Number(planRequest.requestedAt) || Date.now())), name: planName(planRequest.plan) }));
     if (current === rental.startMonth) info.push(text("bills.infoTrial"));
     if (ended) info.push(text("bills.infoEnded", { month: monthLabel(rental.endMonth) }));
     const cancel = adminCancels.get(rental.uid);
@@ -462,6 +546,15 @@
     }
 
     const actions = element("div", "order-actions");
+    if (planRequest && !ended) {
+      const approve = element("button", "admin-primary-button", text("plan.approve", { name: planName(planRequest.plan) }));
+      approve.type = "button";
+      approve.dataset.rentalAction = "planApprove";
+      const decline = element("button", "admin-ghost-button", text("plan.decline"));
+      decline.type = "button";
+      decline.dataset.rentalAction = "planDecline";
+      actions.append(approve, decline);
+    }
     if (!welcome) {
       const gift = element("button", "admin-primary-button", text("bills.giveWelcome", { points: WELCOME_REWARD }));
       gift.type = "button";
@@ -562,6 +655,10 @@
         await giveWelcome(rental);
         return;
       }
+      if (rentalAction === "planApprove" || rentalAction === "planDecline") {
+        await answerPlanRequest(rental, rentalAction === "planApprove");
+        return;
+      }
 
       const month = row.dataset.month;
       const billReference = db().collection("bills").doc(`${rental.uid}_${month}`);
@@ -576,49 +673,87 @@
       const paidDate = todayYmd(now);
       const lateDays = lateDaysFor(month, paidDate);
       const onTime = lateDays === 0;
+      const plan = planOf(rental, month);
       const rewardReference = db().collection("pointRewards").doc(`${rental.uid}_${month}`);
+      const vipReference = db().collection("pointRewards").doc(`${rental.uid}_${month}_vip`);
       const walletReference = db().collection("wallets").doc(rental.uid);
       const ledgerReference = db().collection("walletTransactions").doc();
+      const vipLedgerReference = db().collection("walletTransactions").doc();
       let record = null;
       let credited = 0;
       await db().runTransaction(async (transaction) => {
         const fresh = await transaction.get(billReference);
         if (fresh.exists) throw new Error(text("bills.alreadyPaid"));
         const reward = onTime ? await transaction.get(rewardReference) : null;
-        credited = onTime && !reward.exists ? ON_TIME_REWARD : 0;
+        const vipReward = plan === "vip" ? await transaction.get(vipReference) : null;
+        const onTimeCredit = onTime && !reward.exists ? ON_TIME_REWARD : 0;
+        const vipCredit = plan === "vip" && !vipReward.exists ? VIP_MONTHLY_REWARD : 0;
+        credited = onTimeCredit + vipCredit;
         const wallet = credited ? await transaction.get(walletReference) : null;
         record = {
           uid: rental.uid,
           name: String(rental.name || "").slice(0, 30),
           month,
-          rent: rentOf(rental),
+          rent: rentFor(rental, month),
+          plan,
           lateDays,
           lateFee: lateDays * LATE_FEE_PER_DAY,
           amount,
           onTime,
-          reward: !onTime ? 0 : credited || Number(reward.data().amount) || 0, // 這期送了幾點（撤銷後重按會沿用之前送的數字，不會再送）
+          // 這期送了幾點（撤銷後重按會沿用之前送的數字，不會再送）
+          reward: (!onTime ? 0 : onTimeCredit || Number(reward.data().amount) || 0)
+            + (plan !== "vip" ? 0 : vipCredit || Number(vipReward.data().amount) || 0),
           paidAt: now,
           paidDate,
           createdAt: now
         };
         transaction.set(billReference, record);
         if (credited) {
-          const balance = (wallet.exists ? Number(wallet.data().balance) || 0 : 0) + credited;
-          transaction.set(rewardReference, { uid: rental.uid, kind: "onTime", month, amount: credited, createdAt: now });
+          const start = wallet.exists ? Number(wallet.data().balance) || 0 : 0;
+          const balance = start + credited;
           transaction.set(walletReference, { balance, updatedAt: now });
-          transaction.set(ledgerReference, {
-            uid: rental.uid, amount: credited, balanceAfter: balance, type: "reward", refId: billReference.id,
-            note: text("bills.ledgerOnTime", { month: monthLabel(month) }), createdAt: now
-          });
+          if (vipCredit) {
+            transaction.set(vipReference, { uid: rental.uid, kind: "vip", month, amount: vipCredit, createdAt: now });
+            transaction.set(vipLedgerReference, {
+              uid: rental.uid, amount: vipCredit, balanceAfter: start + vipCredit, type: "reward", refId: billReference.id,
+              note: text("bills.ledgerVip", { month: monthLabel(month) }), createdAt: now
+            });
+          }
+          if (onTimeCredit) {
+            transaction.set(rewardReference, { uid: rental.uid, kind: "onTime", month, amount: onTimeCredit, createdAt: now });
+            transaction.set(ledgerReference, {
+              uid: rental.uid, amount: onTimeCredit, balanceAfter: balance, type: "reward", refId: billReference.id,
+              note: text("bills.ledgerOnTime", { month: monthLabel(month) }), createdAt: now
+            });
+          }
         }
       });
       await notify(rental.uid, text("bills.notifyPaidTitle", { month: monthLabel(month) }),
-        text(credited ? "bills.notifyPaidBodyReward" : "bills.notifyPaidBody", { amount: amount.toLocaleString(), points: credited }), billReference.id);
+        text(!credited ? "bills.notifyPaidBody" : plan === "vip" ? "bills.notifyPaidBodyVip" : "bills.notifyPaidBodyReward", { amount: amount.toLocaleString(), points: credited }), billReference.id);
       window.dispatchEvent(new CustomEvent("elobillpaid", { detail: { id: billReference.id, ...record } }));
     } catch (error) {
       fail(text("bills.saveError", { message: error.message }));
     }
   });
+
+  // 同意／拒絕換方案：同意就從下個月 1 號起改用新方案（同一個月重複同意會蓋掉前一次）
+  async function answerPlanRequest(rental, approve) {
+    const request = adminPlanRequests.get(rental.uid);
+    if (!request || !PLANS.includes(request.plan)) return;
+    const month = addMonths(monthOf(todayYmd()), 1);
+    if (approve) {
+      const history = (Array.isArray(rental.planHistory) ? rental.planHistory : [])
+        .filter((entry) => MONTH_PATTERN.test(entry?.month || "") && PLANS.includes(entry?.plan) && entry.month !== month)
+        .map((entry) => ({ month: entry.month, plan: entry.plan }));
+      history.push({ month, plan: request.plan });
+      history.sort((a, b) => a.month.localeCompare(b.month));
+      await db().collection("rentals").doc(rental.uid).update({ planHistory: history.slice(-MAX_PLAN_HISTORY), updatedAt: Date.now() });
+    }
+    await db().collection("planRequests").doc(rental.uid).delete();
+    const values = { name: planName(request.plan), month: monthLabel(month) };
+    await notify(rental.uid, text(approve ? "plan.notifyApprovedTitle" : "plan.notifyDeclinedTitle", values),
+      text(approve ? "plan.notifyApprovedBody" : "plan.notifyDeclinedBody", values), `${rental.uid}_plan_${month}`);
+  }
 
   // 首次租借送點：每位租戶只能送一次（pointRewards/{uid}_welcome 存在就不能再送）
   async function giveWelcome(rental) {
@@ -693,6 +828,8 @@
     stopListeners();
     myCancel = null;
     adminCancels = new Map();
+    myPlanRequest = null;
+    adminPlanRequests = new Map();
     renderMine();
     if (!currentUser || !db()) return;
     const uid = currentUser.uid;
@@ -711,7 +848,17 @@
       myCancel = snapshot.exists ? snapshot.data() : null;
       renderPlan();
     }, (error) => console.warn("Cancel request unavailable:", error)));
+    listeners.push(db().collection("planRequests").doc(uid).onSnapshot((snapshot) => {
+      myPlanRequest = snapshot.exists ? snapshot.data() : null;
+      renderPlan();
+    }, (error) => console.warn("Plan request unavailable:", error)));
     if (canAdmin()) {
+      listeners.push(db().collection("planRequests").onSnapshot((snapshot) => {
+        const next = new Map();
+        snapshot.forEach((document) => next.set(document.id, document.data()));
+        adminPlanRequests = next;
+        adminChanged();
+      }, (error) => console.warn("Plan requests unavailable:", error)));
       listeners.push(db().collection("cancelRequests").onSnapshot((snapshot) => {
         const next = new Map();
         snapshot.forEach((document) => next.set(document.id, document.data()));
@@ -777,6 +924,10 @@
     adminRentals: () => adminRentals,
     adminSummary,
     cancelRequested: (uid) => adminCancels.has(uid),
+    planRequest: (uid) => adminPlanRequests.get(uid) || null,
+    planOf,
+    planName,
+    currentMonth: () => monthOf(todayYmd()),
     openForm: () => { if (canAdmin()) openForm(null); }
   };
   renderMine();
