@@ -33,7 +33,7 @@
   }
 
   function typeLabel(type) {
-    return type === "trade" ? text("orders.typeTrade") : type === "gift" ? text("orders.typeGift") : text("orders.typePurchase");
+    return text("orders.typePurchase");
   }
 
   function shortId(id) {
@@ -100,23 +100,8 @@
     return false;
   }
 
-  function requireTradeUrl(statusElement) {
-    if (window.eloUserProfile?.tradeUrl) return true;
-    if (statusElement) {
-      statusElement.textContent = text("orders.profileRequired");
-      statusElement.dataset.kind = "error";
-    }
-    toast(text("orders.profileRequired"));
-    app()?.closeCart?.();
-    history.pushState(null, "", "#settings");
-    app()?.navigateTo("settings");
-    return false;
-  }
-
   function orderCharge(order) {
-    if (order.type === "gift") return 0;
-    const total = Number(order.total) || 0;
-    return order.type === "trade" ? Math.max(0, total - (Number(order.offerTotal) || 0)) : total;
+    return Number(order.total) || 0;
   }
 
   function openOrdersCharge() {
@@ -146,17 +131,9 @@
     };
   }
 
-  // 有用券的話，同一批寫入把自己的券標成「用在這筆訂單」（Firestore 規則會檢查）
   async function createOrder(order) {
     const reference = db().collection("orders").doc();
-    if (order.couponCode) {
-      const batch = db().batch();
-      batch.set(reference, order);
-      batch.update(db().collection("userCoupons").doc(`${order.uid}_${order.couponCode}`), { used: true, orderId: reference.id, usedAt: Date.now() });
-      await batch.commit();
-    } else {
-      await reference.set(order);
-    }
+    await reference.set(order);
     await notify("admin", text("notifications.newOrderTitle"), text("notifications.newOrderBody", {
       name: order.buyerName,
       type: typeLabel(order.type),
@@ -186,14 +163,7 @@
     }
     const items = entries.map(({ product, quantity }) => orderItem(product, quantity));
     const now = Date.now();
-    const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    // 購物車選的折價券（coupons.js）
-    const coupon = window.eloCoupons?.cartCoupon(subtotal) || null;
-    if (coupon?.error) {
-      status.textContent = coupon.error;
-      status.dataset.kind = "error";
-      return;
-    }
+    const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const order = {
       type: "purchase",
       uid: currentUser.uid,
@@ -201,14 +171,13 @@
       tradeUrl: window.eloUserProfile?.tradeUrl || "",
       items,
       offerItems: [],
-      total: subtotal - (coupon?.discount || 0),
+      total,
       offerTotal: 0,
       note: "",
       adminNote: "",
       status: "pending",
       createdAt: now,
-      updatedAt: now,
-      ...(coupon ? { subtotal, discount: coupon.discount, couponCode: coupon.code } : {})
+      updatedAt: now
     };
     if (!hasEnoughBalance(orderCharge(order), status)) return;
     const checkout = $("#checkout");
@@ -217,7 +186,6 @@
     status.dataset.kind = "info";
     try {
       await createOrder(order);
-      window.eloCoupons?.clearCartCoupon();
       app().clearCart();
       status.textContent = "";
       app().closeCart();
@@ -227,55 +195,6 @@
       status.dataset.kind = "error";
     } finally {
       checkout.disabled = false;
-    }
-  }
-
-  async function submitTrade() {
-    if (!requireSignedIn() || !requireTradeUrl()) return;
-    const selection = app().tradeSelection();
-    for (const product of selection.receive) {
-      if (!Number.isInteger(product.price) || product.stock < 1) {
-        toast(text("orders.stockShort", { name: product.name }));
-        return;
-      }
-    }
-    const now = Date.now();
-    const order = {
-      type: "trade",
-      uid: currentUser.uid,
-      buyerName: buyerName(),
-      tradeUrl: window.eloUserProfile.tradeUrl,
-      items: selection.receive.map((product) => orderItem(product, 1)),
-      offerItems: selection.offer.map((item) => ({
-        name: item.name,
-        value: Number(item.value) || 0,
-        ...(item.assetId ? {
-          assetId: item.assetId,
-          marketHashName: item.marketHashName || "",
-          imageUrl: item.iconUrl || "",
-          detail: [window.eloItemDetails?.summary(item.details), ...(window.eloItemDetails?.extras(item.details) || [])].filter(Boolean).join(" · ").slice(0, 300),
-          inspect: window.eloItemDetails?.safeInspect(item.details) || ""
-        } : {})
-      })),
-      total: selection.receiveTotal,
-      offerTotal: selection.offerTotal,
-      note: "",
-      adminNote: "",
-      status: "pending",
-      createdAt: now,
-      updatedAt: now
-    };
-    if (!hasEnoughBalance(orderCharge(order))) return;
-    const button = $("#trade-submit");
-    button.disabled = true;
-    try {
-      await createOrder(order);
-      app().clearTrade();
-      toast(text("orders.submitted"));
-    } catch (error) {
-      toast(text("orders.submitError", { message: error.message }));
-    } finally {
-      button.disabled = false;
     }
   }
 
@@ -379,31 +298,11 @@
     }
 
     const body = element("div", "order-body");
-    if (order.type === "trade") {
-      body.append(
-        itemGroup(mode === "admin" ? "orders.buyerGives" : "orders.youGive", order.offerItems || [], false),
-        itemGroup(mode === "admin" ? "orders.buyerGets" : "orders.youGet", order.items || [], false)
-      );
-    } else {
-      body.append(itemGroup(mode === "admin" ? "orders.buyerGets" : "orders.youGet", order.items || [], true));
-    }
+    body.append(itemGroup(mode === "admin" ? "orders.buyerGets" : "orders.youGet", order.items || [], true));
     card.append(body);
 
     const totals = element("div", "order-totals");
-    if (order.type === "trade") {
-      const difference = Math.max(0, (order.total || 0) - (order.offerTotal || 0));
-      totals.append(element("span", "", `${text("orders.youGive")} ${Number(order.offerTotal || 0).toLocaleString()} 點`));
-      totals.append(element("span", "", `${text("orders.youGet")} ${Number(order.total || 0).toLocaleString()} 點`));
-      totals.append(element("strong", "", `${text("orders.difference")} ${difference.toLocaleString()} 點（${text("orders.approxTwd", { twd: formatTwd(difference) })}）`));
-    } else if (order.type === "gift") {
-      totals.append(element("strong", "", text("orders.giftTotal", { code: order.couponCode || "" })));
-    } else {
-      if (order.couponCode && Number(order.discount) > 0) {
-        totals.append(element("span", "", `${text("orders.subtotal")} ${Number(order.subtotal || 0).toLocaleString()} 點`));
-        totals.append(element("span", "order-discount", `${text("orders.couponDiscount", { code: order.couponCode })} −${Number(order.discount).toLocaleString()} 點`));
-      }
-      totals.append(element("strong", "", `${text("orders.total")} ${Number(order.total || 0).toLocaleString()} 點（${text("orders.approxTwd", { twd: formatTwd(order.total || 0) })}）`));
-    }
+    totals.append(element("strong", "", `${text("orders.total")} ${Number(order.total || 0).toLocaleString()} 點（${text("orders.approxTwd", { twd: formatTwd(order.total || 0) })}）`));
     card.append(totals);
 
     if (order.note) {
@@ -544,18 +443,6 @@
     return { clamped, now };
   }
 
-  // 取消有用券的訂單：同一批寫入把券還給使用者
-  async function cancelWithCoupon(reference, order, extra) {
-    const couponRef = db().collection("userCoupons").doc(`${order.uid}_${order.couponCode}`);
-    const couponSnapshot = await couponRef.get().catch(() => null);
-    const batch = db().batch();
-    batch.update(reference, { status: "cancelled", ...extra, updatedAt: Date.now() });
-    if (couponSnapshot?.exists && couponSnapshot.data().orderId === order.id) {
-      batch.update(couponRef, { used: false, orderId: "", usedAt: Date.now() });
-    }
-    await batch.commit();
-  }
-
   async function changeStatus(card, requestedStatus, mode) {
     let nextStatus = requestedStatus;
     const order = (mode === "admin" ? adminOrders : userOrders).find((item) => item.id === card.dataset.orderId);
@@ -583,12 +470,8 @@
           clamped = result.clamped;
           transaction.update(reference, { status: nextStatus, adminNote, updatedAt: result.now });
         });
-      } else if (mode === "admin" && nextStatus === "cancelled" && order.couponCode) {
-        await cancelWithCoupon(reference, order, { adminNote });
       } else if (mode === "admin") {
         await reference.update({ status: nextStatus, adminNote, updatedAt: Date.now() });
-      } else if (order.couponCode) {
-        await cancelWithCoupon(reference, order, {});
       } else {
         await reference.update({ status: "cancelled", updatedAt: Date.now() });
       }
@@ -834,6 +717,6 @@
     if (event.detail?.page === "notifications") renderNotifications();
   });
 
-  window.eloOrders = { submitPurchase, submitTrade, notify, openOrdersCharge };
+  window.eloOrders = { submitPurchase, notify, openOrdersCharge };
   renderNotifications();
 })();

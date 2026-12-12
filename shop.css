@@ -1,4 +1,4 @@
-/* ELOSKIN2 商店下拉篩選、交易頁自己的庫存 */
+/* 商店下拉篩選 */
 
 /* ---------- 商店篩選 ---------- */
 
@@ -66,11 +66,8 @@
   }
 }
 
-/* ---------- 交易頁：我的 Steam 庫存 ---------- */
+/* ---------- 商店搜尋框 ---------- */
 
-.trade-inv-status:empty { display: none; }
-
-.trade-inv-paste[hidden],
 .trade-inv-search[hidden] {
   display: none !important;
 }
@@ -93,91 +90,6 @@
 }
 
 /* 自己的庫存跟右邊「可選擇的物品」用同一種卡片和排列，只多了最高高度、超過可以捲動 */
-.trade-own-grid {
-  max-height: 520px;
-  overflow-y: auto;
-  padding: 0 10px 10px;
-  /* 卡片有 overflow: hidden，不加這兩行的話格子會被壓扁塞進最高高度裡 */
-  grid-auto-rows: max-content;
-  align-content: start;
-}
-
-.trade-own-card.is-selected .product-visual,
-.trade-own-card.is-selected .product-info { opacity: .45; }
-
-.trade-own-grid:empty { display: none; }
-
-.trade-own-item {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-  padding: 8px;
-  color: #dce5e8;
-  text-align: left;
-  background: #151f25;
-  border: 0;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px transparent;
-  cursor: pointer;
-  transition: background .2s ease, box-shadow .2s ease;
-}
-
-.trade-own-item:hover { background: #1a262d; box-shadow: inset 0 0 0 1px rgba(80, 219, 197, .5); }
-.trade-own-item:focus-visible { outline: 2px solid #50dbc5; outline-offset: 2px; }
-.trade-own-cell {
-  min-width: 0;
-  display: grid;
-  align-content: start;
-  gap: 4px;
-}
-
-.trade-own-cell .trade-own-item { width: 100%; }
-.trade-own-cell .inspect-link { justify-self: start; margin: 0 8px 6px; }
-.trade-own-cell.is-selected { opacity: .45; }
-.trade-own-cell.is-selected .trade-own-item { cursor: default; }
-
-.trade-own-art {
-  height: 56px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #0d1418;
-  border-radius: 8px;
-}
-
-.trade-own-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.trade-own-item strong {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.trade-own-item small {
-  overflow: hidden;
-  color: #829098;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.trade-manual-heading { margin-top: 6px; }
-
-.trade-selected-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.trade-own-price {
-  color: #50dbc5;
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 700;
-}
 
 /* ---------- 一鍵讀取 Steam 庫存（書籤小工具） ---------- */
 
@@ -296,49 +208,13 @@
 .inspect-link:focus-visible { outline: 2px solid #50dbc5; outline-offset: 2px; }
 
 .product-info .inspect-link { margin: 2px 0 4px; }
-.trade-selected-info .inspect-link { margin-top: 2px; padding: 1px 8px; font-size: 11px; }
+
 .order-item-name .inspect-link { display: inline-flex; margin-top: 4px; }
 
 /* ---------- 物品卡片：點了開詳細資料 ---------- */
 
 .product-card.is-openable { cursor: pointer; }
 .product-card.is-openable:focus-visible { outline: 2px solid #50dbc5; outline-offset: 3px; }
-
-.trade-own-cell { position: relative; }
-.trade-own-cell .trade-own-item { padding-bottom: 10px; }
-
-.trade-own-add {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  color: #0b1a17;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
-  background: #50dbc5;
-  border: 0;
-  border-radius: 999px;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
-}
-
-.trade-own-add:disabled { opacity: .35; cursor: default; }
-
-button.trade-selected-info {
-  min-width: 0;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
 
 /* ---------- 物品詳細資料視窗 ---------- */
 
@@ -535,13 +411,6 @@ body.item-modal-open { overflow: hidden; }
 .card-action.is-primary:hover { background: #6fe6d3; }
 .card-action:disabled { color: #829098; background: #1a242a; border-color: #263540; cursor: default; }
 .card-action:focus-visible { outline: 2px solid #50dbc5; outline-offset: 2px; }
-
-.trade-own-cell .trade-own-item { cursor: pointer; }
-.trade-own-cell .card-actions { padding: 6px; gap: 4px; }
-.trade-own-cell .card-action { min-height: 30px; font-size: 12px; }
-.trade-own-cell.is-selected { opacity: 1; }
-.trade-own-cell.is-selected .trade-own-item { opacity: .45; }
-.trade-own-add { display: none; }
 
 /* ---------- 購物車縮圖 ---------- */
 

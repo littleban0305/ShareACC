@@ -113,23 +113,6 @@ const SHOP_FILTER_KEYS = {
   "shop-minigame-filter": "miniGame"
 };
 const state = { ...structuredClone(SHOP_GAME_FILTERS), tags: [], game: "all", search: "", sort: "featured", openFilter: "", cart: new Map(), favorites: new Set() };
-const tradeState = {
-  category: [],
-  game: "CS2",
-  search: "",
-  sort: "featured",
-  offer: [],
-  receive: [],
-  minPrice: 0,
-  maxPrice: 50000,
-  wear: [],
-  rarity: [],
-  stattrak: [],
-  stickers: [],
-  charms: [],
-  miniGame: [],
-  openFilter: ""
-};
 const favoriteCounts = new Map();
 const favoriteStatusChecks = new Set();
 let homeMarketMode = "popular";
@@ -236,146 +219,6 @@ function renderFilters() {
   shopFilters.innerHTML = parts.join("");
 }
 
-function tradeFilterMarkup(id, labelKey, selectedValues, options, { multiple = true, emptyLabel } = {}) {
-  const selectedLabels = options
-    .filter(({ value }) => selectedValues.includes(value))
-    .map(({ label }) => label);
-  const summary = selectedLabels.length
-    ? `${selectedLabels.slice(0, 2).join("、")}${selectedLabels.length > 2 ? ` +${selectedLabels.length - 2}` : ""}`
-    : emptyLabel;
-  const inputType = multiple ? "checkbox" : "radio";
-  const inputName = multiple ? "" : `name="trade-filter-${id}"`;
-  const optionsMarkup = options.map(({ value, label }) => `
-    <label class="trade-filter-option">
-      <input type="${inputType}" ${inputName} value="${escapeHtml(value)}" data-trade-filter-value="${escapeHtml(value)}"${selectedValues.includes(value) ? " checked" : ""}>
-      <span class="trade-filter-check" aria-hidden="true"></span>
-      <span>${escapeHtml(label)}</span>
-    </label>`).join("");
-  const expanded = tradeState.openFilter === id;
-  return `
-    <div class="trade-filter${expanded ? " is-open" : ""}" id="${id}" data-trade-filter="${id}">
-      <button class="trade-filter-toggle" type="button" data-filter-toggle="${id}" aria-expanded="${expanded}" aria-controls="${id}-options">
-        <span class="trade-filter-label">${escapeHtml(copy.trade[labelKey])}</span>
-        <span class="trade-filter-summary">${escapeHtml(summary)}</span>
-        <span class="trade-filter-chevron" aria-hidden="true"></span>
-      </button>
-      <div class="trade-filter-panel" id="${id}-options" aria-hidden="${!expanded}"${expanded ? "" : " inert"}>
-        <div class="trade-filter-panel-inner">
-          <div class="trade-filter-options" role="${multiple ? "group" : "radiogroup"}" aria-label="${escapeHtml(copy.trade[labelKey])}">
-            ${optionsMarkup}
-          </div>
-        </div>
-      </div>
-    </div>`;
-}
-
-function renderTradeFilters() {
-  const gameOptions = [
-    { value: "CS2", label: copy.games.cs2 },
-    { value: "ROBLOX RIVALS", label: copy.trade.roblox }
-  ];
-  const filters = [
-    tradeFilterMarkup("trade-game-filter", "game", [tradeState.game], gameOptions, {
-      multiple: false,
-      emptyLabel: copy.trade.chooseGame
-    })
-  ];
-  if (tradeState.game === "CS2") {
-    filters.push(
-      tradeFilterMarkup("trade-type-filter", "itemType", tradeState.category, [
-        ...[
-          copy.categories.weapon,
-          copy.categories.case,
-          copy.categories.rifle,
-          copy.categories.sniper,
-          copy.categories.pistol,
-          copy.categories.knife,
-          copy.categories.gloves,
-          copy.categories.competitor
-        ].map((category) => ({ value: category, label: category }))
-      ], { emptyLabel: copy.trade.allTypes }),
-      tradeFilterMarkup("trade-wear-filter", "wear", tradeState.wear, [
-        { value: "factory-new", label: copy.trade.wearFactoryNew },
-        { value: "minimal-wear", label: copy.trade.wearMinimal },
-        { value: "field-tested", label: copy.trade.wearFieldTested },
-        { value: "well-worn", label: copy.trade.wearWellWorn },
-        { value: "battle-scarred", label: copy.trade.wearBattleScarred }
-      ], { emptyLabel: copy.trade.allWear }),
-      tradeFilterMarkup("trade-rarity-filter", "rarity", tradeState.rarity, [
-        { value: "consumer", label: copy.trade.rarityConsumer },
-        { value: "industrial", label: copy.trade.rarityIndustrial },
-        { value: "mil-spec", label: copy.trade.rarityMilSpec },
-        { value: "restricted", label: copy.trade.rarityRestricted },
-        { value: "classified", label: copy.trade.rarityClassified },
-        { value: "covert", label: copy.trade.rarityCovert },
-        { value: "extraordinary", label: copy.trade.rarityExtraordinary }
-      ], { emptyLabel: copy.trade.allRarity }),
-      tradeFilterMarkup("trade-stattrak-filter", "stattrak", tradeState.stattrak, [
-        { value: "yes", label: copy.trade.has },
-        { value: "no", label: copy.trade.hasNot }
-      ], { emptyLabel: copy.trade.any }),
-      tradeFilterMarkup("trade-stickers-filter", "stickers", tradeState.stickers, [
-        { value: "yes", label: copy.trade.has },
-        { value: "no", label: copy.trade.hasNot }
-      ], { emptyLabel: copy.trade.any }),
-      tradeFilterMarkup("trade-charms-filter", "charms", tradeState.charms, [
-        { value: "yes", label: copy.trade.has },
-        { value: "no", label: copy.trade.hasNot }
-      ], { emptyLabel: copy.trade.any })
-    );
-  } else {
-    filters.push(
-      tradeFilterMarkup("trade-minigame-filter", "miniGame", tradeState.miniGame, [
-        { value: "rivals", label: copy.trade.rivals }
-      ], { emptyLabel: copy.trade.any }),
-      `<p class="trade-filter-note">${escapeHtml(copy.trade.rivalsFiltersComingSoon)}</p>`
-    );
-  }
-  $("#trade-specific-filters").innerHTML = filters.join("");
-}
-
-function focusTradeFilterOption(filterId, value) {
-  const panel = document.getElementById(`${filterId}-options`);
-  [...panel.querySelectorAll("input")].find((input) => input.value === value)?.focus({ preventScroll: true });
-}
-
-function updateTradePriceRange(minPrice = tradeState.minPrice, maxPrice = tradeState.maxPrice) {
-  const safeMin = Number.isFinite(Number(minPrice)) ? Number(minPrice) : 0;
-  const safeMax = Number.isFinite(Number(maxPrice)) ? Number(maxPrice) : 50000;
-  tradeState.minPrice = Math.max(0, Math.min(50000, Math.round(safeMin / 100) * 100));
-  tradeState.maxPrice = Math.max(tradeState.minPrice, Math.min(50000, Math.round(safeMax / 100) * 100));
-  $("#trade-price-min").value = tradeState.minPrice;
-  $("#trade-price-max").value = tradeState.maxPrice;
-  $("#trade-range-min").value = tradeState.minPrice;
-  $("#trade-range-max").value = tradeState.maxPrice;
-  const minPercent = tradeState.minPrice / 500;
-  const maxPercent = tradeState.maxPrice / 500;
-  $(".trade-range-track").style.background = `linear-gradient(to right, #33434b ${minPercent}%, #50dbc5 ${minPercent}%, #50dbc5 ${maxPercent}%, #33434b ${maxPercent}%)`;
-  $("#trade-range-min").style.zIndex = tradeState.minPrice > 45000 ? "4" : "3";
-  $("#trade-range-max").style.zIndex = tradeState.minPrice > 45000 ? "3" : "4";
-  renderTradeItems();
-}
-
-function resetTradeFilters() {
-  Object.assign(tradeState, {
-    category: [],
-    game: "CS2",
-    search: "",
-    sort: "featured",
-    minPrice: 0,
-    maxPrice: 50000,
-    wear: [],
-    rarity: [],
-    stattrak: [],
-    stickers: [],
-    charms: [],
-    miniGame: [],
-    openFilter: ""
-  });
-  renderTradeFilters();
-  updateTradePriceRange();
-}
-
 function matchesGameFilters(filterState, product) {
   if (filterState.game === "ROBLOX RIVALS" && filterState.miniGame.length
     && !filterState.miniGame.includes(product.miniGame)) return false;
@@ -393,19 +236,12 @@ function visibleProducts(filterState = state) {
   const term = filterState.search.trim().toLocaleLowerCase("zh-Hant");
   const visible = products.filter((product) => {
     if (!isProductPublished(product)) return false;
-    const matchesCategory = filterState === tradeState
-      ? !filterState.category.length || filterState.category.some((category) => product.category === category || product.kind === category)
-      : !filterState.categories.length || filterState.categories.some((category) => product.category === category || product.kind === category);
+    const matchesCategory = !filterState.categories.length || filterState.categories.some((category) => product.category === category || product.kind === category);
     const matchesGame = filterState.game === "all" || product.game === filterState.game;
     const matchesSearch = !term || [product.name, product.game, product.category, product.description, product.wear, ...(product.tags || [])].some((value) => value.toLocaleLowerCase("zh-Hant").includes(term));
     if (!matchesCategory || !matchesGame || !matchesSearch) return false;
-    if (filterState !== tradeState) {
-      if (filterState.tags.length && !filterState.tags.some((tag) => (product.tags || []).includes(tag))) return false;
-      return matchesGameFilters(filterState, product);
-    }
-    if (!Number.isFinite(product.price) || product.price < tradeState.minPrice
-      || (tradeState.maxPrice < 50000 && product.price > tradeState.maxPrice)) return false;
-    return matchesGameFilters(tradeState, product);
+    if (filterState.tags.length && !filterState.tags.some((tag) => (product.tags || []).includes(tag))) return false;
+    return matchesGameFilters(filterState, product);
   });
   const sorters = {
     featured: (a, b) => products.indexOf(a) - products.indexOf(b),
@@ -501,7 +337,7 @@ function productArtwork(product) {
   return `<svg class="product-art" viewBox="0 0 420 180" role="img" aria-label="${escapeHtml(t("product.artAlt", { name: product.name }))}" focusable="false">${silhouette}</svg>`;
 }
 
-function productCardMarkup(product, tradeMode = false, tradeSide = "receive") {
+function productCardMarkup(product) {
   const favoriteKey = productFavoriteKey(product);
   const favorite = state.favorites.has(favoriteKey);
   const favoriteCount = favoriteCounts.get(favoriteDocumentId(product)) || 0;
@@ -523,17 +359,12 @@ function productCardMarkup(product, tradeMode = false, tradeSide = "receive") {
     : priced && product.stock > 0
     ? t("product.addToCart", { name: product.name })
     : !priced ? t("product.unpriced", { name: product.name }) : t("product.outOfStock", { name: product.name });
-  const tradeSelected = tradeMode && tradeState.receive.includes(product.id);
-  const tradeActionLabel = tradeSelected ? t("trade.selectedItemLabel") : t(tradeSide === "offer" ? "trade.addToOffer" : "trade.addToReceive");
-  const canAct = !isDemo && priced && product.stock > 0 && !tradeSelected;
+  const canAct = !isDemo && priced && product.stock > 0;
   const primaryLabel = isDemo ? t("product.demoUnavailable")
     : !priced ? t("cardActions.noPrice")
     : product.stock === 0 ? t("cardActions.soldOut")
-    : tradeMode ? t(tradeSelected ? "cardActions.selected" : tradeSide === "offer" ? "cardActions.addOffer" : "cardActions.addReceive")
     : t("cardActions.addCart");
-  const primaryData = tradeMode
-    ? `data-trade-add="${escapeHtml(product.id)}" data-trade-side="${tradeSide}" aria-label="${escapeHtml(tradeActionLabel)}：${safeName}"`
-    : `data-add="${escapeHtml(product.id)}" aria-label="${escapeHtml(addLabel)}"`;
+  const primaryData = `data-add="${escapeHtml(product.id)}" aria-label="${escapeHtml(addLabel)}"`;
   return `
     <article class="product-card has-card-actions" data-card>
       <div class="product-visual art-${product.art}">
@@ -550,7 +381,7 @@ function productCardMarkup(product, tradeMode = false, tradeSide = "receive") {
       </div>
       <div class="card-actions">
         <button class="card-action is-primary" type="button" ${primaryData}${canAct ? "" : " disabled"}>${escapeHtml(primaryLabel)}</button>
-        <button class="card-action" type="button" data-product-detail="${escapeHtml(product.id)}" data-open-side="${tradeMode ? tradeSide : ""}" aria-label="${escapeHtml(t("itemModal.openAria", { name: product.name }))}">${escapeHtml(t("cardActions.details"))}</button>
+        <button class="card-action" type="button" data-product-detail="${escapeHtml(product.id)}" aria-label="${escapeHtml(t("itemModal.openAria", { name: product.name }))}">${escapeHtml(t("cardActions.details"))}</button>
       </div>
     </article>`;
 }
@@ -628,64 +459,6 @@ function renderProfileFavorites() {
   $("#preview-favorites-empty").hidden = favorites.length > 0;
 }
 
-function tradeTotal(side) {
-  if (side === "offer") return tradeState.offer.reduce((total, item) => total + (Number(item.value) || 0), 0);
-  return tradeState[side].reduce((total, id) => {
-    const product = products.find((item) => item.id === id);
-    return total + (Number.isFinite(product?.price) ? product.price : 0);
-  }, 0);
-}
-
-function renderOfferSide() {
-  const container = $("#trade-offer-items");
-  const selectedMarkup = tradeState.offer.map((item) => {
-    const removeLabel = t("trade.removeOffer", { name: item.name });
-    const art = /^https:\/\//.test(item.iconUrl || "")
-      ? `<img src="${escapeHtml(item.iconUrl)}" alt="" loading="lazy">`
-      : `<span class="product-art-placeholder" aria-hidden="true">${escapeHtml(copy.games.cs2)}</span>`;
-    return `<div class="trade-selected-item"><div class="trade-selected-art">${art}</div><button class="trade-selected-info" type="button" data-offer-open="${escapeHtml(item.assetId || "")}" aria-label="${escapeHtml(t("itemModal.openAria", { name: item.name }))}"><strong title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong><small>${item.value ? `${Number(item.value).toLocaleString()} 點` : escapeHtml(t("trade.offerNoValue"))}</small></button><button type="button" data-trade-remove="${escapeHtml(item.id)}" data-trade-side="offer" aria-label="${escapeHtml(removeLabel)}">×</button></div>`;
-  }).join("");
-  const placeholders = Array.from({ length: Math.max(0, 4 - tradeState.offer.length) }, () =>
-    `<div class="trade-slot"><span aria-hidden="true">+</span><small>${escapeHtml(t("trade.emptyOffer"))}</small></div>`
-  ).join("");
-  container.innerHTML = selectedMarkup + placeholders;
-  $("#trade-your-total").textContent = tradeTotal("offer").toLocaleString();
-}
-
-function renderTradeSide(side, container, emptyKey, totalElement) {
-  const selected = tradeState[side];
-  const selectedMarkup = selected.map((id) => {
-    const product = products.find((item) => item.id === id);
-    if (!product) return "";
-    const art = product.iconUrl
-      ? `<img src="${escapeHtml(product.iconUrl)}" alt="" loading="lazy">`
-      : productArtwork(product);
-    const removeLabel = t(side === "offer" ? "trade.removeOffer" : "trade.removeReceive", { name: product.name });
-    return `<div class="trade-selected-item"><div class="trade-selected-art">${art}</div><div class="trade-selected-info"><strong title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</strong><small>${product.price.toLocaleString()} 點</small></div><button type="button" data-trade-remove="${escapeHtml(id)}" data-trade-side="${side}" aria-label="${escapeHtml(removeLabel)}">×</button></div>`;
-  }).join("");
-  const placeholders = Array.from({ length: Math.max(0, 4 - selected.length) }, () =>
-    `<div class="trade-slot"><span aria-hidden="true">+</span><small>${escapeHtml(t(emptyKey))}</small></div>`
-  ).join("");
-  container.innerHTML = selectedMarkup + placeholders;
-  totalElement.textContent = tradeTotal(side).toLocaleString();
-}
-
-function renderTrade() {
-  renderOfferSide();
-  if (typeof renderOwnInventory === "function" && $("#trade-own-grid")) renderOwnInventory();
-  renderTradeSide("receive", $("#trade-receive-items"), "trade.emptyReceive", $("#trade-receive-total"));
-  const difference = tradeTotal("receive") - tradeTotal("offer");
-  $("#trade-after-balance-value").textContent = Math.max(0, difference).toLocaleString();
-}
-
-function renderTradeItems() {
-  const visibleItems = visibleProducts(tradeState).filter((product) => Number.isFinite(product.price) && product.price > 0 && product.stock > 0);
-  $("#trade-item-count").textContent = visibleItems.length;
-  $("#trade-grid").innerHTML = visibleItems.map((product) => productCardMarkup(product, true, "receive")).join("");
-  $("#trade-empty").hidden = visibleItems.length > 0 || !catalogLoaded;
-  $("#trade-grid").hidden = visibleItems.length === 0;
-}
-
 function renderCart() {
   const entries = [...state.cart.entries()];
   const count = entries.reduce((sum, [, quantity]) => sum + quantity, 0);
@@ -712,15 +485,12 @@ function renderCart() {
   $("#cart-empty").hidden = count > 0;
   $("#cart-items").hidden = count === 0;
   $("#checkout").disabled = count === 0;
-  // 折價券（coupons.js）會接著算折扣、改合計
-  window.dispatchEvent(new CustomEvent("elocartrender", { detail: { subtotal: total, count } }));
 }
 
 function setCatalog(nextProducts) {
   products.splice(0, products.length, ...nextProducts);
   catalogLoaded = true;
   renderFilters();
-  tradeState.receive = tradeState.receive.filter((id) => products.some((product) => product.id === id));
   renderAllProductViews();
   window.dispatchEvent(new Event("catalogproductschange"));
 }
@@ -745,8 +515,6 @@ function renderAllProductViews() {
   }
   renderProducts();
   renderHomeProducts();
-  renderTrade();
-  renderTradeItems();
   renderCart();
   renderProfileFavorites();
 }
@@ -804,8 +572,8 @@ function updateMarketIndicator() {
 }
 
 function navigateTo(page, shouldScroll = true) {
-  const validPages = ["home", "shop", "rules", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", "redeem", ...(window.eloIsAdmin ? ["admin"] : [])];
-  // 「#redeem?code=XXX」這種帶參數的網址，只看問號前面
+  const validPages = ["home", "shop", "rules", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", ...(window.eloIsAdmin ? ["admin"] : [])];
+  // 帶參數的網址（例如 #page?x=1）只看問號前面
   const name = String(page || "").split("?")[0];
   const destination = validPages.includes(name) ? name : "home";
   document.querySelectorAll("[data-page-view]").forEach((view) => {
@@ -951,113 +719,6 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && state.openFilter) setShopFilterOpen("");
 });
 
-$("#trade-specific-filters").addEventListener("click", (event) => {
-  const toggle = event.target.closest("[data-filter-toggle]");
-  if (!toggle) return;
-  const filterId = toggle.dataset.filterToggle;
-  const filter = toggle.closest(".trade-filter");
-  const panel = document.getElementById(`${filterId}-options`);
-  const expanded = toggle.getAttribute("aria-expanded") !== "true";
-  $("#trade-specific-filters").querySelectorAll(".trade-filter").forEach((otherFilter) => {
-    const otherToggle = otherFilter.querySelector("[data-filter-toggle]");
-    const otherPanel = otherFilter.querySelector(".trade-filter-panel");
-    const isOpen = otherFilter === filter && expanded;
-    otherFilter.classList.toggle("is-open", isOpen);
-    otherToggle.setAttribute("aria-expanded", String(isOpen));
-    otherPanel.setAttribute("aria-hidden", String(!isOpen));
-    otherPanel.inert = !isOpen;
-  });
-  tradeState.openFilter = expanded ? filterId : "";
-});
-
-$("#trade-specific-filters").addEventListener("change", (event) => {
-  const input = event.target.closest("[data-trade-filter-value]");
-  if (!input) return;
-  const filterKey = {
-    "trade-type-filter": "category",
-    "trade-wear-filter": "wear",
-    "trade-rarity-filter": "rarity",
-    "trade-stattrak-filter": "stattrak",
-    "trade-stickers-filter": "stickers",
-    "trade-charms-filter": "charms",
-    "trade-minigame-filter": "miniGame"
-  }[input.closest("[data-trade-filter]").dataset.tradeFilter];
-
-  if (input.closest("[data-trade-filter]").dataset.tradeFilter === "trade-game-filter") {
-    tradeState.game = input.value;
-    tradeState.category = [];
-    tradeState.wear = [];
-    tradeState.rarity = [];
-    tradeState.stattrak = [];
-    tradeState.stickers = [];
-    tradeState.charms = [];
-    tradeState.miniGame = [];
-    tradeState.openFilter = "trade-game-filter";
-    renderTradeFilters();
-    focusTradeFilterOption("trade-game-filter", input.value);
-    renderTradeItems();
-    return;
-  }
-  if (!filterKey) return;
-  if (input.checked) {
-    if (!tradeState[filterKey].includes(input.value)) tradeState[filterKey].push(input.value);
-  } else {
-    tradeState[filterKey] = tradeState[filterKey].filter((value) => value !== input.value);
-  }
-  tradeState.openFilter = input.closest("[data-trade-filter]").dataset.tradeFilter;
-  const filterId = tradeState.openFilter;
-  const selectedValue = input.value;
-  renderTradeFilters();
-  focusTradeFilterOption(filterId, selectedValue);
-  renderTradeItems();
-});
-
-$("#trade-price-min").addEventListener("change", (event) => {
-  const minPrice = Math.max(0, Math.min(50000, Number(event.target.value) || 0));
-  updateTradePriceRange(minPrice, Math.max(minPrice, tradeState.maxPrice));
-});
-
-$("#trade-price-max").addEventListener("change", (event) => {
-  const maxPrice = Math.max(0, Math.min(50000, Number(event.target.value) || 0));
-  updateTradePriceRange(Math.min(tradeState.minPrice, maxPrice), maxPrice);
-});
-
-$("#trade-range-min").addEventListener("input", (event) => {
-  updateTradePriceRange(Number(event.target.value), Math.max(Number(event.target.value), tradeState.maxPrice));
-});
-
-$("#trade-range-max").addEventListener("input", (event) => {
-  updateTradePriceRange(Math.min(tradeState.minPrice, Number(event.target.value)), Number(event.target.value));
-});
-
-$("#trade-reset-filters").addEventListener("click", resetTradeFilters);
-
-document.addEventListener("click", (event) => {
-  if (event.target.closest("#trade-specific-filters")) return;
-  if (!tradeState.openFilter) return;
-  tradeState.openFilter = "";
-  $("#trade-specific-filters").querySelectorAll(".trade-filter").forEach((filter) => {
-    filter.classList.remove("is-open");
-    const toggle = filter.querySelector("[data-filter-toggle]");
-    const panel = filter.querySelector(".trade-filter-panel");
-    toggle.setAttribute("aria-expanded", "false");
-    panel.setAttribute("aria-hidden", "true");
-    panel.inert = true;
-  });
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || !tradeState.openFilter) return;
-  tradeState.openFilter = "";
-  $("#trade-specific-filters").querySelectorAll(".trade-filter").forEach((filter) => {
-    filter.classList.remove("is-open");
-    filter.querySelector("[data-filter-toggle]").setAttribute("aria-expanded", "false");
-    const panel = filter.querySelector(".trade-filter-panel");
-    panel.setAttribute("aria-hidden", "true");
-    panel.inert = true;
-  });
-});
-
 $("#search").addEventListener("input", (event) => {
   state.search = event.target.value;
   renderProducts();
@@ -1100,43 +761,7 @@ document.querySelectorAll("[data-market-mode]").forEach((button) => {
   });
 });
 
-function handleTradeInventoryClick(event) {
-  const button = event.target.closest("[data-trade-add]");
-  if (!button) return;
-  addProductToReceive(button.dataset.tradeAdd);
-}
-
-function addProductToReceive(id) {
-  const product = products.find((item) => item.id === id);
-  if (!product || !isProductPublished(product) || product.stock === 0 || !Number.isFinite(product.price)) return false;
-  if (tradeState.receive.includes(product.id)) {
-    showToast(t("trade.alreadySelected"));
-    return false;
-  }
-  tradeState.receive.push(product.id);
-  renderTrade();
-  renderTradeItems();
-  return true;
-}
-
-$("#trade-grid").addEventListener("click", handleTradeInventoryClick);
-
-for (const side of ["offer", "receive"]) {
-  $(`#trade-${side}-items`).addEventListener("click", (event) => {
-    const button = event.target.closest("[data-trade-remove]");
-    if (!button) return;
-    const removeId = button.dataset.tradeRemove;
-    if (button.dataset.tradeSide === "offer") {
-      tradeState.offer = tradeState.offer.filter((item) => item.id !== removeId);
-    } else {
-      tradeState.receive = tradeState.receive.filter((id) => id !== removeId);
-    }
-    renderTrade();
-    renderTradeItems();
-  });
-}
-
-// ---------- Steam 庫存（在個人頁讀取，交易頁使用；會同步到帳號） ----------
+// ---------- Steam 庫存（在個人頁讀取；會同步到帳號） ----------
 
 const STEAM_ICON_BASE = "https://community.cloudflare.steamstatic.com/economy/image/";
 const ownInventory = { steamId: "", items: [], savedAt: 0, synced: false };
@@ -1556,39 +1181,8 @@ $("#inv-load").addEventListener("click", () => {
 
 function renderOwnInventory() {
   renderInventoryCard();
-  const signedIn = Boolean(window.eloAuthUser);
-  const hasItems = ownInventory.items.length > 0;
-  $("#trade-inv-search").hidden = !hasItems;
-  $("#trade-own-count").textContent = hasItems ? t("trade.inventoryCount", { count: ownInventory.items.length }) : "";
-  const tradeStatus = $("#trade-inv-status");
-  tradeStatus.dataset.kind = "";
-  if (!signedIn) tradeStatus.textContent = t("trade.inventoryNeedLogin");
-  else if (!hasItems) tradeStatus.textContent = t("inventory.tradeEmpty");
-  else tradeStatus.textContent = t("trade.inventoryLoaded", { count: ownInventory.items.length, time: inventoryTime(ownInventory.savedAt) });
-  $("#trade-inv-goto").hidden = !signedIn || hasItems;
-
-  const term = $("#trade-inv-search").value.trim().toLocaleLowerCase("zh-Hant");
-  const selected = new Set(tradeState.offer.map((item) => item.assetId).filter(Boolean));
-  const visible = ownInventory.items.filter((item) => !term || `${item.name} ${item.type}`.toLocaleLowerCase("zh-Hant").includes(term));
-  $("#trade-own-grid").innerHTML = hasItems && !visible.length
-    ? `<p class="trade-filter-note">${escapeHtml(t("trade.inventoryEmpty"))}</p>`
-    : visible.map((item) => `
-      <article class="product-card has-card-actions trade-own-card${selected.has(item.assetId) ? " is-selected" : ""}" data-card>
-        <div class="product-visual">
-          ${item.iconUrl ? `<img class="product-art steam-product-art" src="${escapeHtml(item.iconUrl)}" alt="${escapeHtml(item.name)}" loading="lazy">` : ""}
-        </div>
-        <div class="product-info">
-          <h3 title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</h3>
-        </div>
-        <div class="card-actions">
-          <button class="card-action is-primary" type="button" data-own-asset="${escapeHtml(item.assetId)}" aria-label="${escapeHtml(t("trade.inventoryAdd", { name: item.name }))}"${selected.has(item.assetId) ? " disabled" : ""}>${escapeHtml(t(selected.has(item.assetId) ? "cardActions.selected" : "cardActions.addOffer"))}</button>
-          <button class="card-action" type="button" data-own-open="${escapeHtml(item.assetId)}" aria-label="${escapeHtml(t("itemModal.openAria", { name: item.name }))}">${escapeHtml(t("cardActions.details"))}</button>
-        </div>
-      </article>`).join("");
   renderLibrary();
 }
-
-$("#trade-inv-search").addEventListener("input", renderOwnInventory);
 
 // ---------- 個人頁：我的物品庫 ----------
 
@@ -1661,29 +1255,6 @@ updateSubpageAuth();
 $("#library-search").addEventListener("input", renderLibrary);
 $("#library-sort").addEventListener("change", renderLibrary);
 
-$("#trade-own-grid").addEventListener("click", (event) => {
-  const opener = event.target.closest("[data-own-open]");
-  if (opener) {
-    openInventoryItemModal(opener.dataset.ownOpen, "offer");
-    return;
-  }
-  const button = event.target.closest("[data-own-asset]");
-  if (!button) return;
-  addOwnItemToOffer(button.dataset.ownAsset);
-});
-
-function addOwnItemToOffer(assetId) {
-  const item = ownInventory.items.find((entry) => entry.assetId === assetId);
-  if (!item || tradeState.offer.some((entry) => entry.assetId === item.assetId)) return;
-  if (tradeState.offer.length >= 20) {
-    showToast(t("trade.offerLimit"));
-    return;
-  }
-  tradeState.offer.push({ id: `asset-${item.assetId}`, name: item.name, value: 0, assetId: item.assetId, marketHashName: item.marketHashName, iconUrl: item.iconUrl, details: item.details || {} });
-  renderTrade();
-  return true;
-}
-
 window.addEventListener("eloauthchange", restoreOwnInventory);
 window.addEventListener("elofirebaseready", restoreOwnInventory);
 window.addEventListener("eloauthchange", watchRelay);
@@ -1697,14 +1268,6 @@ window.setInterval(() => {
   renderInventoryCard();
   if (!$("#helper-status").hidden) renderHelperStatus();
 }, 30 * 1000);
-
-$("#trade-submit").addEventListener("click", () => {
-  if (!tradeState.offer.length || !tradeState.receive.length) {
-    showToast(t("trade.itemsRequired"));
-    return;
-  }
-  window.eloOrders?.submitTrade();
-});
 
 $(".home-faq-list").addEventListener("click", (event) => {
   const button = event.target.closest(".home-faq-trigger");
@@ -1738,7 +1301,6 @@ document.addEventListener("click", (event) => {
     if (shouldFavorite) state.favorites.add(key);
     else state.favorites.delete(key);
     renderProducts();
-    renderTradeItems();
     renderHomeProducts();
     renderProfileFavorites();
     showToast(shouldFavorite ? t("messages.favoriteAdded") : t("messages.favoriteRemoved"));
@@ -1750,7 +1312,6 @@ document.addEventListener("click", (event) => {
           else state.favorites.delete(key);
           favoriteCounts.set(favoriteDocumentId(product), result.count);
           renderProducts();
-          renderTradeItems();
           renderHomeProducts();
           renderProfileFavorites();
         }
@@ -1758,7 +1319,6 @@ document.addEventListener("click", (event) => {
         if (shouldFavorite) state.favorites.delete(key);
         else state.favorites.add(key);
         renderProducts();
-        renderTradeItems();
         renderHomeProducts();
         renderProfileFavorites();
         showToast(t("home.marketUnavailable"));
@@ -1792,7 +1352,6 @@ window.addEventListener("favoritecountschanged", (event) => {
   favoriteCounts.clear();
   for (const [id, count] of Object.entries(event.detail || {})) favoriteCounts.set(id, count);
   renderProducts();
-  renderTradeItems();
   renderHomeProducts();
   renderProfileFavorites();
 });
@@ -1856,24 +1415,11 @@ window.eloApp = {
     state.cart.clear();
     renderCart();
   },
-  openItemModal: openGenericItemModal,
-  tradeSelection: () => ({
-    offer: tradeState.offer.map((item) => ({ ...item })),
-    receive: tradeState.receive.map((id) => products.find((item) => item.id === id)).filter(Boolean),
-    offerTotal: tradeTotal("offer"),
-    receiveTotal: tradeTotal("receive")
-  }),
-  clearTrade: () => {
-    tradeState.offer = [];
-    tradeState.receive = [];
-    renderTrade();
-    renderTradeItems();
-  }
+  openItemModal: openGenericItemModal
 };
 
 renderFaq();
 renderFilters();
-renderTradeFilters();
 renderHomeCategories();
 // ---------- 物品詳細資料視窗（全站共用） ----------
 
@@ -1944,15 +1490,11 @@ function closeItemModal() {
   itemModalReturnFocus?.focus?.();
 }
 
-// 自己庫存裡的物品（物品庫、交易頁）
-function openInventoryItemModal(assetId, context = "") {
-  const item = ownInventory.items.find((entry) => entry.assetId === assetId) || tradeState.offer.find((entry) => entry.assetId === assetId);
+// 自己庫存裡的物品（物品庫）
+function openInventoryItemModal(assetId) {
+  const item = ownInventory.items.find((entry) => entry.assetId === assetId);
   if (!item) return;
-  const selected = tradeState.offer.some((entry) => entry.assetId === assetId);
   const actionButtons = [inspectLinkMarkup(item.details, item.name)];
-  if (context === "offer") {
-    actionButtons.unshift(`<button class="admin-primary-button" type="button" data-modal-offer="${escapeHtml(assetId)}"${selected ? " disabled" : ""}>${escapeHtml(t(selected ? "itemModal.alreadySelected" : "itemModal.addToOffer"))}</button>`);
-  }
   showItemModal({
     name: item.name,
     type: item.type,
@@ -1979,8 +1521,8 @@ function openGenericItemModal({ name, type, iconUrl, details, marketHashName, pr
   });
 }
 
-// 商店、首頁、交易頁上架的商品
-function openProductModal(productId, side = "") {
+// 商店、首頁上架的商品
+function openProductModal(productId) {
   const product = products.find((item) => item.id === productId);
   if (!product) return;
   const priced = Number.isFinite(product.price) && product.price > 0;
@@ -1995,13 +1537,7 @@ function openProductModal(productId, side = "") {
     specRow(t("itemModal.description"), product.description || "")
   ].join("");
   const available = priced && product.stock > 0 && product.source !== "demo";
-  let action;
-  if (side === "receive") {
-    const chosen = tradeState.receive.includes(product.id);
-    action = `<button class="admin-primary-button" type="button" data-modal-receive="${escapeHtml(product.id)}"${chosen || !available ? " disabled" : ""}>${escapeHtml(t(chosen ? "itemModal.alreadySelected" : available ? "itemModal.addToReceive" : priced ? "itemModal.unavailable" : "itemModal.noPrice"))}</button>`;
-  } else {
-    action = `<button class="admin-primary-button" type="button" data-add="${escapeHtml(product.id)}"${available ? "" : " disabled"}>${escapeHtml(t(available ? "itemModal.addToCart" : priced ? "itemModal.unavailable" : "itemModal.noPrice"))}</button>`;
-  }
+  const action = `<button class="admin-primary-button" type="button" data-add="${escapeHtml(product.id)}"${available ? "" : " disabled"}>${escapeHtml(t(available ? "itemModal.addToCart" : priced ? "itemModal.unavailable" : "itemModal.noPrice"))}</button>`;
   showItemModal({
     name: product.name,
     type: product.steamType || product.category,
@@ -2022,15 +1558,10 @@ document.addEventListener("click", (event) => {
     openInventoryItemModal(library.dataset.libraryOpen);
     return;
   }
-  const offer = event.target.closest("[data-offer-open]");
-  if (offer && offer.dataset.offerOpen) {
-    openInventoryItemModal(offer.dataset.offerOpen);
-    return;
-  }
   const detail = event.target.closest("[data-product-detail]");
   if (detail) {
     closeCardActions();
-    openProductModal(detail.dataset.productDetail, detail.dataset.openSide);
+    openProductModal(detail.dataset.productDetail);
     return;
   }
   // 點卡片本身：打開／收起下面的兩個按鈕（手機用；電腦滑鼠移上去就會出現）
@@ -2063,23 +1594,10 @@ $("#item-modal").addEventListener("click", (event) => {
     closeItemModal();
     return;
   }
-  const offerButton = event.target.closest("[data-modal-offer]");
-  if (offerButton && addOwnItemToOffer(offerButton.dataset.modalOffer)) {
-    closeItemModal();
-    showToast(t("trade.offerAdded"));
-    return;
-  }
-  const receiveButton = event.target.closest("[data-modal-receive]");
-  if (receiveButton && addProductToReceive(receiveButton.dataset.modalReceive)) {
-    closeItemModal();
-    return;
-  }
   if (event.target.closest("[data-add]")) window.setTimeout(closeItemModal, 0);
 });
 
 renderProducts();
-renderTrade();
-renderTradeItems();
 renderHomeProducts();
 renderCart();
 updateMarketIndicator();
@@ -2088,7 +1606,6 @@ if (["guide", "safety", "marketplace"].includes(initialDestination)) showHomeAnc
 else {
   navigateTo(initialDestination);
 }
-updateTradePriceRange();
 if (Array.isArray(window.eloListings)) {
   window.dispatchEvent(new CustomEvent("listingschange", { detail: { listings: window.eloListings } }));
 }

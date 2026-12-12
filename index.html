@@ -10,27 +10,25 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=61">
+    <link rel="stylesheet" href="styles.css?v=62">
     <link rel="stylesheet" href="admin.css?v=10">
-    <link rel="stylesheet" href="profile.css?v=12">
-    <link rel="stylesheet" href="orders.css?v=3">
-    <link rel="stylesheet" href="coupons.css?v=1">
+    <link rel="stylesheet" href="profile.css?v=13">
+    <link rel="stylesheet" href="orders.css?v=4">
     <link rel="stylesheet" href="wallet.css?v=1">
     <link rel="stylesheet" href="bills.css?v=1">
-    <link rel="stylesheet" href="shop.css?v=9">
+    <link rel="stylesheet" href="shop.css?v=10">
     <link rel="stylesheet" href="rules.css?v=1">
-    <link rel="stylesheet" href="mobile.css?v=1">
-    <script src="content.js?v=63" defer></script>
+    <link rel="stylesheet" href="mobile.css?v=2">
+    <script src="content.js?v=64" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=5" defer></script>
-    <script src="app.js?v=58" defer></script>
+    <script src="app.js?v=59" defer></script>
     <script src="auth.js?v=29" defer></script>
     <script src="admin.js?v=19" defer></script>
-    <script src="orders.js?v=12" defer></script>
+    <script src="orders.js?v=13" defer></script>
     <script src="wallet.js?v=4" defer></script>
-    <script src="coupons.js?v=3" defer></script>
     <script src="bills.js?v=2" defer></script>
     <script src="rules.js?v=1" defer></script>
   </head>
@@ -46,7 +44,6 @@
       <nav class="main-nav" id="main-nav" data-copy-aria="nav.mainNavAria">
         <a class="nav-link active" href="#home" data-page-link="home" data-copy="nav.home"></a>
         <a class="nav-link" href="#shop" data-page-link="shop" data-copy="nav.shop"></a>
-        <a class="nav-link" href="#trade" data-page-link="trade" data-copy="nav.trade" hidden></a>
         <a class="nav-link" href="#rules" data-page-link="rules" data-copy="nav.rules"></a>
         <a class="nav-link" id="admin-nav-link" href="#admin" data-page-link="admin" data-copy="nav.admin" hidden></a>
         <a class="nav-link nav-link-mobile nav-link-member" href="#wallet" data-page-link="wallet" data-copy="nav.wallet"></a>
@@ -83,7 +80,6 @@
             <p data-copy="home.heroDescription"></p>
             <div class="hero-actions">
               <a class="primary-button" href="#shop"><span data-copy="home.shopCta"></span></a>
-              <a class="secondary-button hero-trade-button" href="#trade" data-copy="home.tradeCta" hidden></a>
             </div>
           </div>
         </section>
@@ -120,81 +116,13 @@
 
       <section class="page-view section-wrap shop-page" id="page-shop" data-page-view="shop" hidden>
         <div class="section-heading page-heading">
-          <div class="shop-title-row"><h1 data-copy="shop.title"></h1><a class="admin-ghost-button shop-redeem-link" href="#redeem" data-copy="coupons.shopLink"></a></div>
+          <div class="shop-title-row"><h1 data-copy="shop.title"></h1></div>
           <label class="search-box"><img src="assets/icon_new/search_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true"><input id="search" type="search" data-copy-placeholder="shop.searchPlaceholder" data-copy-aria="shop.searchAria"><span class="search-shortcut">⌕</span></label>
         </div>
         <div class="store-controls shop-filters" id="shop-filters"></div>
         <div class="product-grid" id="product-grid" aria-live="polite"></div>
         <div class="empty-state" id="empty-state" hidden data-copy="shop.empty"></div>
         <div class="catalog-foot"><span><span data-copy="shop.countPrefix"></span> <strong id="product-total">0</strong> <span data-copy="shop.countSuffix"></span></span></div>
-      </section>
-
-      <section class="page-view section-wrap trade-page" id="page-trade" data-page-view="trade" hidden>
-        <div class="page-heading trade-heading">
-          <h1 data-copy="trade.title"></h1>
-        </div>
-        <div class="trade-workspace">
-          <section class="trade-side trade-your-side" aria-labelledby="trade-your-title">
-            <div class="trade-party-heading">
-              <h2 id="trade-your-title" data-copy="trade.yourInventory"></h2>
-              <span class="trade-total"><span id="trade-your-total">0</span><small data-copy="product.currency"></small></span>
-            </div>
-            <div class="trade-selected-list" id="trade-offer-items" aria-live="polite"></div>
-            <section class="trade-inventory-section trade-offer-section" aria-labelledby="trade-own-inventory-title">
-              <div class="trade-inventory-heading">
-                <h3 id="trade-own-inventory-title" data-copy="trade.myInventory"></h3>
-                <span id="trade-own-count"></span>
-              </div>
-              <p class="account-status trade-inv-status" id="trade-inv-status"></p>
-              <a class="admin-ghost-button trade-inv-goto" id="trade-inv-goto" href="#settings" data-copy="inventory.gotoProfile" hidden></a>
-              <input class="trade-inv-search" id="trade-inv-search" type="search" data-copy-placeholder="trade.inventorySearch" data-copy-aria="trade.inventorySearch" hidden>
-              <div class="trade-inventory-grid trade-own-grid" id="trade-own-grid"></div>
-            </section>
-          </section>
-
-          <section class="trade-controls" aria-label="交易篩選與確認">
-            <button class="trade-submit" id="trade-submit" type="button" data-copy="trade.confirmButton"></button>
-            <div class="trade-after-balance">
-              <span data-copy="trade.afterBalance"></span>
-              <strong><span id="trade-after-balance-value">0</span> <small data-copy="product.currency"></small></strong>
-            </div>
-            <section class="trade-filter-section" aria-labelledby="trade-price-title">
-              <div class="trade-filter-heading">
-                <h3 id="trade-price-title" data-copy="trade.priceRange"></h3>
-                <span class="trade-filter-unit" data-copy="product.currency"></span>
-              </div>
-              <div class="trade-price-inputs">
-                <label><span data-copy="trade.minimumPrice"></span><input id="trade-price-min" type="number" min="0" max="50000" step="100" value="0" inputmode="numeric"></label>
-                <span class="trade-price-separator" aria-hidden="true">—</span>
-                <label><span data-copy="trade.maximumPrice"></span><input id="trade-price-max" type="number" min="0" max="50000" step="100" value="50000" inputmode="numeric"></label>
-              </div>
-              <div class="trade-range-control">
-                <div class="trade-range-track" aria-hidden="true"></div>
-                <input id="trade-range-min" type="range" min="0" max="50000" step="100" value="0" data-copy-aria="trade.minimumPrice">
-                <input id="trade-range-max" type="range" min="0" max="50000" step="100" value="50000" data-copy-aria="trade.maximumPrice">
-              </div>
-              <div class="trade-range-endpoints"><span>0</span><span>50,000+</span></div>
-            </section>
-            <div class="trade-specific-filters" id="trade-specific-filters"></div>
-            <button class="trade-reset-filters" id="trade-reset-filters" type="button" data-copy="trade.resetFilters"></button>
-          </section>
-
-          <section class="trade-side trade-receive-side" aria-labelledby="trade-receive-title">
-            <div class="trade-party-heading">
-              <h2 id="trade-receive-title" data-copy="trade.receiveOffer"></h2>
-              <span class="trade-total"><span id="trade-receive-total">0</span><small data-copy="product.currency"></small></span>
-            </div>
-            <div class="trade-selected-list" id="trade-receive-items" aria-live="polite"></div>
-            <section class="trade-inventory-section" aria-labelledby="trade-partner-inventory-title">
-              <div class="trade-inventory-heading">
-                <h3 id="trade-partner-inventory-title" data-copy="trade.availableItems"></h3>
-                <span class="trade-stock-count"><span id="trade-item-count">0</span><span data-copy="trade.itemsAvailable"></span></span>
-              </div>
-              <div class="trade-inventory-grid" id="trade-grid" aria-live="polite"></div>
-              <p class="trade-empty" id="trade-empty" data-copy="shop.empty" hidden></p>
-            </section>
-          </section>
-        </div>
       </section>
 
       <section class="page-view section-wrap profile-page" id="page-profile" data-page-view="profile" hidden>
@@ -231,11 +159,6 @@
             <div class="account-section-heading"><h2 data-copy="bills.title"></h2></div>
             <p class="account-sub" id="profile-bills-status"></p>
             <a class="admin-primary-button profile-status-goto" href="#bills" data-copy="bills.goto"></a>
-          </section>
-          <section class="account-card profile-coupons-card">
-            <div class="account-section-heading"><h2 data-copy="coupons.myTitle"></h2><span id="profile-coupons-count"></span></div>
-            <p class="account-sub" data-copy="coupons.profileHint"></p>
-            <a class="admin-primary-button profile-status-goto" href="#redeem" data-copy="coupons.gotoRedeem"></a>
           </section>
           <section class="account-card account-links" id="account-links-card">
             <div class="account-section-heading"><h2 data-copy="profile.linksTitle"></h2></div>
@@ -395,29 +318,6 @@
         </div>
       </section>
 
-      <section class="page-view section-wrap profile-page coupons-page" id="page-redeem" data-page-view="redeem" hidden>
-        <div class="page-heading"><div><h1 data-copy="coupons.pageTitle"></h1></div></div>
-        <div class="account-guest" data-auth-guest>
-          <p data-copy="coupons.loginFirst"></p>
-          <button class="admin-primary-button" type="button" data-open-login data-copy="nav.account"></button>
-        </div>
-        <div class="coupons-body" data-auth-member hidden>
-          <section class="account-card coupon-redeem-card">
-            <form class="coupon-redeem-form" id="coupon-redeem-form">
-              <label class="admin-field"><span class="admin-field-label" data-copy="coupons.codeLabel"></span><input id="coupon-code" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" data-copy-placeholder="coupons.codePlaceholder"></label>
-              <button class="admin-primary-button" id="coupon-lookup" type="submit" data-copy="coupons.lookup"></button>
-            </form>
-            <p class="account-status" id="coupon-redeem-status" role="status" aria-live="polite"></p>
-            <div class="coupon-preview" id="coupon-preview" hidden></div>
-          </section>
-          <section class="coupon-mine">
-            <div class="account-section-heading"><h2 data-copy="coupons.myTitle"></h2><span id="my-coupons-count">0</span></div>
-            <div class="coupon-list" id="my-coupons-list"></div>
-            <p class="admin-empty" id="my-coupons-empty" data-copy="coupons.myEmpty" hidden></p>
-          </section>
-        </div>
-      </section>
-
       <section class="page-view section-wrap wallet-page" id="page-wallet" data-page-view="wallet" hidden>
         <div class="page-heading"><div><h1 data-copy="wallet.title"></h1></div></div>
         <div class="account-guest" id="wallet-guest">
@@ -547,7 +447,6 @@
           <button class="admin-tab" id="admin-tab-orders" type="button" role="tab" aria-selected="false" aria-controls="admin-orders-panel" data-admin-tab="orders"><span data-copy="admin.tabOrders"></span><span class="admin-tab-badge" id="admin-orders-badge" hidden>0</span></button>
           <button class="admin-tab" id="admin-tab-topups" type="button" role="tab" aria-selected="false" aria-controls="admin-topups-panel" data-admin-tab="topups"><span data-copy="wallet.adminTab"></span><span class="admin-tab-badge" id="admin-topups-badge" hidden>0</span></button>
           <button class="admin-tab" id="admin-tab-bills" type="button" role="tab" aria-selected="false" aria-controls="admin-bills-panel" data-admin-tab="bills"><span data-copy="bills.adminTab"></span><span class="admin-tab-badge" id="admin-bills-badge" hidden>0</span></button>
-          <button class="admin-tab" id="admin-tab-coupons" type="button" role="tab" aria-selected="false" aria-controls="admin-coupons-panel" data-admin-tab="coupons" data-copy="coupons.adminTab"></button>
           <button class="admin-tab" id="admin-tab-faq" type="button" role="tab" aria-selected="false" aria-controls="admin-faq-panel" data-admin-tab="faq" data-copy="admin.tabFaq"></button>
         </div>
         <datalist id="admin-tag-suggestions"></datalist>
@@ -683,32 +582,6 @@
           <div class="order-list" id="admin-rental-list"></div>
           <p class="admin-empty" id="admin-rental-empty" data-copy="bills.adminEmpty" hidden></p>
         </section>
-        <section class="admin-card admin-coupons-panel" id="admin-coupons-panel" role="tabpanel" aria-labelledby="admin-tab-coupons" hidden>
-          <form class="admin-coupon-form" id="admin-coupon-form" novalidate>
-            <h2 data-copy="coupons.adminCreateTitle"></h2>
-            <div class="admin-create-fields">
-              <label class="admin-field"><span class="admin-field-label" data-copy="coupons.adminType"></span><select class="admin-select" id="coupon-type"><option value="discount" data-copy="coupons.typeDiscount"></option><option value="gift" data-copy="coupons.typeGift"></option></select></label>
-              <div class="admin-field"><span class="admin-field-label" data-copy="coupons.adminCode"></span><div class="coupon-code-row"><input id="coupon-new-code" type="text" maxlength="24" autocomplete="off" spellcheck="false" data-copy-title="coupons.adminCodeHint"><button class="admin-ghost-button" id="coupon-random" type="button" data-copy="coupons.adminRandom"></button></div></div>
-              <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="coupons.adminTitle"></span><input id="coupon-title" type="text" maxlength="40" data-copy-placeholder="coupons.adminTitlePlaceholder"></label>
-              <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="coupons.adminDescription"></span><input id="coupon-description" type="text" maxlength="200"></label>
-              <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="coupons.adminImage"></span><input id="coupon-image" type="url" maxlength="2048" placeholder="https://..."></label>
-              <label class="admin-field" data-coupon-for="discount"><span class="admin-field-label" data-copy="coupons.adminMode"></span><select class="admin-select" id="coupon-mode"><option value="percent" data-copy="coupons.adminModePercent"></option><option value="amount" data-copy="coupons.adminModeAmount"></option></select></label>
-              <label class="admin-field" data-coupon-for="discount"><span class="admin-field-label" id="coupon-value-label" data-copy="coupons.adminPercent"></span><input id="coupon-value" type="number" min="1" step="1" inputmode="numeric"></label>
-              <label class="admin-field" data-coupon-for="percent"><span class="admin-field-label" data-copy="coupons.adminMaxDiscount"></span><input id="coupon-max-discount" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
-              <label class="admin-field" data-coupon-for="discount"><span class="admin-field-label" data-copy="coupons.adminMin"></span><input id="coupon-min" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
-              <label class="admin-field admin-field-wide" data-coupon-for="gift" hidden><span class="admin-field-label" data-copy="coupons.adminGift"></span><select class="admin-select" id="coupon-gift"></select><small class="admin-field-hint" data-copy="coupons.adminGiftHint"></small></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="coupons.adminMaxUses"></span><input id="coupon-max-uses" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="coupons.adminExpires"></span><input id="coupon-expires" type="date"></label>
-              <label class="admin-checkbox admin-field-wide"><input id="coupon-active" type="checkbox" checked><span data-copy="coupons.adminActive"></span></label>
-            </div>
-            <div class="admin-create-footer">
-              <p class="admin-create-status" id="coupon-create-status" role="status" aria-live="polite"></p>
-              <button class="admin-primary-button" id="coupon-submit" type="submit" data-copy="coupons.adminSubmit"></button>
-            </div>
-          </form>
-          <div class="coupon-list admin-coupon-list" id="admin-coupon-list"></div>
-          <p class="admin-empty" id="admin-coupon-empty" data-copy="coupons.adminListEmpty" hidden></p>
-        </section>
         <section class="admin-card" id="admin-faq-panel" role="tabpanel" aria-labelledby="admin-tab-faq" hidden>
           <div class="admin-toolbar">
             <button class="admin-primary-button" id="admin-faq-add" type="button" data-copy="admin.faqAdd"></button>
@@ -816,13 +689,6 @@
       <section class="cart-modal" role="dialog" aria-modal="true" aria-labelledby="cart-title">
         <div class="cart-head"><div><h2 id="cart-title" data-copy="cart.title"></h2></div><button class="close-button" id="close-cart" type="button" data-copy-aria="cart.closeAria"><img src="assets/icon_new/close_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true"></button></div>
         <div class="cart-items" id="cart-items"></div><div class="cart-empty" id="cart-empty" data-copy="cart.empty"></div>
-        <div class="cart-coupon" id="cart-coupon" hidden>
-          <label class="cart-coupon-field"><span data-copy="coupons.cartLabel"></span><select class="admin-select" id="cart-coupon-select"></select></label>
-          <div class="cart-discount-lines" id="cart-discount-lines" hidden>
-            <span data-copy="coupons.subtotal"></span><span id="cart-subtotal"></span>
-            <span data-copy="coupons.discount"></span><span class="cart-discount-value" id="cart-discount"></span>
-          </div>
-        </div>
         <p class="account-status cart-status" id="cart-status" role="status" aria-live="polite"></p>
         <div class="cart-footer"><div class="cart-total"><span data-copy="cart.total"></span><strong><span class="currency-symbol" data-copy="product.currency"></span><span id="cart-total">0</span></strong></div><button class="checkout-button" id="checkout" type="button" data-copy="cart.checkout"></button></div>
       </section>

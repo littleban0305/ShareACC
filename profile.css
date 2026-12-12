@@ -276,17 +276,6 @@
   .inventory-mobile-only { display: block; }
 }
 
-.trade-inv-goto {
-  justify-self: start;
-  margin: 4px 0 10px;
-  min-height: 36px;
-  padding-inline: 14px;
-  display: inline-flex;
-  align-items: center;
-}
-
-.trade-inv-goto[hidden] { display: none !important; }
-
 @media (max-width: 900px) {
   .inventory-methods { grid-template-columns: minmax(0, 1fr); }
 }

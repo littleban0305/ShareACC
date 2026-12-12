@@ -1,4 +1,4 @@
-# ShareACC v1.5
+# ShareACC v1.5.1
 
 同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://littleban0305.github.io/ShareACC/
 
@@ -19,16 +19,15 @@
 
 ## 主要檔案
 
-- `index.html`：所有頁面（首頁、商店、個人、儲值、通知、管理；交易頁 v1.4 起先隱藏）
+- `index.html`：所有頁面（首頁、商店、個人、儲值、通知、管理、規則）
 - `content.js`：網站上所有文字。改文案只要改這裡，HTML 用 `data-copy` 系列屬性、JS 用 `t("區塊.鍵名")` 讀取
 - `app.js`：商店、個人頁（庫存讀取、網站小助理狀態）、手機選單
 - `auth.js`：Firebase 初始化、登入、個人資料
 - `admin.js`：管理頁（商品、上架、訂單、儲值、Q&A）
-- `orders.js`：購買與交易訂單、通知
+- `orders.js`：購買訂單、通知
 - `wallet.js`：點數錢包與儲值
 - `bills.js`、`bills.css`：月租帳單（帳單頁 `#bills`、管理頁「帳單」、自動發帳單通知、準時繳費送點、首次租借送點）
 - `rules.js`、`rules.css`：規則頁（合約 v2.0），條文寫在 `content.js` 的 `rules`，改合約只要改那裡
-- `coupons.js`：折價券、禮品券（管理頁「禮券」建立，使用者在「兌換禮券」頁兌換、購物車選券）
 - `inventory-import.js`：書籤、剪貼簿讀庫存
 - `item-details.js`：從 Steam 資料抓磨損等級、磨損值、圖案編號、StatTrak™、貼紙、吊飾、命名牌（網站和網站小助理共用）
 - `firestore.rules`：Firestore 安全規則，**每次改完都要到 Firebase Console → Firestore → 規則 貼上並發布**
@@ -48,7 +47,6 @@
 | `productFavorites`、`productFavoriteCounts` | 收藏 |
 | `rentals`、`bills` | 租戶（開始月、第一期帳單、月租、已發過的通知）、繳費紀錄（文件 id = `uid_YYYY-MM`） |
 | `pointRewards` | 送過的點數（準時繳費 `uid_YYYY-MM`、首次租借 `uid_welcome`），只能新增不能改刪，避免重複送 |
-| `coupons`、`userCoupons` | 禮券（代碼當文件 id，只有知道代碼才讀得到）、使用者領到的券 |
 
 ## Cloudflare Worker（Steam 登入）
 
@@ -64,7 +62,8 @@
 
 ## 版本紀錄
 
-- **v1.5**（2026-12-12）：點數獎勵。寬限期內（每月 7 號以前，含 7 號）按「已收款」自動送租戶 30 點並寫進點數紀錄，帳單顯示「準時 +30 點」，逾期不送；租戶卡片新增「送首次租借 50 點」按鈕（每人一次）；合約第三條首次租借改成 50 點。新增集合 `pointRewards`，`firestore.rules` 有改，要重新發布。
+- **v1.5.1**（2026-12-12）：刪掉交易頁（網頁、交易訂單、相關程式和樣式）和禮券功能（兌換禮券頁、管理頁「禮券」、購物車選券、禮品訂單、`coupons.js`、`coupons.css`、集合 `coupons`、`userCoupons` 的規則）；網站小助理也拿掉交易訂單和禮券的處理，只出貨購買訂單。商店購買、點數、帳單不變。`firestore.rules` 有改，要重新發布。
+- v1.5（2026-12-12）：點數獎勵。寬限期內（每月 7 號以前，含 7 號）按「已收款」自動送租戶 30 點並寫進點數紀錄，帳單顯示「準時 +30 點」，逾期不送；租戶卡片新增「送首次租借 50 點」按鈕（每人一次）；合約第三條首次租借改成 50 點。新增集合 `pointRewards`，`firestore.rules` 有改，要重新發布。
 - v1.4（2026-12-12）：刪掉 SteamAnalyst 市價功能（金鑰、市價顯示、`prices.js`、`marketPrices`、`userSecrets`），商品改由管理員上架定價；庫存中繼站和交易機器人合併成「網站小助理」（`relay/` 改名 `helper/`，主程式 `helper.mjs`），網站頁尾、庫存卡片、管理頁顯示綠點 online／紅點 offline；交易頁因為要靠市價估價，先隱藏。`firestore.rules` 有改，要重新發布。
 - v1.3.4（2026-12-11）：Steam 交易連結改成選填，商店下單不用先填（交易頁和禮品券還是要）。Firestore 規則有改，要重新發布。
 - v1.3.3（2026-12-11）：禮券代碼範例改成 SHARE-2026；儲值說明和範例改成當面付現金的寫法。

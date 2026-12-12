@@ -200,7 +200,6 @@
 
   /* ----- 頁面標題與間距 ----- */
   .shop-page,
-  .trade-page,
   .profile-page,
   .wallet-page,
   .notifications-page,
@@ -241,46 +240,6 @@
 
   .admin-tabs::-webkit-scrollbar { display: none; }
   .admin-tabs > * { flex: 0 0 auto; white-space: nowrap; }
-
-  /* ----- 交易頁：先放你的物品、篩選、再放庫存；確認按鈕固定在底部 ----- */
-  .trade-workspace {
-    grid-template-areas: "offer" "controls" "receive" !important;
-  }
-
-  .trade-page { padding-bottom: 96px !important; }
-
-  .trade-controls .trade-submit,
-  .trade-controls .trade-after-balance {
-    position: fixed !important;
-    z-index: 20;
-    bottom: 12px;
-    height: 52px;
-    min-height: 52px !important;
-    margin: 0 !important;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
-  }
-
-  .trade-controls .trade-after-balance {
-    left: 12px;
-    right: calc(50% + 4px);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 12px !important;
-    background: #151f25 !important;
-    border: 1px solid #263540;
-    border-radius: 14px !important;
-  }
-
-  .trade-controls .trade-submit {
-    left: calc(50% - 4px + 8px);
-    right: 12px;
-    width: auto !important;
-    border-radius: 14px !important;
-  }
-
-  body:has(#page-trade:not([hidden])) .toast { bottom: 76px !important; }
-  body:has(#page-trade:not([hidden])) .notify-prompt { bottom: 76px !important; }
 }
 
 @media (max-width: 360px) {
