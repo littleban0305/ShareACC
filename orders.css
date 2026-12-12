@@ -254,6 +254,73 @@
 }
 
 .order-action-status:empty { display: none; }
+
+/* ---------- 賣回換點數（v1.6） ---------- */
+
+.order-sellback {
+  display: grid;
+  gap: 6px;
+}
+
+.sellback-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  background: #10171d;
+  border-radius: 10px;
+}
+
+.sellback-name {
+  overflow: hidden;
+  color: #e9eff1;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sellback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  grid-row: span 2;
+}
+
+.sellback-actions button { min-height: 34px; white-space: nowrap; }
+.sellback-actions button:disabled { opacity: .6; cursor: not-allowed; }
+
+.sellback-status {
+  color: #a5b4b8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sellback-status:empty { display: none; }
+.sellback-status[data-kind="success"] { color: #50dbc5; }
+.sellback-status[data-kind="error"] { color: #ff8f8f; }
+
+.admin-sellback-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: #a5b4b8;
+  font-size: 13px;
+}
+
+.admin-sellback-setting .order-admin-note-input {
+  flex: 0 0 76px;
+  width: 76px;
+}
+
+.admin-sellback-setting .order-action-status {
+  width: auto;
+  text-align: left;
+}
+
+.order-action-status[data-kind="success"] { color: #50dbc5; }
 .order-action-status[data-kind="error"] { color: #ff8f8f; }
 
 /* ---------- 通知頁 ---------- */

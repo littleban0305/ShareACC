@@ -751,6 +751,35 @@ window.ELOSKIN2_TEXT = {
     modalGoto: "前往設定",
     modalLater: "稍後再說"
   },
+  sellBack: {
+    title: "賣回換點數（退當初價格的 {rate}%）",
+    adminTitle: "賣回",
+    unitName: "{name}（第 {n} 件）",
+    sell: "賣回，退 {points} 點",
+    retry: "再試一次，退 {points} 點",
+    wait: "還要等 {days} 天",
+    waitHint: "Steam 交易保護：物品收到滿 7 天後才能再交易",
+    confirm: "再按一次確認",
+    cancel: "取消賣回",
+    requested: "已送出賣回申請，網站小助理會送交易報價到租借帳號",
+    pending: "等網站小助理處理…",
+    pendingOffline: "網站小助理目前離線，上線後才會處理",
+    sending: "網站小助理正在送交易報價",
+    sent: "請用租借帳號到 Steam 接受交易報價，接受後退 {points} 點",
+    sentAdmin: "報價已送出，等租借帳號接受（接受後退 {points} 點）",
+    confirming: "交易報價等管理員在 Steam App 確認",
+    escrow: "Steam 暫留這筆交易，暫留結束後才會退點數",
+    manual: "需要管理員處理，請稍等",
+    cancelled: "賣回已取消",
+    done: "已賣回，退了 {points} 點",
+    error: "賣回失敗：{message}",
+    adminNotifyTitle: "租戶申請賣回",
+    adminNotifyBody: "{name}：網站小助理會送交易報價要回物品",
+    adminRateLabel: "賣回退當初點數價格的",
+    adminRateSave: "儲存",
+    adminRateInvalid: "請輸入 0 到 100 的整數",
+    adminRateSaved: "已儲存：之後的賣回退 {rate}%"
+  },
   wallet: {
     title: "儲值",
     chipAria: "點數餘額與儲值",
@@ -951,7 +980,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v1.5.1"
+    copyright: "© 2026 ShareACC v1.6"
   },
   messages: {
     favoriteAdded: "已加入收藏",

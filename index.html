@@ -13,13 +13,13 @@
     <link rel="stylesheet" href="styles.css?v=62">
     <link rel="stylesheet" href="admin.css?v=10">
     <link rel="stylesheet" href="profile.css?v=13">
-    <link rel="stylesheet" href="orders.css?v=4">
+    <link rel="stylesheet" href="orders.css?v=5">
     <link rel="stylesheet" href="wallet.css?v=1">
     <link rel="stylesheet" href="bills.css?v=1">
     <link rel="stylesheet" href="shop.css?v=10">
     <link rel="stylesheet" href="rules.css?v=1">
     <link rel="stylesheet" href="mobile.css?v=2">
-    <script src="content.js?v=64" defer></script>
+    <script src="content.js?v=65" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -27,7 +27,8 @@
     <script src="app.js?v=59" defer></script>
     <script src="auth.js?v=29" defer></script>
     <script src="admin.js?v=19" defer></script>
-    <script src="orders.js?v=13" defer></script>
+    <script src="orders.js?v=14" defer></script>
+    <script src="sellback.js?v=1" defer></script>
     <script src="wallet.js?v=4" defer></script>
     <script src="bills.js?v=2" defer></script>
     <script src="rules.js?v=1" defer></script>
@@ -545,6 +546,13 @@
             </select>
             <span class="admin-count" id="admin-order-count"></span>
             <span class="admin-bot-status" id="admin-bot-status" role="status" data-kind="muted"></span>
+          </div>
+          <div class="admin-sellback-setting">
+            <label for="admin-sellback-rate" data-copy="sellBack.adminRateLabel"></label>
+            <input class="order-admin-note-input" id="admin-sellback-rate" type="number" min="0" max="100" step="1" inputmode="numeric">
+            <span>%</span>
+            <button class="admin-ghost-button" id="admin-sellback-save" type="button" data-copy="sellBack.adminRateSave"></button>
+            <span class="order-action-status" id="admin-sellback-status" role="status"></span>
           </div>
           <div class="order-list" id="admin-order-list"></div>
           <p class="admin-empty" id="admin-order-empty" data-copy="orders.adminEmpty" hidden></p>

@@ -312,6 +312,9 @@
     }
     const bot = botLine(order, mode);
     if (bot) card.append(bot);
+    // 賣回換點數（sellback.js）
+    const sellBack = window.eloSellBack?.section(order, mode);
+    if (sellBack) card.append(sellBack);
     if (mode === "user" && order.adminNote) {
       const note = element("p", "order-note order-admin-note");
       note.append(element("span", "order-note-label", `${text("orders.adminNote")}：`), document.createTextNode(order.adminNote));
@@ -388,6 +391,11 @@
   }
 
   $("#admin-order-filter").addEventListener("change", renderAdminOrders);
+
+  window.addEventListener("elosellbackupdated", () => {
+    renderProfileOrders();
+    if (isAdmin && adminVerified) renderAdminOrders();
+  });
 
   function renderBotStatus() {
     const label = $("#admin-bot-status");

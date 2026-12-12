@@ -25,6 +25,16 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 賣回設定（v1.6）：退當初點數價格的幾 %
+    match /siteSettings/sellBack {
+      allow read: if request.auth != null;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["rate", "updatedAt"])
+        && request.resource.data.rate is int && request.resource.data.rate >= 0 && request.resource.data.rate <= 100
+        && request.resource.data.updatedAt is int;
+      allow delete: if false;
+    }
+
     function validListing(data) {
       return data.keys().hasOnly(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "steam", "listed", "createdAt", "updatedAt"])
         && data.keys().hasAll(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "listed", "createdAt"])
@@ -81,6 +91,46 @@ service cloud.firestore {
           && resource.data.status == "pending"
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"])
           && request.resource.data.status == "cancelled");
+      allow delete: if false;
+    }
+
+    // 賣回（v1.6）：sellBacks/{訂單id}_{第幾項}_{第幾件}，同一件只會有一筆，不會重複賣。
+    // 租戶只能對自己已完成的購買訂單建立；退多少點、送報價、退點都由網站小助理處理（服務帳戶不受規則限制）。
+    function orderPath(orderId) {
+      return /databases/$(database)/documents/orders/$(orderId);
+    }
+
+    function validSellBackCreate(data, sellId) {
+      return data.keys().hasOnly(["uid", "orderId", "itemIndex", "unit", "status", "createdAt", "updatedAt"])
+        && data.keys().hasAll(["uid", "orderId", "itemIndex", "unit", "status", "createdAt", "updatedAt"])
+        && data.uid == request.auth.uid
+        && data.orderId is string && data.orderId.size() > 0 && data.orderId.size() <= 100
+        && data.itemIndex is int && data.itemIndex >= 0 && data.itemIndex < 50
+        && data.unit is int && data.unit >= 0 && data.unit < 100
+        && sellId == data.orderId + "_" + string(data.itemIndex) + "_" + string(data.unit)
+        && data.status == "pending"
+        && data.createdAt is int && data.updatedAt is int
+        && exists(orderPath(data.orderId))
+        && get(orderPath(data.orderId)).data.uid == request.auth.uid
+        && get(orderPath(data.orderId)).data.type == "purchase"
+        && get(orderPath(data.orderId)).data.status == "completed"
+        && data.itemIndex < get(orderPath(data.orderId)).data.items.size()
+        && data.unit < get(orderPath(data.orderId)).data.items[data.itemIndex].quantity;
+    }
+
+    match /sellBacks/{sellId} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null && validSellBackCreate(request.resource.data, sellId);
+      // 租戶或管理員：取消還沒完成的；租戶：沒成功的再試一次（清掉 bot，讓小助理重新處理）
+      allow update: if request.auth != null
+        && (resource.data.uid == request.auth.uid || isAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt", "bot"])
+        && request.resource.data.updatedAt is int
+        && ((resource.data.status in ["pending", "processing"] && request.resource.data.status == "cancelled"
+              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["bot"]))
+          || (resource.data.status == "cancelled" && request.resource.data.status == "pending"
+              && resource.data.uid == request.auth.uid
+              && !("bot" in request.resource.data)));
       allow delete: if false;
     }
 

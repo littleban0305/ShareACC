@@ -1,7 +1,7 @@
 // 交易機器人訂單邏輯的測試：node --test bot-core.test.mjs（不用連 Steam 或 Firebase）
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBot, partnerSteamId, pickAssets } from "./bot-core.mjs";
+import { createBot, partnerSteamId, pickAssets, sellRefund, findSellAsset, TRADE_HOLD_MS } from "./bot-core.mjs";
 
 // ---------- 假的 Firestore（只做機器人用到的部分） ----------
 
@@ -123,7 +123,7 @@ function fakeDb() {
 
 // ---------- 假的 Steam ----------
 
-function fakeSteam(inventory) {
+function fakeSteam(inventory, partnerInventory = []) {
   const sent = [];
   const canceled = [];
   const states = new Map();
@@ -135,6 +135,10 @@ function fakeSteam(inventory) {
     ready: () => true,
     steamId: () => "76561198000000001",
     async getInventory() { return inventory; },
+    partnerInventory,
+    exchange: null,
+    async getPartnerInventory() { if (this.partnerInventory === null) throw new Error("private"); return this.partnerInventory; },
+    async getExchange() { return this.exchange || []; },
     async sendOffer(offer) {
       if (this.failNext) { const error = this.failNext; this.failNext = null; throw error; }
       const offerId = String(9000 + sent.length);
@@ -149,16 +153,17 @@ function fakeSteam(inventory) {
 
 const TRADE_URL = "https://steamcommunity.com/tradeoffer/new/?partner=123456&token=AbC-12";
 
-function setup({ inventory = [{ assetid: "111", marketHashName: "AK-47 | Redline (Field-Tested)" }, { assetid: "222", marketHashName: "Kilowatt Case" }, { assetid: "223", marketHashName: "Kilowatt Case" }], balance = 1000, config = {} } = {}) {
+function setup({ inventory = [{ assetid: "111", marketHashName: "AK-47 | Redline (Field-Tested)" }, { assetid: "222", marketHashName: "Kilowatt Case" }, { assetid: "223", marketHashName: "Kilowatt Case" }], partnerInventory = [], balance = 1000, config = {}, time = 1000 } = {}) {
   const fake = fakeDb();
   fake.put("listings", "ak", { name: "AK 紅線", price: 500, stock: 1, listed: true, source: "steam", steam: { marketHashName: "AK-47 | Redline (Field-Tested)", assetIds: ["111"], details: { f: 0.2 } } });
   fake.put("listings", "case", { name: "千瓦武器箱", price: 50, stock: 5, listed: true, source: "steam", steam: { marketHashName: "Kilowatt Case", assetIds: ["220", "222"], details: {} } });
   fake.put("listings", "custom", { name: "自訂商品", price: 10, stock: 3, listed: true, source: "custom", steam: null });
   fake.put("wallets", "u1", { balance });
-  const steam = fakeSteam(inventory);
+  const steam = fakeSteam(inventory, partnerInventory);
   const logs = [];
-  const bot = createBot({ db: fake.db, steam, FieldValue, config, now: () => 1000, log: (...args) => logs.push(args.join(" ")) });
-  return { fake, steam, bot, logs };
+  const clock = { time };
+  const bot = createBot({ db: fake.db, steam, FieldValue, config: { retryDelayMs: 0, ...config }, now: () => clock.time, log: (...args) => logs.push(args.join(" ")) });
+  return { fake, steam, bot, logs, clock };
 }
 
 function purchase(items, extra = {}) {
@@ -183,7 +188,9 @@ test("同名物品可以用別件補，獨一無二的不行", () => {
   const listings = new Map([["case", { steam: { marketHashName: "Kilowatt Case", assetIds: ["220"], details: {} } }]]);
   const order = { items: [{ listingId: "case", quantity: 2 }] };
   const picked = pickAssets(order, listings, [{ assetid: "222", marketHashName: "Kilowatt Case" }, { assetid: "223", marketHashName: "Kilowatt Case" }]);
-  assert.deepEqual(picked, { give: ["222", "223"], missing: [] });
+  assert.deepEqual(picked.give, ["222", "223"]);
+  assert.deepEqual(picked.missing, []);
+  assert.deepEqual(picked.picks.map((pick) => pick.listingId), ["case", "case"]);
   const unique = new Map([["ak", { name: "AK", steam: { marketHashName: "AK", assetIds: ["111"], details: { f: 0.1 } } }]]);
   assert.deepEqual(pickAssets({ items: [{ listingId: "ak", quantity: 1 }] }, unique, [{ assetid: "999", marketHashName: "AK" }]).missing, ["AK"]);
 });
@@ -300,4 +307,103 @@ test("補貨報價：管理員送來的收下，其他拒絕", () => {
   assert.equal(bot.decideIncoming({ partner: "76561198000000099", giving: 0, receiving: 3 }), "accept");
   assert.equal(bot.decideIncoming({ partner: "76561198000000099", giving: 1, receiving: 3 }), "decline");
   assert.equal(bot.decideIncoming({ partner: "76561198000000555", giving: 0, receiving: 1 }), "decline");
+});
+
+// ---------- 賣回 ----------
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function completedOrder(extra = {}) {
+  return { ...purchase([{ listingId: "ak", name: "AK 紅線", price: 500, quantity: 1 }, { listingId: "case", name: "千瓦武器箱", price: 50, quantity: 2 }]), status: "completed", updatedAt: 1000, ...extra };
+}
+
+function sellRequest(orderId, itemIndex, unit) {
+  return { uid: "u1", orderId, itemIndex, unit, status: "pending", createdAt: 1, updatedAt: 1 };
+}
+
+test("退點算法、找物品", () => {
+  assert.equal(sellRefund(500, 80), 400);
+  assert.equal(sellRefund(55, 80), 44);
+  assert.equal(sellRefund(99, 80), 79);
+  const inventory = [{ assetid: "5", marketHashName: "Kilowatt Case" }, { assetid: "6", marketHashName: "Kilowatt Case" }];
+  assert.equal(findSellAsset(inventory, { assetId: "6", marketHashName: "Kilowatt Case" }).assetid, "6");
+  assert.equal(findSellAsset(inventory, { assetId: "9", marketHashName: "Kilowatt Case" }, new Set(["5"])).assetid, "6");
+  assert.equal(findSellAsset(inventory, { assetId: "9", marketHashName: "AK" }), null);
+});
+
+test("購買完成時記下物品送到哪裡；賣回接受後退八成點數", async () => {
+  const context = setup({ partnerInventory: [{ assetid: "9111", marketHashName: "AK-47 | Redline (Field-Tested)", tradable: true }] });
+  context.fake.put("orders", "o1", purchase([{ listingId: "ak", name: "AK 紅線", price: 500, quantity: 1 }]));
+  await start(context);
+  const offerId = context.fake.get("orders", "o1").bot.offerId;
+  context.steam.exchange = [{ assetid: "111", newAssetId: "9111", marketHashName: "AK-47 | Redline (Field-Tested)" }];
+  await context.bot.onOfferChanged(offerId, "accepted");
+  const order = context.fake.get("orders", "o1");
+  assert.deepEqual(order.delivered, [{ itemIndex: 0, unit: 0, assetId: "9111", marketHashName: "AK-47 | Redline (Field-Tested)", receivedAt: 1000 }]);
+  assert.equal(context.fake.get("wallets", "u1").balance, 500);
+
+  // 7 天內不能賣回
+  context.fake.put("sellBacks", "o1_0_0", sellRequest("o1", 0, 0));
+  await context.bot.idle();
+  let sell = context.fake.get("sellBacks", "o1_0_0");
+  assert.equal(sell.status, "cancelled");
+  assert.match(sell.bot.message, /還要等 7 天/);
+
+  // 滿 7 天後再試一次 → 送報價要回那件
+  context.clock.time = 1000 + TRADE_HOLD_MS;
+  await context.fake.db.collection("sellBacks").doc("o1_0_0").set({ ...sellRequest("o1", 0, 0) });
+  await context.bot.idle();
+  sell = context.fake.get("sellBacks", "o1_0_0");
+  assert.equal(sell.status, "processing");
+  assert.equal(sell.bot.refund, 400);
+  const offer = context.steam.sent.at(-1);
+  assert.deepEqual(offer.give, []);
+  assert.deepEqual(offer.receive, ["9111"]);
+
+  await context.bot.onOfferChanged(sell.bot.offerId, "accepted");
+  sell = context.fake.get("sellBacks", "o1_0_0");
+  assert.equal(sell.status, "completed");
+  assert.equal(context.fake.get("wallets", "u1").balance, 900);
+  const refunds = [...context.fake.store.entries()].filter(([path, data]) => path.startsWith("walletTransactions/") && data.type === "sellback");
+  assert.equal(refunds.length, 1);
+  assert.equal(refunds[0][1].amount, 400);
+  // 重複收到「接受」不會再退一次
+  await context.bot.onOfferChanged(sell.bot.offerId, "accepted");
+  assert.equal(context.fake.get("wallets", "u1").balance, 900);
+});
+
+test("賣回：管理頁改退幾成；拒絕不退點；找不到物品就取消", async () => {
+  const context = setup({ time: 1000 + 8 * DAY, partnerInventory: [{ assetid: "7001", marketHashName: "Kilowatt Case", tradable: true }] });
+  context.fake.put("siteSettings", "sellBack", { rate: 50 });
+  context.fake.put("orders", "old", completedOrder());
+  context.fake.put("sellBacks", "old_1_0", sellRequest("old", 1, 0));
+  context.fake.put("sellBacks", "old_1_1", sellRequest("old", 1, 1));
+  context.fake.put("sellBacks", "old_0_0", sellRequest("old", 0, 0));
+  await start(context);
+  const first = context.fake.get("sellBacks", "old_1_0");
+  assert.equal(first.status, "processing");
+  assert.equal(first.bot.refund, 25);
+  assert.deepEqual(first.bot.receive, ["7001"]);
+  // 第二件同名的已經被第一筆佔用，租借帳號只有一個 → 取消
+  assert.equal(context.fake.get("sellBacks", "old_1_1").status, "cancelled");
+  // AK 不在租借帳號裡
+  assert.match(context.fake.get("sellBacks", "old_0_0").bot.message, /找不到「AK 紅線」/);
+
+  await context.bot.onOfferChanged(first.bot.offerId, "declined");
+  const declined = context.fake.get("sellBacks", "old_1_0");
+  assert.equal(declined.status, "cancelled");
+  assert.equal(declined.bot.state, "declined");
+  assert.equal(context.fake.get("wallets", "u1").balance, 1000);
+});
+
+test("賣回：租戶取消已送出的報價 → 收回", async () => {
+  const context = setup({ time: 1000 + 8 * DAY, partnerInventory: [{ assetid: "7001", marketHashName: "Kilowatt Case" }] });
+  context.fake.put("orders", "old", completedOrder());
+  context.fake.put("sellBacks", "old_1_0", sellRequest("old", 1, 0));
+  await start(context);
+  const offerId = context.fake.get("sellBacks", "old_1_0").bot.offerId;
+  await context.fake.db.collection("sellBacks").doc("old_1_0").update({ status: "cancelled" });
+  await context.bot.idle();
+  assert.deepEqual(context.steam.canceled, [offerId]);
+  assert.equal(context.fake.get("sellBacks", "old_1_0").bot.state, "canceled");
 });

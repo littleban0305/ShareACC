@@ -80,7 +80,7 @@ function userError(message) {
 
 function explainSendError(error) {
   const eresult = Number(error?.eresult);
-  if (eresult === 15) return userError("機器人沒辦法送交易給你：交易連結可能失效、Steam 帳號被限制交易，或庫存不是公開的。請到「設定」確認交易連結後再下單");
+  if (eresult === 15) return userError("機器人沒辦法送交易給你：交易連結可能失效、Steam 帳號被限制交易，或庫存不是公開的。請到「設定」確認交易連結後再試一次");
   if (eresult === 25) return new Error("對方或機器人的庫存滿了");
   if (eresult === 26) return new Error("有物品已經不在庫存裡了");
   if (eresult === 16 || eresult === 20) return new Error("Steam 暫時連不上，稍後再試");
@@ -139,12 +139,23 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
       const [items] = await call((done) => manager.getInventoryContents(730, 2, true, done));
       return items.map((item) => ({ assetid: String(item.assetid), marketHashName: String(item.market_hash_name || "") }));
     },
+    // 賣回：讀租借帳號的 CS2 庫存（要公開），tradable = false 代表還在交易保護或冷卻中
+    async getPartnerInventory(steamId) {
+      const [items] = await call((done) => manager.getUserInventoryContents(steamId, 730, 2, false, done));
+      return items.map((item) => ({ assetid: String(item.assetid), marketHashName: String(item.market_hash_name || ""), tradable: item.tradable !== false }));
+    },
+    // 交易完成後，送出去的物品在對方那邊的新 assetid
+    async getExchange(offerId) {
+      const [offer] = await call((done) => manager.getOffer(offerId, done));
+      const [, , , sentItems] = await call((done) => offer.getExchangeDetails(done));
+      return (sentItems || []).map((item) => ({ assetid: String(item.assetid), newAssetId: String(item.new_assetid || ""), marketHashName: String(item.market_hash_name || "") }));
+    },
     async sendOffer({ tradeUrl, give, receive, message }) {
       let offer;
       try {
         offer = manager.createOffer(tradeUrl);
       } catch {
-        throw userError("Steam 交易連結格式不正確，請到「設定」重新貼上交易連結後再下單");
+        throw userError("Steam 交易連結格式不正確，請到「設定」重新貼上交易連結後再試一次");
       }
       let me, them;
       try {
@@ -153,7 +164,7 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
         throw explainSendError(error);
       }
       if (them?.escrowDays > 0) {
-        throw userError(`你的 Steam 交易會被暫留 ${them.escrowDays} 天（通常是 Steam 手機驗證器還沒開滿 7 天）。開好驗證器之後再下單就能馬上收到`);
+        throw userError(`你的 Steam 帳號交易會被暫留 ${them.escrowDays} 天（通常是 Steam 手機驗證器還沒開滿 7 天）。開好驗證器之後再試一次就能馬上完成`);
       }
       if (me?.escrowDays > 0) throw new Error(`機器人帳號的交易會被暫留 ${me.escrowDays} 天，請檢查機器人的手機驗證器`);
       give.forEach((assetid) => offer.addMyItem({ appid: 730, contextid: "2", assetid }));
