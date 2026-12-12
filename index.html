@@ -10,28 +10,28 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=63">
-    <link rel="stylesheet" href="admin.css?v=10">
+    <link rel="stylesheet" href="styles.css?v=64">
+    <link rel="stylesheet" href="admin.css?v=11">
     <link rel="stylesheet" href="profile.css?v=13">
     <link rel="stylesheet" href="orders.css?v=5">
     <link rel="stylesheet" href="wallet.css?v=2">
     <link rel="stylesheet" href="bills.css?v=2">
     <link rel="stylesheet" href="shop.css?v=10">
-    <link rel="stylesheet" href="rules.css?v=1">
+    <link rel="stylesheet" href="rules.css?v=2">
     <link rel="stylesheet" href="mobile.css?v=2">
-    <script src="content.js?v=71" defer></script>
+    <script src="content.js?v=72" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
-    <script src="app.js?v=60" defer></script>
-    <script src="auth.js?v=29" defer></script>
-    <script src="admin.js?v=20" defer></script>
+    <script src="app.js?v=61" defer></script>
+    <script src="auth.js?v=30" defer></script>
+    <script src="admin.js?v=21" defer></script>
     <script src="orders.js?v=15" defer></script>
     <script src="sellback.js?v=2" defer></script>
     <script src="wallet.js?v=5" defer></script>
     <script src="bills.js?v=2" defer></script>
-    <script src="rules.js?v=1" defer></script>
+    <script src="rules.js?v=2" defer></script>
     <script src="watch.js?v=2" defer></script>
   </head>
   <body>
@@ -99,12 +99,6 @@
               <img src="assets/icon_new/arrow_forward_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true">
             </button>
           </div>
-        </section>
-        <section class="home-faq section-wrap" aria-labelledby="home-faq-title">
-          <div class="home-faq-copy">
-            <h2 id="home-faq-title" data-copy="home.faqTitle"></h2>
-          </div>
-          <div class="home-faq-list"></div>
         </section>
         <section class="home-discovery section-wrap" hidden>
           <form class="home-search" id="home-search-form">
@@ -457,7 +451,6 @@
           <button class="admin-tab" id="admin-tab-orders" type="button" role="tab" aria-selected="false" aria-controls="admin-orders-panel" data-admin-tab="orders"><span data-copy="admin.tabOrders"></span><span class="admin-tab-badge" id="admin-orders-badge" hidden>0</span></button>
           <button class="admin-tab" id="admin-tab-topups" type="button" role="tab" aria-selected="false" aria-controls="admin-topups-panel" data-admin-tab="topups"><span data-copy="wallet.adminTab"></span><span class="admin-tab-badge" id="admin-topups-badge" hidden>0</span></button>
           <button class="admin-tab" id="admin-tab-bills" type="button" role="tab" aria-selected="false" aria-controls="admin-bills-panel" data-admin-tab="bills"><span data-copy="bills.adminTab"></span><span class="admin-tab-badge" id="admin-bills-badge" hidden>0</span></button>
-          <button class="admin-tab" id="admin-tab-faq" type="button" role="tab" aria-selected="false" aria-controls="admin-faq-panel" data-admin-tab="faq" data-copy="admin.tabFaq"></button>
         </div>
         <datalist id="admin-tag-suggestions"></datalist>
         <section class="admin-card" id="admin-products-panel" role="tabpanel" aria-labelledby="admin-tab-products">
@@ -614,12 +607,6 @@
           <div class="admin-toolbar"><span class="admin-count" id="admin-bills-count"></span></div>
           <div class="order-list" id="admin-rental-list"></div>
           <p class="admin-empty" id="admin-rental-empty" data-copy="bills.adminEmpty" hidden></p>
-        </section>
-        <section class="admin-card" id="admin-faq-panel" role="tabpanel" aria-labelledby="admin-tab-faq" hidden>
-          <div class="admin-toolbar">
-            <button class="admin-primary-button" id="admin-faq-add" type="button" data-copy="admin.faqAdd"></button>
-          </div>
-          <div class="admin-faq-list" id="admin-faq-list"></div>
         </section>
       </section>
     </main>

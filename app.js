@@ -468,33 +468,6 @@ function renderAllProductViews() {
   renderProfileFavorites();
 }
 
-function defaultFaqItems() {
-  return Object.values(copy.home.faqItems).map(({ question, answer }) => ({ question, answer }));
-}
-
-function renderFaq() {
-  const items = (Array.isArray(window.eloFaqItems) ? window.eloFaqItems : defaultFaqItems())
-    .filter((item) => item.question.trim() || item.answer.trim());
-  const list = $(".home-faq-list");
-  list.innerHTML = items.map((item, index) => {
-    const open = index === 0;
-    return `
-      <div class="home-faq-item${open ? " is-open" : ""}">
-        <button class="home-faq-trigger" type="button" aria-expanded="${open}" aria-controls="faq-answer-${index}">
-          <span>${escapeHtml(item.question)}</span>
-          <span class="home-faq-icons" aria-hidden="true">
-            <img class="home-faq-icon-add" src="assets/icon_new/add_circle_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="">
-            <img class="home-faq-icon-minus" src="assets/icon_new/minus_circle_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="">
-          </span>
-        </button>
-        <div class="home-faq-answer" id="faq-answer-${index}" aria-hidden="${!open}"${open ? "" : " inert"}>
-          <div class="home-faq-answer-inner"><p>${escapeHtml(item.answer)}</p></div>
-        </div>
-      </div>`;
-  }).join("");
-  $(".home-faq").hidden = items.length === 0;
-}
-
 function showToast(message) {
   const toast = $("#toast");
   toast.textContent = message;
@@ -1212,20 +1185,6 @@ window.setInterval(() => {
   if (!$("#helper-status").hidden) renderHelperStatus();
 }, 30 * 1000);
 
-$(".home-faq-list").addEventListener("click", (event) => {
-  const button = event.target.closest(".home-faq-trigger");
-  if (!button) return;
-  const expanded = button.getAttribute("aria-expanded") !== "true";
-  const item = button.closest(".home-faq-item");
-  const answer = document.getElementById(button.getAttribute("aria-controls"));
-  button.setAttribute("aria-expanded", String(expanded));
-  item.classList.toggle("is-open", expanded);
-  answer.setAttribute("aria-hidden", String(!expanded));
-  answer.inert = !expanded;
-});
-
-window.addEventListener("faqchange", renderFaq);
-
 $("#home-more-products").addEventListener("click", () => {
   $("#search").value = "";
   state.search = "";
@@ -1361,7 +1320,6 @@ window.eloApp = {
   openItemModal: openGenericItemModal
 };
 
-renderFaq();
 renderFilters();
 renderHomeCategories();
 // ---------- 物品詳細資料視窗（全站共用） ----------

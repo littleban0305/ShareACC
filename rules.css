@@ -1,4 +1,4 @@
-/* ShareACC v1.2 線上規則頁（條文收合樣式沿用首頁 Q&A 的 .home-faq-*） */
+/* ShareACC 線上規則頁（v1.9.3 首頁 Q&A 刪掉後，條文收合樣式搬到這裡） */
 
 .rules-page {
   min-height: 72vh;
@@ -7,6 +7,91 @@
 
 .rules-list {
   width: min(760px, 100%);
+}
+
+.rules-item {
+  position: relative;
+  padding-block: 16px;
+}
+
+.rules-item::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, .12);
+  content: "";
+}
+
+.rules-item:first-child {
+  padding-top: 0;
+}
+
+.rules-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0;
+  color: #eef3f4;
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.rules-trigger > span:first-child {
+  font-size: var(--site-subheading-size) !important;
+}
+
+.rules-trigger:focus-visible {
+  box-shadow: 0 2px 0 rgba(80, 219, 197, .7);
+}
+
+.rules-icons {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+}
+
+.rules-icons img {
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 24px;
+}
+
+.rules-icon-minus,
+.rules-item.is-open .rules-icon-add {
+  display: none;
+}
+
+.rules-item.is-open .rules-icon-minus {
+  display: block;
+}
+
+.rules-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows .32s ease;
+}
+
+.rules-item.is-open .rules-answer {
+  grid-template-rows: 1fr;
+}
+
+.rules-answer-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rules-answer p {
+  margin: 12px 44px 0 0;
+  color: #a2aaa1;
+  line-height: 1.8;
 }
 
 .rules-clauses {
@@ -30,7 +115,7 @@
     margin-right: 0;
   }
 
-  .rules-item .home-faq-answer p {
+  .rules-answer p {
     margin-right: 0;
   }
 }

@@ -43,22 +43,7 @@ window.ELOSKIN2_TEXT = {
     marketMoreAria: "前往商店瀏覽全部商品",
     marketUnavailable: "暫時無法載入商品，請稍後再試。",
     marketFavoriteCount: "{count} 人收藏",
-    marketSectionAria: "首頁商品推薦",
-    faqTitle: "常見問題",
-    faqItems: {
-      purchase: {
-        question: "如何購買商品？",
-        answer: "選擇喜歡的商品加入購物車，再依頁面指示完成購買流程。"
-      },
-      demo: {
-        question: "展示商品可以直接購買嗎？",
-        answer: "目前展示商品僅供瀏覽，尚不能直接購買。"
-      },
-      trade: {
-        question: "如何查看交易進度？",
-        answer: "登入後可前往個人頁面查看相關交易與訂單狀態。"
-      }
-    }
+    marketSectionAria: "首頁商品推薦"
   },
   rules: {
     title: "ShareACC 租借合約 v2.0",
@@ -506,7 +491,6 @@ window.ELOSKIN2_TEXT = {
     tabProducts: "商品",
     tabCreate: "上架物品",
     tabOrders: "訂單",
-    tabFaq: "Q&A",
     saving: "儲存中…",
     allSaved: "所有變更已儲存",
     saveFailed: "有變更儲存失敗，請檢查網路或 Firestore 規則",
@@ -605,19 +589,7 @@ window.ELOSKIN2_TEXT = {
     rowSaving: "儲存中…",
     rowSaved: "已儲存",
     rowSaveFailed: "儲存失敗",
-    catalogLimit: "下架數量已達上限",
-    faqHint: "這裡的內容會顯示在首頁的「常見問題」。空白的問題不會顯示。",
-    faqAdd: "新增問題",
-    faqNumber: "問題 {number}",
-    faqQuestion: "問題",
-    faqAnswer: "回答",
-    faqQuestionPlaceholder: "輸入問題",
-    faqAnswerPlaceholder: "輸入回答",
-    faqMoveUp: "上移",
-    faqMoveDown: "下移",
-    faqDelete: "刪除",
-    faqDeleteConfirm: "確定刪除？",
-    faqEmpty: "目前沒有任何問題，按「新增問題」開始。"
+    catalogLimit: "下架數量已達上限"
   },
   orders: {
     note: "備註（選填）",
@@ -1027,12 +999,11 @@ window.ELOSKIN2_TEXT = {
     support: "交易支援",
     guide: "新手指南",
     safety: "交易安全",
-    faq: "常見問題",
     about: "關於平台",
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v1.9.2"
+    copyright: "© 2026 ShareACC v1.9.3"
   },
   messages: {
     favoriteAdded: "已加入收藏",

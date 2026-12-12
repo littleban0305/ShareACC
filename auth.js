@@ -397,15 +397,6 @@ function loadSiteContent() {
     console.warn("Listings unavailable:", error);
     window.dispatchEvent(new CustomEvent("listingschange", { detail: { error: error.code || error.message } }));
   });
-  firebaseDb.doc("siteSettings/faq").onSnapshot((snapshot) => {
-    const items = snapshot.exists ? snapshot.data().items : null;
-    const valid = Array.isArray(items) && items.every((item) => item
-      && typeof item.question === "string" && typeof item.answer === "string");
-    window.eloFaqItems = valid ? items : null;
-    window.dispatchEvent(new CustomEvent("faqchange", { detail: { items: window.eloFaqItems, exists: snapshot.exists } }));
-  }, (error) => {
-    console.warn("FAQ unavailable:", error);
-  });
 }
 
 function favoriteDocumentId(product) {

@@ -16,15 +16,6 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
-    match /siteSettings/faq {
-      allow read: if true;
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(["items"])
-        && request.resource.data.items is list
-        && request.resource.data.items.size() <= 50;
-      allow delete: if false;
-    }
-
     // 賣回設定（v1.6）：退當初點數價格的幾 %
     match /siteSettings/sellBack {
       allow read: if request.auth != null;

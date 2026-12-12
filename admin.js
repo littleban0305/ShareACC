@@ -4,7 +4,6 @@
   const $ = (selector) => document.querySelector(selector);
   const SAVE_DELAY_MS = 700;
   const MAX_ROWS = 100;
-  const FAQ_LIMIT = 50;
   const TAG_LIMIT = 10;
   const TAG_MAX_LENGTH = 20;
   const DEFAULT_TAGS = ["熱門", "新品", "特價", "稀有", "限量"];
@@ -16,8 +15,6 @@
   const productFilter = $("#admin-product-filter");
   const productCount = $("#admin-product-count");
   const productEmpty = $("#admin-product-empty");
-  const faqList = $("#admin-faq-list");
-  const faqAddButton = $("#admin-faq-add");
   const saveIndicator = $("#admin-save-indicator");
   const notice = $("#admin-notice");
   const noticeText = $("#admin-notice-text");
@@ -46,10 +43,6 @@
   let listingsLoaded = false;
   let listingsError = "";
   let stopListings = null;
-  let faqItems = [];
-  let faqLoaded = false;
-  let faqTimer = null;
-  let faqSaving = false;
   let createMode = "custom";
   let steamItems = [];
   let steamLoadState = "idle";
@@ -288,7 +281,7 @@
   // ---------- Save indicator ----------
 
   function pendingCount() {
-    return productTimers.size + (faqTimer ? 1 : 0) + activeSaves;
+    return productTimers.size + activeSaves;
   }
 
   function updateSaveIndicator() {
@@ -1192,157 +1185,6 @@
   steamSearch.addEventListener("input", renderSteamGrid);
   $("#admin-steam-reload").addEventListener("click", () => loadSteamInventory({ force: true }));
 
-  // ---------- FAQ ----------
-
-  function defaultFaq() {
-    return Object.values(copy.home.faqItems).map(({ question, answer }) => ({ question, answer }));
-  }
-
-  function faqBusy() {
-    return editingInside(faqList) || Boolean(faqTimer) || faqSaving;
-  }
-
-  function loadFaqFromSite(force = false) {
-    if (!force && faqLoaded && faqBusy()) return;
-    const source = Array.isArray(window.eloFaqItems) ? window.eloFaqItems : defaultFaq();
-    faqItems = source.map(({ question, answer }) => ({ question, answer }));
-    faqLoaded = true;
-    renderFaqEditor();
-  }
-
-  function iconButton(action, labelKey, symbol) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "admin-icon-button";
-    button.dataset.faqAction = action;
-    button.setAttribute("aria-label", text(labelKey));
-    button.title = text(labelKey);
-    button.textContent = symbol;
-    return button;
-  }
-
-  function renderFaqEditor(focus) {
-    const editable = canEdit();
-    const fragment = document.createDocumentFragment();
-    faqItems.forEach((item, index) => {
-      const card = document.createElement("article");
-      card.className = "admin-faq-card";
-      card.dataset.index = String(index);
-
-      const header = document.createElement("div");
-      header.className = "admin-faq-card-head";
-      const number = document.createElement("span");
-      number.className = "admin-faq-number";
-      number.textContent = text("admin.faqNumber", { number: index + 1 });
-      const tools = document.createElement("div");
-      tools.className = "admin-faq-tools";
-      const up = iconButton("up", "admin.faqMoveUp", "↑");
-      const down = iconButton("down", "admin.faqMoveDown", "↓");
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "admin-faq-delete";
-      remove.dataset.faqAction = "delete";
-      remove.textContent = text("admin.faqDelete");
-      up.disabled = index === 0;
-      down.disabled = index === faqItems.length - 1;
-      tools.append(up, down, remove);
-      header.append(number, tools);
-
-      const question = document.createElement("input");
-      question.type = "text";
-      question.maxLength = 200;
-      question.dataset.faqField = "question";
-      question.placeholder = text("admin.faqQuestionPlaceholder");
-      question.value = item.question;
-
-      const answer = document.createElement("textarea");
-      answer.rows = 3;
-      answer.maxLength = 2000;
-      answer.dataset.faqField = "answer";
-      answer.placeholder = text("admin.faqAnswerPlaceholder");
-      answer.value = item.answer;
-
-      card.append(header, createField("admin.faqQuestion", question), createField("admin.faqAnswer", answer));
-      if (!editable) card.querySelectorAll("input, textarea, button").forEach((element) => { element.disabled = true; });
-      fragment.append(card);
-    });
-    faqList.replaceChildren(fragment);
-    if (!faqItems.length) {
-      const empty = document.createElement("p");
-      empty.className = "admin-empty";
-      empty.textContent = text("admin.faqEmpty");
-      faqList.append(empty);
-    }
-    faqAddButton.disabled = !editable || faqItems.length >= FAQ_LIMIT;
-    if (focus) {
-      const card = faqList.querySelector(`[data-index="${focus.index}"]`);
-      card?.querySelector(focus.selector)?.focus();
-    }
-  }
-
-  async function saveFaq() {
-    faqTimer = null;
-    if (!canEdit()) {
-      updateSaveIndicator();
-      return;
-    }
-    faqSaving = true;
-    const items = faqItems.map(({ question, answer }) => ({ question: question.trim(), answer: answer.trim() }));
-    const outcome = await trackSave(() => db().doc("siteSettings/faq").set({ items }));
-    faqSaving = false;
-    if (outcome === true) failedSaves = 0;
-    else failedSaves += 1;
-    updateSaveIndicator();
-  }
-
-  function scheduleFaqSave(immediate = false) {
-    window.clearTimeout(faqTimer);
-    faqTimer = window.setTimeout(saveFaq, immediate ? 0 : SAVE_DELAY_MS);
-    updateSaveIndicator();
-  }
-
-  faqList.addEventListener("input", (event) => {
-    const field = event.target.dataset.faqField;
-    const card = event.target.closest(".admin-faq-card");
-    if (!field || !card) return;
-    faqItems[Number(card.dataset.index)][field] = event.target.value;
-    scheduleFaqSave();
-  });
-
-  faqList.addEventListener("focusout", () => {
-    window.setTimeout(() => {
-      if (editingInside(faqList) || !faqTimer) return;
-      window.clearTimeout(faqTimer);
-      saveFaq();
-    }, 0);
-  });
-
-  faqList.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-faq-action]");
-    if (!button || !canEdit()) return;
-    const index = Number(button.closest(".admin-faq-card").dataset.index);
-    const action = button.dataset.faqAction;
-    if (action === "delete") {
-      if (!armConfirm(button, "admin.faqDeleteConfirm", "admin.faqDelete")) return;
-      faqItems.splice(index, 1);
-      renderFaqEditor();
-      scheduleFaqSave(true);
-      return;
-    }
-    const target = action === "up" ? index - 1 : index + 1;
-    if (target < 0 || target >= faqItems.length) return;
-    [faqItems[index], faqItems[target]] = [faqItems[target], faqItems[index]];
-    renderFaqEditor({ index: target, selector: `[data-faq-action="${action}"]` });
-    scheduleFaqSave(true);
-  });
-
-  faqAddButton.addEventListener("click", () => {
-    if (!canEdit() || faqItems.length >= FAQ_LIMIT) return;
-    faqItems.push({ question: "", answer: "" });
-    renderFaqEditor({ index: faqItems.length - 1, selector: "[data-faq-field='question']" });
-    scheduleFaqSave();
-  });
-
   // ---------- Wiring ----------
 
   function refreshAll() {
@@ -1350,7 +1192,6 @@
     if (canEdit()) startListingsListener();
     else stopListingsListener();
     queueProductRender();
-    if (!faqBusy()) loadFaqFromSite(true);
     createSubmit.disabled = !canEdit();
     updateCreatePreview();
     updateSaveIndicator();
@@ -1373,7 +1214,6 @@
   });
 
   window.addEventListener("elofirebaseready", () => { if (isAdmin) refreshAll(); });
-  window.addEventListener("faqchange", () => { if (isAdmin) loadFaqFromSite(); });
 
   window.addEventListener("beforeunload", (event) => {
     if (!isAdmin || pendingCount() === 0) return;

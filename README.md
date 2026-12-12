@@ -1,4 +1,4 @@
-# ShareACC v1.9.2
+# ShareACC v1.9.3
 
 同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://littleban0305.github.io/ShareACC/
 
@@ -40,7 +40,6 @@
 | 集合 | 內容 |
 |---|---|
 | `listings` | 上架商品 |
-| `siteSettings/faq` | 首頁 Q&A |
 | `orders`、`notifications` | 訂單、通知 |
 | `wallets`、`walletTransactions`、`topups` | 點數餘額、紀錄、儲值申請 |
 | `userProfiles` | 顯示名稱、Steam 交易連結 |
@@ -65,6 +64,7 @@
 
 ## 版本紀錄
 
+- **v1.9.3**（2026-12-12）：刪掉常見問題（Q&A）：首頁區塊、管理頁 Q&A 分頁、預設問題文字、相關程式和樣式都拿掉；規則頁的收合樣式搬到 `rules.css`。Firestore 規則刪掉 `siteSettings/faq`，要重新發布（不發布也不影響網站）。小助理沒改。
 - **v1.9.2**（2026-12-12）：刪掉多餘的介紹文字，保持網站簡潔：拿掉首頁 FAQ 副標題、偷改設定區塊的說明段落；縮短 CS2 皮膚儲值、儲值方式、帳單、個人資料設定的提示。合約和規則條文沒動。Firestore 規則和小助理都沒改。
 - **v1.9.1**（2026-12-12）：偵測偷改設定照合約第五條，名稱和頭像每 7 天第一次換（兩個一起換算一次）不記違規，小助理自動更新正確設定並推播告知，7 天內再換才記；拿掉 Steam 等級檢查；刪掉 `steam-config.js` 沒用到的 `tradeOfferUrl`。Firestore 規則沒改，小助理要更新重開。
 - **v1.9**（2026-12-12）：偵測偷改設定。網站小助理（`helper/watch.mjs`）每 10 分鐘讀租借帳號的公開資料（名稱、頭像、自訂網址、個人檔案公開狀態、庫存公開狀態、庫存有沒有物品不見；v1.9.1 拿掉 Steam 等級），跟管理頁「帳單」最上面存的正確設定比對；有變動就推播到 ntfy，並在 `violations` 自動記一筆違規（同一個變動只記一次，金額預設 0 由管理員填，可以撤銷）。租戶在帳單頁看得到自己的違規紀錄。Firestore 規則有改（新增 `siteSettings/accountWatch`、`accountWatch`、`violations`），要重新發布；小助理要更新重開。

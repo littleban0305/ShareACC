@@ -1,4 +1,4 @@
-// ShareACC v1.2 線上規則頁：把 content.js 的 rules.articles 畫成可收合的條文，樣式沿用首頁 Q&A
+// ShareACC v1.2 線上規則頁：把 content.js 的 rules.articles 畫成可收合的條文，樣式在 rules.css（v1.9.3 起不再借用首頁 Q&A）
 (() => {
   const list = document.getElementById("rules-list");
   const articles = window.ELOSKIN2_TEXT?.rules?.articles;
@@ -20,28 +20,28 @@
     const answerId = `rules-answer-${index}`;
 
     const item = document.createElement("div");
-    item.className = `home-faq-item rules-item${open ? " is-open" : ""}`;
+    item.className = `rules-item${open ? " is-open" : ""}`;
 
     const trigger = document.createElement("button");
-    trigger.className = "home-faq-trigger";
+    trigger.className = "rules-trigger";
     trigger.type = "button";
     trigger.setAttribute("aria-expanded", String(open));
     trigger.setAttribute("aria-controls", answerId);
     const title = document.createElement("span");
     title.textContent = article.title;
     const icons = document.createElement("span");
-    icons.className = "home-faq-icons";
+    icons.className = "rules-icons";
     icons.setAttribute("aria-hidden", "true");
-    icons.append(icon("home-faq-icon-add", ADD_ICON), icon("home-faq-icon-minus", MINUS_ICON));
+    icons.append(icon("rules-icon-add", ADD_ICON), icon("rules-icon-minus", MINUS_ICON));
     trigger.append(title, icons);
 
     const answer = document.createElement("div");
-    answer.className = "home-faq-answer";
+    answer.className = "rules-answer";
     answer.id = answerId;
     answer.setAttribute("aria-hidden", String(!open));
     answer.inert = !open;
     const inner = document.createElement("div");
-    inner.className = "home-faq-answer-inner";
+    inner.className = "rules-answer-inner";
     if (Array.isArray(article.items)) {
       const ol = document.createElement("ol");
       ol.className = "rules-clauses";
@@ -63,10 +63,10 @@
   });
 
   list.addEventListener("click", (event) => {
-    const button = event.target.closest(".home-faq-trigger");
+    const button = event.target.closest(".rules-trigger");
     if (!button) return;
     const expanded = button.getAttribute("aria-expanded") !== "true";
-    const item = button.closest(".home-faq-item");
+    const item = button.closest(".rules-item");
     const answer = document.getElementById(button.getAttribute("aria-controls"));
     button.setAttribute("aria-expanded", String(expanded));
     item.classList.toggle("is-open", expanded);
