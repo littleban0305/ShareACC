@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#090d12">
     <meta name="description" data-copy-content="meta.description">
     <title data-copy="meta.title"></title>
@@ -18,13 +18,13 @@
     <link rel="stylesheet" href="bills.css?v=3">
     <link rel="stylesheet" href="shop.css?v=10">
     <link rel="stylesheet" href="rules.css?v=2">
-    <link rel="stylesheet" href="mobile.css?v=3">
-    <script src="content.js?v=74" defer></script>
+    <link rel="stylesheet" href="mobile.css?v=4">
+    <script src="content.js?v=75" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
-    <script src="app.js?v=61" defer></script>
+    <script src="app.js?v=62" defer></script>
     <script src="auth.js?v=30" defer></script>
     <script src="admin.js?v=22" defer></script>
     <script src="orders.js?v=16" defer></script>
@@ -38,9 +38,6 @@
   </head>
   <body>
     <header class="site-header">
-      <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" data-copy-aria="nav.menuOpen">
-        <span></span><span></span><span></span>
-      </button>
       <a class="brand" href="#home" data-copy-aria="brand.homeAria">
         <img class="brand-logo" src="assets/logo/logo.png" alt="">
         <span><span data-copy="brand.namePrefix"></span><span class="brand-number" data-copy="brand.nameNumber"></span></span>
@@ -50,12 +47,6 @@
         <a class="nav-link" href="#shop" data-page-link="shop" data-copy="nav.shop"></a>
         <a class="nav-link" href="#rules" data-page-link="rules" data-copy="nav.rules"></a>
         <a class="nav-link" id="admin-nav-link" href="#admin" data-page-link="admin" data-copy="nav.admin" hidden></a>
-        <a class="nav-link nav-link-mobile nav-link-member" href="#wallet" data-page-link="wallet" data-copy="nav.wallet"></a>
-        <a class="nav-link nav-link-mobile nav-link-member" href="#bills" data-page-link="bills" data-copy="nav.bills"></a>
-        <a class="nav-link nav-link-mobile nav-link-member" href="#notifications" data-page-link="notifications" data-copy="nav.notifications"></a>
-        <a class="nav-link nav-link-mobile nav-link-member" href="#profile" data-page-link="profile" data-copy="nav.profile"></a>
-        <a class="nav-link nav-link-mobile nav-link-member" href="#library" data-page-link="library" data-copy="library.pageTitle"></a>
-        <a class="nav-link nav-link-mobile nav-link-member" href="#settings" data-page-link="settings" data-copy="profile.settingsPageTitle"></a>
         <span class="nav-active-indicator" aria-hidden="true"></span>
       </nav>
       <div class="header-actions header-utility-card">
@@ -73,7 +64,6 @@
         <button class="account-button" id="profile-shortcut" type="button" data-copy-aria="nav.accountAria" data-copy="nav.account"></button>
       </div>
     </header>
-    <div class="nav-backdrop" id="nav-backdrop" hidden></div>
 
     <main>
       <section class="page-view active" id="page-home" data-page-view="home">

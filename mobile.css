@@ -1,13 +1,7 @@
-/* ---------- 手機版：漢堡選單、頂部工具列、各頁重新排版（最後載入，覆蓋舊樣式） ---------- */
-
-.nav-toggle,
-.nav-backdrop,
-.nav-link-mobile {
-  display: none;
-}
+/* ---------- 手機版：底部分頁列、頂部工具列、各頁重新排版（最後載入，覆蓋舊樣式） ---------- */
 
 @media (max-width: 720px) {
-  /* ----- 頂部列：左邊漢堡 + 標誌，右邊餘額與按鈕 ----- */
+  /* ----- 頂部列：左邊標誌，右邊餘額與按鈕 ----- */
   .site-header {
     position: sticky !important;
     top: 0;
@@ -17,38 +11,10 @@
     flex-wrap: nowrap !important;
     align-items: center;
     gap: 8px !important;
-    padding: 0 12px !important;
+    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)) !important;
     background: rgba(10, 16, 21, .96) !important;
     border-bottom: 1px solid #1d2a31;
   }
-
-  .nav-toggle {
-    flex: 0 0 auto;
-    display: grid;
-    place-content: center;
-    gap: 5px;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    color: #dce5e8;
-    background: #151f25;
-    border: 1px solid #263540;
-    border-radius: 12px;
-    cursor: pointer;
-  }
-
-  .nav-toggle span {
-    display: block;
-    width: 18px;
-    height: 2px;
-    background: currentColor;
-    border-radius: 2px;
-    transition: transform .2s, opacity .2s;
-  }
-
-  body.nav-open .nav-toggle span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
-  body.nav-open .nav-toggle span:nth-child(2) { opacity: 0; }
-  body.nav-open .nav-toggle span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
   .brand {
     flex: 0 1 auto;
@@ -92,51 +58,48 @@
 
   .wallet-chip-plus { display: none !important; }
 
-  /* ----- 抽屜選單 ----- */
+  /* ----- 底部分頁列：固定在畫面底部，只放電腦版導覽列的項目 ----- */
   .main-nav {
     position: fixed !important;
-    z-index: 50 !important;
-    top: 60px !important;
+    z-index: 20 !important;
+    top: auto !important;
+    right: 0 !important;
     bottom: 0 !important;
     left: 0 !important;
-    right: auto !important;
     order: 0 !important;
-    width: min(280px, 82vw) !important;
+    width: auto !important;
     height: auto !important;
     display: flex !important;
-    flex-direction: column !important;
+    flex-direction: row !important;
     align-items: stretch !important;
-    justify-content: flex-start !important;
+    justify-content: space-around !important;
     gap: 4px !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
+    overflow: visible !important;
     margin: 0 !important;
-    padding: 14px 14px 24px !important;
-    background: #0f171c !important;
+    padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+    background: rgba(10, 16, 21, .97) !important;
     border: 0 !important;
-    border-right: 1px solid #22313a !important;
+    border-top: 1px solid #1d2a31 !important;
     border-radius: 0 !important;
-    box-shadow: 12px 0 40px rgba(0, 0, 0, .5) !important;
-    transform: translateX(-105%);
-    visibility: hidden;
-    transition: transform .25s ease, visibility 0s linear .25s;
-  }
-
-  body.nav-open .main-nav {
-    transform: translateX(0);
-    visibility: visible;
-    transition: transform .25s ease, visibility 0s;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, .35) !important;
+    transform: none !important;
+    visibility: visible !important;
   }
 
   .main-nav .nav-link {
-    flex: 0 0 auto !important;
-    width: 100% !important;
+    position: relative;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
     height: 48px !important;
     display: flex !important;
     align-items: center;
-    justify-content: flex-start !important;
-    padding: 0 14px !important;
-    color: #b7c4c9;
+    justify-content: center !important;
+    padding: 0 6px !important;
+    color: #9fb0b6;
+    font-size: 14px !important;
+    font-weight: 600;
+    white-space: nowrap;
     border-radius: 12px;
   }
 
@@ -144,48 +107,41 @@
   .main-nav .nav-link::after { display: none !important; }
 
   .main-nav .nav-link.active {
-    color: #0b1a17 !important;
+    color: #50dbc5 !important;
+    background: rgba(80, 219, 197, .1);
+  }
+
+  .main-nav .nav-link.active::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 30%;
+    right: 30%;
+    height: 3px;
     background: #50dbc5;
+    border-radius: 0 0 3px 3px;
   }
-
-  .main-nav .nav-link-mobile { display: flex !important; }
-  body:not(.is-signed-in) .main-nav .nav-link-member { display: none !important; }
-
-  #admin-nav-link + .nav-link-mobile {
-    margin-top: 10px;
-    border-top: 1px solid #22313a;
-    border-radius: 0 0 12px 12px;
-  }
-
-  #admin-nav-link + .nav-link-mobile.active { border-radius: 12px; }
 
   .nav-active-indicator { display: none !important; }
 
-  .nav-backdrop {
-    position: fixed;
-    inset: 60px 0 0;
-    z-index: 40;
-    display: block;
-    background: rgba(0, 0, 0, .55);
+  /* 頁面底部留出分頁列的高度，內容不會被蓋住 */
+  body { padding-bottom: calc(62px + env(safe-area-inset-bottom)) !important; }
+
+  /* 彈出視窗要在分頁列上面 */
+  .modal-backdrop { z-index: 40 !important; }
+  .item-modal-backdrop { z-index: 70 !important; }
+
+  .toast {
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    z-index: 45 !important;
+    max-width: calc(100vw - 32px);
   }
-
-  .nav-backdrop[hidden] { display: none; }
-
-  body.nav-open { overflow: hidden; }
-
-  /* 漢堡按鈕要在抽屜上面 */
-  body.nav-open .site-header { z-index: 60 !important; }
-  body.nav-open .header-actions { visibility: hidden; }
-
-  /* ----- 取消舊的底部導覽列留白 ----- */
-  body { padding-bottom: 0 !important; }
-  .toast { bottom: 20px !important; max-width: calc(100vw - 32px); }
 
   /* ----- 系統通知詢問：底部小卡片 ----- */
   .notify-prompt {
     left: 12px !important;
     right: 12px !important;
-    bottom: 12px !important;
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
     width: auto !important;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;

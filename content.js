@@ -19,12 +19,6 @@ window.ELOSKIN2_TEXT = {
     profileAria: "個人主頁",
     admin: "管理",
     notificationsAria: "通知",
-    menuOpen: "開啟選單",
-    menuClose: "關閉選單",
-    wallet: "儲值",
-    bills: "帳單",
-    notifications: "通知",
-    profile: "個人頁面",
     mainNavAria: "主要選單"
   },
   home: {
@@ -1050,7 +1044,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.1"
+    copyright: "© 2026 ShareACC v2.1.1"
   },
   messages: {
     favoriteAdded: "已加入收藏",
