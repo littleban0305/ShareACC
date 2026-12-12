@@ -16,6 +16,66 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
+    // v2.5：暫停營運時只有管理員能下單、儲值、賣回；被撤銷的帳號也不行（不存在設定文件就是正常營運）
+    function siteOpen() {
+      return !exists(/databases/$(database)/documents/siteSettings/site)
+        || get(/databases/$(database)/documents/siteSettings/site).data.maintenance != true;
+    }
+
+    function notDisabled() {
+      return request.auth != null
+        && !exists(/databases/$(database)/documents/disabledUsers/$(request.auth.uid));
+    }
+
+    function userAllowed() {
+      return isAdmin() || (notDisabled() && siteOpen());
+    }
+
+    // 全站設定（v2.5）：暫停營運、暫停說明、公告，大家都能讀
+    match /siteSettings/site {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["maintenance", "maintenanceMessage", "announcement", "updatedAt"])
+        && request.resource.data.maintenance is bool
+        && request.resource.data.maintenanceMessage is string && request.resource.data.maintenanceMessage.size() <= 300
+        && request.resource.data.announcement is string && request.resource.data.announcement.size() <= 200
+        && request.resource.data.updatedAt is int;
+      allow delete: if isAdmin();
+    }
+
+    // 管理員改過的網站文字（v2.5），只存改過的那幾筆
+    match /siteSettings/texts {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["overrides", "updatedAt"])
+        && request.resource.data.overrides is map
+        && request.resource.data.overrides.size() <= 3000
+        && request.resource.data.updatedAt is int;
+      allow delete: if isAdmin();
+    }
+
+    // 被撤銷的帳號（v2.5）：有這份文件就不能用網站；刪掉就恢復
+    match /disabledUsers/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["reason", "disabledAt"])
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 200
+        && request.resource.data.disabledAt is int;
+      allow delete: if isAdmin();
+    }
+
+    // 使用者自己登入時記的頭像網址、加入時間、最近上線（v2.5），給管理頁「使用者」看
+    match /userMeta/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["photoURL", "createdAt", "lastSeenAt"])
+        && request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 1000
+        && (request.resource.data.photoURL == "" || request.resource.data.photoURL.matches("^https://.*"))
+        && request.resource.data.createdAt is int
+        && request.resource.data.lastSeenAt is int;
+      allow delete: if false;
+    }
+
     // 賣回設定（v1.6）：退當初點數價格的幾 %
     match /siteSettings/sellBack {
       allow read: if request.auth != null;
@@ -128,7 +188,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
-      allow create: if request.auth != null && validOrderCreate(request.resource.data, orderId);
+      allow create: if request.auth != null && userAllowed() && validOrderCreate(request.resource.data, orderId);
       // 管理員可以改狀態、備註，以及「交給小助理」出貨（botRequested = true、清掉 bot 讓小助理重送）；bot 的內容只有小助理能寫
       allow update: if (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "adminNote", "updatedAt", "botRequested", "bot"])
@@ -170,7 +230,7 @@ service cloud.firestore {
 
     match /sellBacks/{sellId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
-      allow create: if request.auth != null && validSellBackCreate(request.resource.data, sellId);
+      allow create: if request.auth != null && userAllowed() && validSellBackCreate(request.resource.data, sellId);
       // 租戶或管理員：取消還沒完成的；租戶：沒成功的再試一次（清掉 bot，讓小助理重新處理）
       allow update: if request.auth != null
         && (resource.data.uid == request.auth.uid || isAdmin())
@@ -230,7 +290,7 @@ service cloud.firestore {
 
     match /topups/{topupId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
-      allow create: if request.auth != null
+      allow create: if request.auth != null && userAllowed()
         && request.resource.data.keys().hasOnly(["uid", "userName", "message", "requestedAmount", "attachmentCount", "status", "creditedAmount", "adminNote", "createdAt", "updatedAt"])
         && request.resource.data.keys().hasAll(["uid", "userName", "message", "requestedAmount", "attachmentCount", "status", "creditedAmount", "adminNote", "createdAt", "updatedAt"])
         && request.resource.data.uid == request.auth.uid
@@ -293,6 +353,7 @@ service cloud.firestore {
     match /inventoryRequests/{userId} {
       allow read: if (request.auth != null && request.auth.uid == userId) || (userId == "admin" && isAdmin());
       allow create, update: if ((request.auth != null && request.auth.uid == userId) || (userId == "admin" && isAdmin()))
+        && userAllowed()
         && request.resource.data.keys().hasOnly(["steamId", "status", "message", "requestedAt", "startedAt", "finishedAt", "count", "total"])
         && request.resource.data.steamId is string
         && request.resource.data.steamId.matches("^[0-9]{17}$")
@@ -318,6 +379,7 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
       allow create, update: if request.auth != null
         && request.auth.uid == userId
+        && userAllowed()
         && request.resource.data.keys().hasOnly(["displayName", "tradeUrl", "photoURL"])
         && request.resource.data.keys().hasAll(["displayName", "tradeUrl"])
         && (!("photoURL" in request.resource.data) || (request.resource.data.photoURL is string

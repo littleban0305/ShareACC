@@ -1,0 +1,175 @@
+/* ShareACC v2.5：管理頁「使用者」分頁、設定頁（暫停營運、公告、網站文字）、暫停／撤銷畫面、公告列 */
+
+/* ---------- 公告列 ---------- */
+.site-banner {
+  position: relative;
+  z-index: 4;
+  padding: 9px 16px;
+  color: #dcefe9;
+  background: #143029;
+  border-bottom: 1px solid #1f4a3f;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  white-space: pre-line;
+}
+.site-banner[data-kind="warning"] { color: #fbe3b4; background: #3a2c14; border-color: #5d4520; }
+.site-banner[hidden] { display: none !important; }
+
+/* ---------- 暫停營運／帳號撤銷畫面（蓋過整個網站，登入視窗在它上面） ---------- */
+.site-block {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #0d1418;
+}
+.site-block[hidden] { display: none !important; }
+.site-block-card {
+  display: grid;
+  gap: 14px;
+  width: min(420px, 100%);
+  padding: 28px 24px;
+  text-align: center;
+  background: #151f25;
+  border: 1px solid #24343c;
+  border-radius: 16px;
+}
+.site-block-card h2 { margin: 0; color: #eef3f4; font-size: 20px; }
+.site-block-card p { margin: 0; color: #a8b4b8; font-size: 14px; line-height: 1.6; white-space: pre-line; }
+.site-block-card button { justify-self: center; min-height: 40px; padding: 0 18px; }
+.site-block-card button[hidden] { display: none; }
+body.site-is-blocked { overflow: hidden; }
+
+/* ---------- 使用者分頁 ---------- */
+.users-list { display: grid; gap: 8px; }
+.user-row {
+  overflow: hidden;
+  background: #151f25;
+  border-radius: 14px;
+}
+.user-row.is-disabled { opacity: .72; }
+.user-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  color: #dce5e8;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.user-head:hover,
+.user-head:focus-visible { background: #1a272e; }
+.user-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  color: #0e1a1d;
+  background: #50dbc5;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.user-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.user-info { display: grid; gap: 2px; min-width: 0; }
+.user-name { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.user-meta { overflow: hidden; color: #8e9ba0; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.user-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.user-tag {
+  padding: 2px 8px;
+  color: #c9d4d7;
+  background: #22313a;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.user-tag-tenant { color: #0e1a1d; background: #50dbc5; }
+.user-tag-vip { color: #2a1d05; background: #f2c14e; }
+.user-tag-admin { color: #dce5e8; background: #34495a; }
+.user-tag-disabled { color: #ffd9d4; background: #5a2a26; }
+.user-points { color: #50dbc5; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.user-detail {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid #22313a;
+}
+.user-adjust,
+.user-access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.user-detail-label { flex: 0 0 100%; color: #a8b4b8; font-size: 13px; }
+.user-adjust .user-adjust-amount { flex: 0 1 120px; }
+.user-adjust .user-adjust-reason,
+.user-access .user-disable-reason { flex: 1 1 200px; }
+.user-detail-note { flex: 1 1 100%; color: #a8b4b8; font-size: 13px; }
+.user-disable.is-confirming { color: #ffd9d4; border-color: #8a3d36; }
+.user-adjust .order-action-status,
+.user-access .order-action-status { flex: 1 1 100%; }
+.user-adjust .order-action-status:empty,
+.user-access .order-action-status:empty { display: none; }
+
+/* ---------- 設定分頁：暫停營運、公告、網站文字 ---------- */
+.site-admin-block { display: grid; gap: 10px; }
+.site-admin-check { display: inline-flex; align-items: center; gap: 8px; color: #dce5e8; font-size: 14px; cursor: pointer; }
+.site-admin-check input { width: 18px; height: 18px; accent-color: #50dbc5; }
+.site-admin-textarea { width: 100%; min-height: 44px; resize: vertical; }
+.site-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.site-texts-toolbar { flex-wrap: wrap; }
+.site-texts-toolbar .admin-search { flex: 1 1 220px; }
+.site-texts-list { display: grid; gap: 8px; }
+.site-text-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #151f25;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+.site-text-row.is-changed { border-color: #2f6f62; }
+.site-text-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.site-text-key { overflow: hidden; color: #8e9ba0; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.site-text-reset { min-height: 30px; padding: 0 12px; }
+.site-text-input { width: 100%; resize: vertical; }
+.site-text-default { margin: 0; color: #8e9ba0; font-size: 12px; line-height: 1.5; }
+
+@media (max-width: 560px) {
+  .user-head { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .user-tags { grid-column: 2 / -1; grid-row: 2; justify-content: flex-start; }
+  .user-points { grid-column: 3; grid-row: 1; }
+  .user-adjust .user-adjust-amount { flex: 1 1 90px; }
+  .user-adjust button,
+  .user-access button { min-height: 40px; }
+}
+
+/* 文字框跟著內容長高，不會只露出一半 */
+.site-text-input,
+.site-admin-textarea { field-sizing: content; min-height: 40px; }
+
+/* 管理頁分頁變成 5 個：手機上一排放得下，放不下就左右滑 */
+@media (max-width: 560px) {
+  .admin-tabs { display: flex !important; overflow-x: auto; scrollbar-width: none; }
+  .admin-tabs::-webkit-scrollbar { display: none; }
+  .admin-tabs > * { flex: 1 0 auto; min-width: 0 !important; padding: 0 10px !important; white-space: nowrap; }
+}
+
+/* 手機版頂欄（30）、底部分頁列（20）比較高，暫停畫面要蓋過它們，但在登入視窗（40）下面 */
+@media (max-width: 720px) {
+  .site-block { z-index: 35; }
+}
+
+/* 暫停／撤銷畫面出現時，不顯示通知權限提示 */
+body.site-is-blocked .notify-prompt { display: none !important; }

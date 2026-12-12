@@ -852,12 +852,18 @@ function linkedProviders(user) {
 
 async function loadAccountSteamLink(user) {
   accountSteamLink = "";
-  if (!user || user.uid.startsWith("steam:") || !firebaseDb) return;
-  try {
-    const snapshot = await firebaseDb.collection("accountLinks").doc(user.uid).get();
-    accountSteamLink = String(snapshot.data()?.steamId || "");
-  } catch (error) {
-    console.warn("Account links unavailable:", error);
+  if (user && !user.uid.startsWith("steam:") && firebaseDb) {
+    try {
+      const snapshot = await firebaseDb.collection("accountLinks").doc(user.uid).get();
+      accountSteamLink = String(snapshot.data()?.steamId || "");
+    } catch (error) {
+      console.warn("Account links unavailable:", error);
+    }
+  }
+  // v2.5：綁定的 Steam 也能拿來讀庫存（沒填交易連結的時候）
+  if ((window.eloLinkedSteamId || "") !== accountSteamLink) {
+    window.eloLinkedSteamId = accountSteamLink;
+    window.dispatchEvent(new Event("eloprofilechange"));
   }
 }
 

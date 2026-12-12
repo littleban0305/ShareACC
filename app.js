@@ -713,6 +713,14 @@ function tradeUrlSteamId() {
   }
 }
 
+// v2.5：沒填交易連結時，用登入或綁定的 Steam 帳號讀庫存
+function inventorySteamId() {
+  const uid = window.eloAuthUser?.uid || "";
+  if (tradeUrlSteamId()) return tradeUrlSteamId();
+  if (uid.startsWith("steam:")) return uid.slice("steam:".length);
+  return /^\d{17}$/.test(window.eloLinkedSteamId || "") ? window.eloLinkedSteamId : "";
+}
+
 function setInventoryStatus(message, kind = "") {
   $("#inventory-status").textContent = message;
   $("#inventory-status").dataset.kind = kind;
@@ -750,7 +758,7 @@ function itemDetailMarkup(details) {
 
 // 監聽網站小助理寫回來的庫存；只存在雲端，所以換裝置看到的都一樣
 function restoreOwnInventory() {
-  const steamId = tradeUrlSteamId();
+  const steamId = inventorySteamId();
   const uid = window.eloAuthUser?.uid || "";
   const db = window.eloFirebaseDb;
   const loadKey = `${uid}:${steamId}`;
@@ -785,44 +793,6 @@ function restoreOwnInventory() {
     renderOwnInventory();
   });
 }
-
-// ---------- 沒有庫存就要求讀取 ----------
-
-let inventoryPromptDismissed = false;
-
-function updateInventoryModal() {
-  const modal = $("#inventory-modal");
-  const uid = window.eloAuthUser?.uid || "";
-  const steamId = ownInventory.steamId;
-  const blockingModal = !$("#profile-setup-modal").hidden || !$("#login-modal").hidden;
-  const needed = Boolean(uid) && Boolean(steamId)
-    && inventoryReadyFor === `${uid}:${steamId}`
-    && !ownInventory.items.length;
-  if (!needed || inventoryPromptDismissed || blockingModal) {
-    modal.hidden = true;
-    return;
-  }
-  const online = relayOnline();
-  const status = relayState.request?.status || "";
-  const busy = status === "pending" || status === "working";
-  const runButton = $("#inventory-modal-run");
-  let message;
-  if (status === "working" || (status === "pending" && online)) message = t("inventory.modalWorking");
-  else if (status === "pending") message = t("inventory.modalQueued");
-  else if (status === "error") message = t("inventory.modalError", { message: relayState.request?.message || "" });
-  else message = t(online ? "inventory.modalOnline" : "inventory.modalOffline");
-  $("#inventory-modal-text").textContent = message;
-  runButton.textContent = t("inventory.modalRun");
-  runButton.disabled = busy;
-  modal.hidden = false;
-}
-
-$("#inventory-modal-run").addEventListener("click", requestAutoInventory);
-
-$("#inventory-modal-later").addEventListener("click", () => {
-  inventoryPromptDismissed = true;
-  $("#inventory-modal").hidden = true;
-});
 
 // ---------- 讀取：交給舊手機上的網站小助理（helper/helper.mjs） ----------
 // 小助理 offline 時也可以送出請求，請求會排隊，小助理醒來（重開、看門狗叫醒、開機自動啟動）就會先處理
@@ -899,8 +869,9 @@ async function requestAutoInventory() {
 function maybeAutoRequest() {
   const uid = window.eloAuthUser?.uid || "";
   const key = `${uid}:${ownInventory.steamId}`;
-  if (!uid || !ownInventory.steamId || ownInventory.steamId !== tradeUrlSteamId() || inventoryReadyFor !== key || relayState.autoAskedFor === key) return;
-  if (!relayState.lastSeen) return; // 還沒收到小助理狀態
+  if (!uid || !ownInventory.steamId || ownInventory.steamId !== inventorySteamId() || inventoryReadyFor !== key || relayState.autoAskedFor === key) return;
+  // v2.5：從來沒讀過（第一次註冊）就直接排隊讀取，不用問、也不用等小助理 online
+  if (!relayState.lastSeen && ownInventory.savedAt) return; // 還沒收到小助理狀態
   const busy = ["pending", "working"].includes(relayState.request?.status);
   if (busy || Date.now() - ownInventory.savedAt < AUTO_REFRESH_MS) return;
   relayState.autoAskedFor = key;
@@ -910,7 +881,6 @@ function maybeAutoRequest() {
 $("#inventory-auto-run").addEventListener("click", requestAutoInventory);
 
 function renderInventoryCard() {
-  updateInventoryModal();
   const signedIn = Boolean(window.eloAuthUser);
   const card = $("#inventory-card");
   card.hidden = !signedIn;

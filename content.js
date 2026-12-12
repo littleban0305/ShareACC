@@ -631,7 +631,7 @@ window.ELOSKIN2_TEXT = {
   inventory: {
     cardTitle: "Steam 庫存",
     countLabel: "{count} 件",
-    needTradeUrl: "先在上面填好 Steam 交易連結，才知道要讀哪個帳號",
+    needTradeUrl: "填好 Steam 交易連結或綁定 Steam，才知道要讀哪個帳號",
     none: "還沒讀取過庫存",
     loaded: "已讀取 {count} 件可交易物品（{time}）",
     stale: "庫存是 {time} 讀的，有新物品的話再讀一次",
@@ -648,15 +648,7 @@ window.ELOSKIN2_TEXT = {
     autoWorking: "網站小助理正在跟 Steam 讀取你的庫存…",
     autoDone: "自動讀取完成：{count} 件可交易物品",
     autoError: "自動讀取失敗：{message}",
-    autoFailed: "送出失敗：{message}",
-    modalTitle: "讀取你的 Steam 庫存",
-    modalOnline: "還沒讀取你的 Steam 庫存。網站小助理 online，按一下就會自動幫你讀取。",
-    modalWorking: "網站小助理正在幫你讀取 Steam 庫存，好了會自動關掉這個視窗…",
-    modalQueued: "已排隊，網站小助理醒來就會讀取，好了會自動關掉這個視窗。",
-    modalOffline: "還沒讀取你的 Steam 庫存。網站小助理現在 offline，按一下先排隊，它醒來就會自動讀取。",
-    modalError: "自動讀取失敗：{message}",
-    modalRun: "立即讀取",
-    modalLater: "稍後再說"
+    autoFailed: "送出失敗：{message}"
   },
   sellBack: {
     title: "賣回換點數（退當初價格的 {rate}%）",
@@ -1085,6 +1077,72 @@ window.ELOSKIN2_TEXT = {
     actionCompleted: "已完成出貨",
     actionCancelled: "已被取消"
   },
+  users: {
+    tab: "使用者",
+    search: "搜尋名稱或 ID",
+    count: "共 {count} 位",
+    empty: "還沒有使用者",
+    noMatch: "找不到符合的使用者",
+    unnamed: "（還沒設定名稱）",
+    joined: "{date} 加入",
+    joinedUnknown: "加入時間不明",
+    points: "{points} 點",
+    tagAdmin: "管理員",
+    tagTenant: "租戶",
+    tagVip: "VIP",
+    tagDisabled: "已撤銷",
+    adjustLabel: "調整點數",
+    adjustPlaceholder: "+50 或 -20",
+    reasonPlaceholder: "原因（必填，租戶看得到）",
+    adjustSubmit: "調整",
+    adjustInvalid: "請輸入不是 0 的整數，例如 +50 或 -20",
+    reasonRequired: "請寫原因",
+    adjustNegative: "扣完會變成負的，目前只有 {points} 點",
+    adjusting: "調整中…",
+    adjusted: "已調整，現在 {points} 點",
+    adjustError: "調整失敗：{message}",
+    ledgerAdjust: "管理員調整：{reason}",
+    notifyAdjustTitle: "點數已調整",
+    notifyAdjustBody: "管理員調整了 {amount} 點（{reason}），現在共 {points} 點。",
+    disable: "撤銷帳號",
+    disableConfirm: "再按一次確定撤銷",
+    disableReasonPlaceholder: "撤銷原因（選填，對方看得到）",
+    restore: "恢復帳號",
+    disabledReason: "撤銷原因：{reason}",
+    actionError: "沒有成功：{message}",
+    selfNote: "這是你自己的帳號，不能撤銷",
+    loadError: "讀不到使用者，請先發布最新的 Firestore 規則"
+  },
+  siteAdmin: {
+    maintenanceTitle: "暫停營運",
+    maintenanceToggle: "暫停營運（只有管理員能用網站）",
+    maintenanceMessagePlaceholder: "給大家看的說明（選填），例如：重大修復中，晚上 9 點恢復",
+    announcementTitle: "公告",
+    announcementPlaceholder: "顯示在每一頁最上面，留空就不顯示",
+    save: "儲存",
+    saving: "儲存中…",
+    saved: "已儲存",
+    saveError: "儲存失敗：{message}",
+    textsTitle: "網站文字",
+    textsSearch: "搜尋文字或代號",
+    textsSectionAria: "文字區塊",
+    textsAllSections: "全部區塊",
+    onlyChanged: "只看改過的",
+    textsCount: "顯示 {shown} 筆，共 {total} 筆（改過 {changed} 筆）",
+    textsMore: "太多了，只顯示前 {shown} 筆，請搜尋或選區塊",
+    textsDefault: "預設：{text}",
+    textsReset: "還原",
+    textsSave: "儲存文字",
+    textsPlaceholderMissing: "「{key}」少了 {name}，這是程式會自動填的，要留著",
+    textsSaved: "文字已儲存，大家重新整理就會看到",
+    maintenanceScreenTitle: "網站暫停營運中",
+    maintenanceScreenDefault: "正在修復，請稍後再來。",
+    maintenanceAdminLogin: "管理員登入",
+    maintenanceBanner: "暫停營運中，只有你看得到網站",
+    disabledScreenTitle: "這個帳號已被撤銷",
+    disabledScreenDefault: "有問題請直接問管理員。",
+    signOut: "登出"
+  },
   cart: {
     title: "購物車",
     closeAria: "關閉購物車",
@@ -1124,21 +1182,48 @@ window.eloText = (key, values = {}) => {
   return value.replace(/\{(\w+)\}/g, (match, name) => name in values ? String(values[name]) : match);
 };
 
-for (const element of document.querySelectorAll("[data-copy]")) {
-  element.textContent = window.eloText(element.dataset.copy);
-}
-for (const element of document.querySelectorAll("[data-copy-aria]")) {
-  element.setAttribute("aria-label", window.eloText(element.dataset.copyAria));
-}
-for (const element of document.querySelectorAll("[data-copy-placeholder]")) {
-  element.setAttribute("placeholder", window.eloText(element.dataset.copyPlaceholder));
-}
-for (const element of document.querySelectorAll("[data-copy-alt]")) {
-  element.setAttribute("alt", window.eloText(element.dataset.copyAlt));
-}
-for (const element of document.querySelectorAll("[data-copy-content]")) {
-  element.setAttribute("content", window.eloText(element.dataset.copyContent));
-}
-for (const element of document.querySelectorAll("[data-copy-title]")) {
-  element.setAttribute("title", window.eloText(element.dataset.copyTitle));
+// v2.5：管理員在「設定 → 網站文字」改過的文字（Firestore siteSettings/texts）。
+// 先套用這台裝置上次存的，site-settings.js 讀到最新的會再套一次。
+window.ELOSKIN2_DEFAULT_TEXT = JSON.parse(JSON.stringify(window.ELOSKIN2_TEXT));
+window.eloApplyCopy = () => {
+  for (const element of document.querySelectorAll("[data-copy]")) {
+    element.textContent = window.eloText(element.dataset.copy);
+  }
+  for (const element of document.querySelectorAll("[data-copy-aria]")) {
+    element.setAttribute("aria-label", window.eloText(element.dataset.copyAria));
+  }
+  for (const element of document.querySelectorAll("[data-copy-placeholder]")) {
+    element.setAttribute("placeholder", window.eloText(element.dataset.copyPlaceholder));
+  }
+  for (const element of document.querySelectorAll("[data-copy-alt]")) {
+    element.setAttribute("alt", window.eloText(element.dataset.copyAlt));
+  }
+  for (const element of document.querySelectorAll("[data-copy-content]")) {
+    element.setAttribute("content", window.eloText(element.dataset.copyContent));
+  }
+  for (const element of document.querySelectorAll("[data-copy-title]")) {
+    element.setAttribute("title", window.eloText(element.dataset.copyTitle));
+  }
+};
+// 直接改原本的物件（app.js、admin.js 一開始就拿走這個物件，換掉會讀不到新文字）
+window.eloApplyTextOverrides = (overrides) => {
+  const restore = (target, source) => {
+    Object.entries(source).forEach(([name, value]) => {
+      if (typeof value === "string") target[name] = value;
+      else if (value && typeof value === "object" && target[name] && typeof target[name] === "object") restore(target[name], value);
+    });
+  };
+  restore(window.ELOSKIN2_TEXT, window.ELOSKIN2_DEFAULT_TEXT);
+  Object.entries(overrides && typeof overrides === "object" ? overrides : {}).forEach(([key, value]) => {
+    const parts = key.split(".");
+    const last = parts.pop();
+    const parent = parts.reduce((current, part) => current?.[part], window.ELOSKIN2_TEXT);
+    if (parent && typeof parent[last] === "string" && typeof value === "string" && value.trim()) parent[last] = value;
+  });
+  window.eloApplyCopy();
+};
+try {
+  window.eloApplyTextOverrides(JSON.parse(localStorage.getItem("shareacc.textOverrides") || "{}"));
+} catch {
+  window.eloApplyCopy();
 }
