@@ -374,11 +374,37 @@
       tab.setAttribute("aria-selected", String(active));
       document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
     });
-    if (name === "create" && createMode === "steam" && steamLoadState === "idle") loadSteamInventory();
   }
 
   document.querySelectorAll("[data-admin-tab]").forEach((tab) => {
     tab.addEventListener("click", () => showTab(tab.dataset.adminTab));
+  });
+
+  // ---------- Create listing modal ----------
+
+  const createModal = $("#admin-create-modal");
+  // 放到 body 底下，避免被頁面的層級蓋住（手機頂欄會壓在視窗上）
+  document.body.append(createModal);
+
+  function openCreate() {
+    showTab("products");
+    createModal.hidden = false;
+    document.body.classList.add("admin-modal-open");
+    if (createMode === "steam" && steamLoadState === "idle") loadSteamInventory();
+  }
+
+  function closeCreate() {
+    createModal.hidden = true;
+    document.body.classList.remove("admin-modal-open");
+  }
+
+  $("#admin-create-open").addEventListener("click", openCreate);
+  $("#admin-create-close").addEventListener("click", closeCreate);
+  createModal.addEventListener("click", (event) => {
+    if (event.target === createModal) closeCreate();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !createModal.hidden) closeCreate();
   });
 
   // ---------- Listings data ----------
@@ -1064,7 +1090,7 @@
     if (!pending || !canEdit()) return;
     window.eloInventoryImport.clearPending("admin");
     applySteamItems(pending.items);
-    showTab("create");
+    openCreate();
     setCreateMode("steam");
     steamPaste.open = false;
     steamPasteStatus.dataset.kind = "success";

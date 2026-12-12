@@ -891,7 +891,6 @@
 
 .tenant-block h3 { font-size: 15px; }
 
-.tenant-settings .admin-watch { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 
 .tenant-list-head,
 .tenant-detail-head {
@@ -937,3 +936,96 @@
 .tenant-card-head strong { font-size: 15px; }
 .tenant-card-points { color: #50dbc5; font-size: 13px; font-weight: 700; }
 .tenant-card-others { color: #a2aaa1; }
+
+/* v2.1 上架視窗、規則編輯、設定分頁 */
+.admin-modal-backdrop[hidden] { display: none !important; }
+.admin-create-open { margin-left: auto; min-height: 42px; }
+body.admin-modal-open { overflow: hidden; }
+
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: rgba(4, 8, 10, .72);
+  overscroll-behavior: contain;
+}
+
+.admin-modal {
+  width: min(980px, 100%);
+  margin: auto 0;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+}
+
+.admin-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.admin-modal-head h2 { margin: 0; color: #e9eff1; font-size: 17px; }
+
+.rules-admin-list { display: grid; gap: 10px; }
+
+.rules-admin-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: #151f25;
+  border-radius: 14px;
+}
+
+.rules-admin-head { display: flex; align-items: center; gap: 10px; }
+
+.rules-admin-number {
+  flex: 0 0 auto;
+  min-width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: #07120f;
+  font-size: 12px;
+  font-weight: 800;
+  background: #50dbc5;
+  border-radius: 50%;
+}
+
+.rules-admin-title,
+.rules-admin-body {
+  width: 100%;
+  padding: 8px 10px;
+  color: #e9eff1;
+  font: inherit;
+  font-size: 14px;
+  background: #182128;
+  border: 1px solid #22313a;
+  border-radius: 10px;
+}
+
+.rules-admin-title { min-height: 42px; font-weight: 700; }
+.rules-admin-body { min-height: 110px; line-height: 1.7; resize: vertical; }
+.rules-admin-title:focus,
+.rules-admin-body:focus { outline: none; border-color: #50dbc5; }
+
+.rules-admin-actions { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rules-admin-actions .admin-select { min-height: 42px; }
+.rules-admin-actions .admin-faq-delete { min-height: 42px; }
+.rules-admin-actions button:disabled { opacity: .4; cursor: not-allowed; }
+#rules-admin-status { margin-right: auto; }
+#rules-admin-status[data-kind="error"] { color: #f1d9a0; }
+#admin-settings-panel .admin-bot-status { justify-self: start; }
+body.admin-modal-open .toast { z-index: 70; }
+
+@media (max-width: 640px) {
+  .rules-admin-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rules-admin-actions .admin-select { grid-column: 1 / -1; }
+  .admin-modal-backdrop { padding: 0; }
+  .admin-modal { min-height: 100%; border-radius: 0; }
+  .admin-modal-head { position: sticky; top: 0; z-index: 2; margin: -14px -14px 12px; padding: 12px 14px; background: #10171d; border-bottom: 1px solid #1c2b30; }
+}

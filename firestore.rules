@@ -26,11 +26,40 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 帳號監控（v1.9）：管理員設定租借帳號 SteamID64 和正確設定；小助理用服務帳戶寫 accountWatch/state 和 violations
+    // 合約條文（v2.1）：規則頁大家都能讀，只有管理員能改
+    match /siteSettings/rules {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["articles", "updatedAt"])
+        && request.resource.data.articles is list
+        && request.resource.data.articles.size() > 0
+        && request.resource.data.articles.size() <= 50
+        && request.resource.data.updatedAt is int;
+      allow delete: if isAdmin();
+    }
+
+    // 帳號監控（v2.1 起每位租戶一份）：管理員在租戶頁設定他租的帳號 SteamID64 和正確設定；
+    // 小助理用服務帳戶寫 watchStates/{uid} 和 violations
+    match /watchSettings/{uid} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["steamId", "baseline", "baselineAt", "itemsResetAt", "checkRequestedAt", "legacyIds", "updatedAt"])
+        && request.resource.data.steamId is string && request.resource.data.steamId.matches("^([0-9]{17})?$")
+        && (!("baseline" in request.resource.data) || request.resource.data.baseline is map)
+        && request.resource.data.updatedAt is int;
+      allow delete: if isAdmin();
+    }
+
+    match /watchStates/{uid} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // v2.0 以前全站一組的舊設定：只留著讓小助理／管理頁搬到租戶名下（migratedTo = 搬給誰）
     match /siteSettings/accountWatch {
       allow read: if isAdmin();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(["steamId", "baseline", "baselineAt", "itemsResetAt", "checkRequestedAt", "updatedAt"])
+        && request.resource.data.keys().hasOnly(["steamId", "baseline", "baselineAt", "itemsResetAt", "checkRequestedAt", "migratedTo", "updatedAt"])
         && request.resource.data.steamId is string && request.resource.data.steamId.matches("^([0-9]{17})?$")
         && (!("baseline" in request.resource.data) || request.resource.data.baseline is map)
         && request.resource.data.updatedAt is int;

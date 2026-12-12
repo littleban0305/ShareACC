@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseProfileXml, diffProfile, splitFreeChanges, missingItems, activeTenant, violationId, createWatch, FREE_CHANGE_MS } from "./watch.mjs";
+import { parseProfileXml, diffProfile, splitFreeChanges, missingItems, activeTenant, violationId, settingViolationId, createWatch, migrateLegacy, FREE_CHANGE_MS } from "./watch.mjs";
 
 test("parseProfileXml 讀名稱、頭像、自訂網址、公開狀態", () => {
   const xml = `<?xml version="1.0"?><profile><steamID64>76561190000000000</steamID64><steamID><![CDATA[小明]]></steamID><privacyState>public</privacyState><avatarFull><![CDATA[https://avatars.example/a_full.jpg]]></avatarFull><customURL><![CDATA[xiaoming]]></customURL></profile>`;
@@ -43,6 +43,11 @@ test("violationId 同一個變動同一個 id", () => {
   assert.notEqual(violationId("setting", "name", "B"), violationId("setting", "name", "C"));
 });
 
+test("settingViolationId：不同帳號分開，搬過來的帳號照舊算法", () => {
+  assert.notEqual(settingViolationId({}, "1", "privacy", "private"), settingViolationId({}, "2", "privacy", "private"));
+  assert.equal(settingViolationId({ legacyIds: true }, "1", "name", "B"), violationId("setting", "name", "B"));
+});
+
 function fakeDb(initial = {}) {
   const docs = new Map(Object.entries(initial));
   const doc = (path) => ({
@@ -77,24 +82,44 @@ function fakeSteam({ name, items }) {
 }
 
 test("check：第一次建物品清單；7 天內第一次改名免費，再改才記；少物品記一次", { timeout: 60000 }, async () => {
-  const db = fakeDb({ "rentals/u1": { uid: "u1", name: "甲", startMonth: "2026-01", endMonth: "" }, "siteSettings/accountWatch": {} });
+  const db = fakeDb({ "rentals/u1": { uid: "u1", name: "甲", startMonth: "2026-01", endMonth: "" }, "watchSettings/u1": {} });
   const pushed = [];
   let steam = fakeSteam({ name: "A", items: ["1", "2"] });
-  const watch = createWatch({ db, push: async (p) => pushed.push(p), fetchImpl: (...args) => steam(...args) });
-  watch.onSettings({ steamId: "76561190000000000", baseline: { name: "A", avatar: "av", customUrl: "", privacy: "public", level: "3", inventory: "public" } });
+  const watch = createWatch({ db, uid: "u1", push: async (p) => pushed.push(p), fetchImpl: (...args) => steam(...args) });
+  watch.onSettings({ steamId: "76561190000000000", baseline: { name: "A", avatar: "av", customUrl: "", privacy: "public", inventory: "public" } });
   await new Promise((r) => setTimeout(r, 4500));
   assert.equal([...db.docs.keys()].filter((k) => k.startsWith("violations/")).length, 0);
+  assert.ok(db.docs.get("watchStates/u1").known.length === 2);
   steam = fakeSteam({ name: "B", items: ["1"] });
   await watch.check();
   let violations = [...db.docs].filter(([k]) => k.startsWith("violations/"));
   assert.deepEqual(violations.map(([, v]) => v.kind), ["item"]);
-  assert.equal(db.docs.get("siteSettings/accountWatch").baseline.name, "B");
+  assert.equal(db.docs.get("watchSettings/u1").baseline.name, "B");
   assert.equal(pushed.length, 2);
   steam = fakeSteam({ name: "C", items: ["1"] });
   await watch.check();
   await watch.check();
   violations = [...db.docs].filter(([k]) => k.startsWith("violations/"));
   assert.equal(violations.length, 2);
-  assert.ok(violations.every(([, v]) => v.uid === "u1" && v.status === "open" && v.amount === 0));
+  assert.ok(violations.every(([, v]) => v.uid === "u1" && v.name === "甲" && v.status === "open" && v.amount === 0));
   assert.equal(pushed.length, 3);
+});
+
+test("migrateLegacy：舊的全站設定搬到當時那位租戶，搬過的接著用舊物品清單", { timeout: 60000 }, async () => {
+  const db = fakeDb({
+    "rentals/u1": { uid: "u1", name: "甲", startMonth: "2026-01", endMonth: "" },
+    "siteSettings/accountWatch": { steamId: "76561190000000000", baseline: { name: "A", avatar: "av", customUrl: "", privacy: "public", inventory: "public" }, itemsResetAt: 5 },
+    "accountWatch/state": { steamId: "76561190000000000", known: [{ a: "1", n: "AK" }, { a: "2", n: "AK" }], knownResetAt: 5, lastFreeChangeAt: 0 }
+  });
+  assert.equal(await migrateLegacy(db, { now: () => Date.UTC(2026, 11, 12) }), "u1");
+  const moved = db.docs.get("watchSettings/u1");
+  assert.equal(moved.steamId, "76561190000000000");
+  assert.equal(moved.legacyIds, true);
+  assert.equal(db.docs.get("siteSettings/accountWatch").migratedTo, "u1");
+  assert.equal(await migrateLegacy(db, { now: () => Date.UTC(2026, 11, 12) }), "u1");
+  const watch = createWatch({ db, uid: "u1", fetchImpl: fakeSteam({ name: "A", items: ["1"] }) });
+  watch.onSettings(moved);
+  await new Promise((r) => setTimeout(r, 4500));
+  const violations = [...db.docs].filter(([k]) => k.startsWith("violations/"));
+  assert.deepEqual(violations.map(([k]) => k), ["violations/item_2"]);
 });

@@ -489,7 +489,8 @@ window.ELOSKIN2_TEXT = {
     description: "上架、編輯商品與常見問題，所有變更都會自動儲存。",
     tabsAria: "管理項目",
     tabProducts: "商品",
-    tabCreate: "上架物品",
+    createOpen: "上架商品",
+    createClose: "關閉",
     saving: "儲存中…",
     allSaved: "所有變更已儲存",
     saveFailed: "有變更儲存失敗，請檢查網路或 Firestore 規則",
@@ -739,7 +740,7 @@ window.ELOSKIN2_TEXT = {
     title: "偵測偷改設定",
     freeUsed: "{time} 免費換過名稱／頭像，{next} 前再換記違規",
     freeReady: "可以免費換一次名稱／頭像",
-    steamIdLabel: "租借帳號 SteamID64",
+    steamIdLabel: "他租的帳號 SteamID64",
     saveId: "儲存",
     checkNow: "立即檢查",
     setBaseline: "把現在的設定設為正確設定",
@@ -874,7 +875,6 @@ window.ELOSKIN2_TEXT = {
   },
   tenants: {
     tab: "租戶",
-    settingsTitle: "設定",
     listTitle: "租戶",
     add: "新增租戶",
     empty: "還沒有租戶",
@@ -892,6 +892,38 @@ window.ELOSKIN2_TEXT = {
     pickPlaceholder: "從註冊的使用者挑，或在下面貼 ID",
     pickNone: "沒有可以挑的使用者，請在下面貼 ID",
     cancel: "取消"
+  },
+  rulesAdmin: {
+    tab: "規則",
+    add: "新增條文",
+    save: "儲存",
+    import: "匯入現在的條文",
+    confirm: "再按一次確認",
+    titleLabel: "條文標題",
+    titlePlaceholder: "例如：第九條　其他",
+    modeLabel: "內容格式",
+    modeItems: "逐點（一行一點）",
+    modeText: "一段文字",
+    bodyLabel: "條文內容",
+    itemsPlaceholder: "一行寫一點",
+    textPlaceholder: "整段文字",
+    up: "上移",
+    down: "下移",
+    remove: "刪除",
+    statusDefault: "還沒存過，規則頁目前顯示預設條文",
+    statusSaved: "已儲存（{time}）",
+    statusDirty: "有修改還沒儲存",
+    saved: "規則已儲存",
+    saveError: "儲存失敗：{message}",
+    errorEmpty: "至少要有一條",
+    errorTooMany: "最多 {max} 條",
+    errorTitle: "第 {number} 條沒有標題",
+    errorBody: "第 {number} 條沒有內容"
+  },
+  settingsAdmin: {
+    tab: "設定",
+    helperTitle: "網站小助理",
+    sellBackTitle: "賣回換點數"
   },
   bills: {
     title: "帳單",
@@ -1018,7 +1050,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.0"
+    copyright: "© 2026 ShareACC v2.1"
   },
   messages: {
     favoriteAdded: "已加入收藏",

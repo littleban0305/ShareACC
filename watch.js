@@ -1,8 +1,10 @@
-// 偵測偷改設定（ShareACC v1.9）
-//   siteSettings/accountWatch：管理頁設定（租借帳號 SteamID64、正確設定 baseline）
-//   accountWatch/state：網站小助理每 10 分鐘讀到的租借帳號公開資料（helper/watch.mjs）
-//   violations/{id}：小助理抓到的變動，自動記一筆違規（同一個變動只記一次）
-// 管理頁「帳單」最上面：填 SteamID64、看正確設定和現在的差別、「設為正確設定」、處理違規（填金額、已收款、撤銷）。
+// 偵測偷改設定（ShareACC v1.9，v2.1 改成每位租戶各自一個帳號）
+//   watchSettings/{租戶uid}：管理頁租戶頁的設定（那位租戶租的帳號 SteamID64、正確設定 baseline）
+//   watchStates/{租戶uid}：網站小助理每 10 分鐘讀到的那個帳號公開資料（helper/watch.mjs）
+//   violations/{id}：小助理抓到的變動，自動記一筆違規，記在那位租戶名下（同一個變動只記一次）
+//   siteSettings/accountWatch、accountWatch/state：v2.0 以前全站一組的舊資料。
+//     這裡和小助理誰先跑到，就把它搬到當時唯一在租的那位租戶名下（legacyIds = true，違規 id 照舊）
+// 管理頁「租戶」→ 點某位租戶：填 SteamID64、看正確設定和現在的差別、「設為正確設定」、處理違規（填金額、已收款、撤銷）。
 // 租戶的帳單頁：看自己的違規紀錄（撤銷的不顯示）。
 (() => {
   const text = window.eloText;
@@ -14,7 +16,14 @@
   let isAdmin = false;
   let adminVerified = false;
   let listeners = [];
-  let settings = null;
+  let settingsMap = null; // uid → watchSettings
+  let statesMap = new Map(); // uid → watchStates
+  let legacy = null; // siteSettings/accountWatch（舊）
+  let legacyLoaded = false;
+  let legacyState = null; // accountWatch/state（舊）
+  let rentalsLoaded = false;
+  let migrating = false;
+  let settings = null; // 目前看的這位租戶
   let state = null;
   let violations = [];
   let mine = [];
@@ -94,6 +103,48 @@
 
   // ---------- 管理頁 ----------
 
+  const taipeiMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit" });
+
+  function currentUid() {
+    return window.eloTenants?.current?.() || "";
+  }
+
+  function settingsRef(uid) {
+    return db().collection("watchSettings").doc(uid);
+  }
+
+  // 目前這位租戶的設定和讀取結果。剛從舊資料搬來、小助理還沒讀過時，先顯示舊的讀取結果
+  function pickCurrent() {
+    const uid = currentUid();
+    settings = uid ? settingsMap?.get(uid) || null : null;
+    state = uid ? statesMap.get(uid) || null : null;
+    if (!state && settings?.legacyIds && legacyState?.steamId === settings.steamId) state = legacyState;
+  }
+
+  // 舊的全站設定搬到這個月唯一在租的租戶名下（不只一位或沒有人就不搬，管理員自己在租戶頁填）
+  async function migrateLegacy() {
+    if (migrating || !canAdmin() || !legacyLoaded || !rentalsLoaded || !settingsMap) return;
+    if (!legacy || legacy.migratedTo || !/^\d{17}$/.test(String(legacy.steamId || ""))) return;
+    const month = taipeiMonth.format(new Date()).slice(0, 7);
+    const active = rentals.filter((rental) => String(rental.startMonth || "") <= month && (!rental.endMonth || String(rental.endMonth) >= month));
+    if (active.length !== 1 || !active[0].uid) return;
+    const uid = String(active[0].uid);
+    migrating = true;
+    try {
+      const now = Date.now();
+      if (!settingsMap.has(uid)) {
+        const copy = { steamId: legacy.steamId, legacyIds: true, checkRequestedAt: now, updatedAt: now };
+        ["baseline", "baselineAt", "itemsResetAt"].forEach((key) => { if (legacy[key] !== undefined) copy[key] = legacy[key]; });
+        await settingsRef(uid).set(copy);
+      }
+      await db().collection("siteSettings").doc("accountWatch").set({ migratedTo: uid, updatedAt: now }, { merge: true });
+    } catch (error) {
+      console.warn("Account watch migration failed:", error);
+    } finally {
+      migrating = false;
+    }
+  }
+
   function stateMatches() {
     return Boolean(state?.current) && state.steamId === settings?.steamId;
   }
@@ -101,6 +152,8 @@
   function renderAdmin() {
     const box = $("#admin-watch");
     if (!box || !canAdmin()) return;
+    pickCurrent();
+    const uid = currentUid();
     const input = $("#watch-steamid");
     if (document.activeElement !== input) input.value = settings?.steamId || "";
     const hasId = /^\d{17}$/.test(settings?.steamId || "");
@@ -134,7 +187,7 @@
         alerts.push(alert);
       });
     }
-    violations.filter((item) => item.kind === "item" && item.status === "open").forEach((item) => {
+    violations.filter((item) => item.kind === "item" && item.status === "open" && item.uid === uid).forEach((item) => {
       alerts.push(element("p", "watch-alert watch-alert-error", text("watch.itemMissing", { name: item.from })));
     });
     $("#watch-alerts").replaceChildren(...alerts);
@@ -277,6 +330,8 @@
 
   $("#watch-save-id")?.addEventListener("click", async () => {
     if (!canAdmin()) return;
+    const uid = currentUid();
+    if (!uid) return;
     const steamId = $("#watch-steamid").value.trim();
     if (steamId && !/^\d{17}$/.test(steamId)) {
       setStatus("watch.idInvalid", "error");
@@ -285,9 +340,12 @@
     const now = Date.now();
     const data = { steamId, checkRequestedAt: now, updatedAt: now };
     // 換帳號就把舊的正確設定清掉
-    if (steamId !== (settings?.steamId || "")) data.baseline = firebase.firestore.FieldValue.delete();
+    if (steamId !== (settings?.steamId || "")) {
+      data.baseline = firebase.firestore.FieldValue.delete();
+      data.legacyIds = firebase.firestore.FieldValue.delete();
+    }
     try {
-      await db().collection("siteSettings").doc("accountWatch").set(data, { merge: true });
+      await settingsRef(uid).set(data, { merge: true });
       setStatus(steamId ? "watch.idSaved" : "watch.idCleared", "success");
     } catch (error) {
       setStatus("watch.saveError", "error", { message: error.message });
@@ -295,10 +353,11 @@
   });
 
   $("#watch-check")?.addEventListener("click", async () => {
-    if (!canAdmin() || !settings?.steamId) return;
+    const uid = currentUid();
+    if (!canAdmin() || !uid || !settings?.steamId) return;
     try {
       const now = Date.now();
-      await db().collection("siteSettings").doc("accountWatch").set({ steamId: settings.steamId, checkRequestedAt: now, updatedAt: now }, { merge: true });
+      await settingsRef(uid).set({ steamId: settings.steamId, checkRequestedAt: now, updatedAt: now }, { merge: true });
       setStatus("watch.checkRequested", "success");
     } catch (error) {
       setStatus("watch.saveError", "error", { message: error.message });
@@ -307,7 +366,8 @@
 
   $("#watch-set-baseline")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
-    if (!canAdmin() || !stateMatches()) return;
+    const uid = currentUid();
+    if (!canAdmin() || !uid || !stateMatches()) return;
     if (!armConfirm(button)) return;
     const baseline = {};
     FIELDS.forEach((field) => {
@@ -316,7 +376,7 @@
     });
     const now = Date.now();
     try {
-      await db().collection("siteSettings").doc("accountWatch").set({
+      await settingsRef(uid).set({
         steamId: settings.steamId, baseline, baselineAt: now, itemsResetAt: now, checkRequestedAt: now, updatedAt: now
       }, { merge: true });
       setStatus("watch.baselineSaved", "success");
@@ -341,6 +401,12 @@
   function stopListeners() {
     listeners.forEach((stop) => { if (typeof stop === "function") stop(); });
     listeners = [];
+    settingsMap = null;
+    statesMap = new Map();
+    legacy = null;
+    legacyLoaded = false;
+    legacyState = null;
+    rentalsLoaded = false;
     settings = null;
     state = null;
     violations = [];
@@ -358,14 +424,26 @@
       renderMine();
     }, (error) => console.warn("Violations unavailable:", error)));
     if (!canAdmin()) return;
-    listeners.push(db().collection("siteSettings").doc("accountWatch").onSnapshot((snapshot) => {
-      settings = snapshot.exists ? snapshot.data() : null;
+    listeners.push(db().collection("watchSettings").onSnapshot((snapshot) => {
+      settingsMap = new Map();
+      snapshot.forEach((document) => settingsMap.set(document.id, document.data()));
       renderAdmin();
+      migrateLegacy();
     }, (error) => console.warn("Account watch settings unavailable:", error)));
-    listeners.push(db().collection("accountWatch").doc("state").onSnapshot((snapshot) => {
-      state = snapshot.exists ? snapshot.data() : null;
+    listeners.push(db().collection("watchStates").onSnapshot((snapshot) => {
+      statesMap = new Map();
+      snapshot.forEach((document) => statesMap.set(document.id, document.data()));
       renderAdmin();
-    }, (error) => console.warn("Account watch state unavailable:", error)));
+    }, (error) => console.warn("Account watch states unavailable:", error)));
+    listeners.push(db().collection("siteSettings").doc("accountWatch").onSnapshot((snapshot) => {
+      legacy = snapshot.exists ? snapshot.data() : null;
+      legacyLoaded = true;
+      migrateLegacy();
+    }, (error) => console.warn("Old account watch settings unavailable:", error)));
+    listeners.push(db().collection("accountWatch").doc("state").onSnapshot((snapshot) => {
+      legacyState = snapshot.exists ? snapshot.data() : null;
+      renderAdmin();
+    }, (error) => console.warn("Old account watch state unavailable:", error)));
     listeners.push(db().collection("violations").onSnapshot((snapshot) => {
       violations = [];
       snapshot.forEach((document) => violations.push({ id: document.id, ...document.data() }));
@@ -375,7 +453,9 @@
     listeners.push(db().collection("rentals").onSnapshot((snapshot) => {
       rentals = [];
       snapshot.forEach((document) => rentals.push(document.data()));
+      rentalsLoaded = true;
       renderAdmin();
+      migrateLegacy();
     }, (error) => console.warn("Rentals unavailable:", error)));
   }
 
@@ -393,7 +473,7 @@
   window.addEventListener("elofirebaseready", () => {
     if (currentUser) startListeners();
   });
-  // v2.0：管理頁「租戶」切換租戶時重畫違規紀錄
+  // 管理頁「租戶」切換租戶時重畫這位租戶的帳號監控和違規紀錄
   window.addEventListener("elotenantview", renderAdmin);
 
   window.eloWatch = { violations: () => violations };

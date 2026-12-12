@@ -174,6 +174,7 @@
     $("#tenant-detail").hidden = !inDetail;
     $("#tenant-rental-block").hidden = view.kind !== "tenant";
     $("#tenant-points-block").hidden = view.kind !== "tenant";
+    $("#admin-watch").hidden = view.kind !== "tenant";
     watchLedger(view.kind === "tenant" ? view.uid : "");
     renderDetailHead();
     renderCards();
@@ -293,5 +294,5 @@
   });
   window.addEventListener("elofirebaseready", () => { if (isAdmin) startListeners(); });
 
-  window.eloTenants = { matches };
+  window.eloTenants = { matches, current: () => (view.kind === "tenant" ? view.uid : "") };
 })();

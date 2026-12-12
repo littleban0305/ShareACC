@@ -217,7 +217,23 @@
   gap: 6px;
 }
 
-.watch-amount { width: 90px; }
+.admin-watch > *,
+.tenant-block > * { min-width: 0; }
+.admin-watch .account-form-footer { flex-wrap: wrap; justify-content: space-between; }
+.admin-watch .account-sub { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow: visible; line-height: 1.6; }
+.admin-watch-id .admin-ghost-button { flex: 1 0 auto; }
+
+.watch-amount {
+  width: 90px;
+  min-height: 40px;
+  padding: 0 10px;
+  color: #eef3f4;
+  font: inherit;
+  background: #182229;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(164, 186, 191, .12);
+}
 .watch-amount-label { color: #9aa8ae; font-size: 13px; }
 .watch-status-open { color: #ff8a8a; }
 .watch-violation.watch-revoked { opacity: .6; }

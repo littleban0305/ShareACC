@@ -11,29 +11,30 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css?v=64">
-    <link rel="stylesheet" href="admin.css?v=12">
+    <link rel="stylesheet" href="admin.css?v=13">
     <link rel="stylesheet" href="profile.css?v=13">
     <link rel="stylesheet" href="orders.css?v=5">
     <link rel="stylesheet" href="wallet.css?v=2">
-    <link rel="stylesheet" href="bills.css?v=2">
+    <link rel="stylesheet" href="bills.css?v=3">
     <link rel="stylesheet" href="shop.css?v=10">
     <link rel="stylesheet" href="rules.css?v=2">
-    <link rel="stylesheet" href="mobile.css?v=2">
-    <script src="content.js?v=73" defer></script>
+    <link rel="stylesheet" href="mobile.css?v=3">
+    <script src="content.js?v=74" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
     <script src="app.js?v=61" defer></script>
     <script src="auth.js?v=30" defer></script>
-    <script src="admin.js?v=21" defer></script>
+    <script src="admin.js?v=22" defer></script>
     <script src="orders.js?v=16" defer></script>
     <script src="sellback.js?v=3" defer></script>
     <script src="wallet.js?v=6" defer></script>
     <script src="bills.js?v=3" defer></script>
-    <script src="rules.js?v=2" defer></script>
-    <script src="watch.js?v=3" defer></script>
-    <script src="tenants.js?v=1" defer></script>
+    <script src="rules.js?v=3" defer></script>
+    <script src="watch.js?v=4" defer></script>
+    <script src="tenants.js?v=2" defer></script>
+    <script src="rules-admin.js?v=1" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -448,8 +449,9 @@
         </div>
         <div class="admin-tabs" role="tablist" data-copy-aria="admin.tabsAria">
           <button class="admin-tab active" id="admin-tab-products" type="button" role="tab" aria-selected="true" aria-controls="admin-products-panel" data-admin-tab="products" data-copy="admin.tabProducts"></button>
-          <button class="admin-tab" id="admin-tab-create" type="button" role="tab" aria-selected="false" aria-controls="admin-create-panel" data-admin-tab="create" data-copy="admin.tabCreate"></button>
           <button class="admin-tab" id="admin-tab-tenants" type="button" role="tab" aria-selected="false" aria-controls="admin-tenants-panel" data-admin-tab="tenants"><span data-copy="tenants.tab"></span><span class="admin-tab-badge" id="admin-tenants-badge" hidden>0</span></button>
+          <button class="admin-tab" id="admin-tab-rules" type="button" role="tab" aria-selected="false" aria-controls="admin-rules-panel" data-admin-tab="rules" data-copy="rulesAdmin.tab"></button>
+          <button class="admin-tab" id="admin-tab-settings" type="button" role="tab" aria-selected="false" aria-controls="admin-settings-panel" data-admin-tab="settings" data-copy="settingsAdmin.tab"></button>
         </div>
         <datalist id="admin-tag-suggestions"></datalist>
         <section class="admin-card" id="admin-products-panel" role="tabpanel" aria-labelledby="admin-tab-products">
@@ -465,102 +467,83 @@
               <option value="unpriced" data-copy="admin.filterUnpriced"></option>
             </select>
             <span class="admin-count" id="admin-product-count"></span>
+            <button class="admin-primary-button admin-create-open" id="admin-create-open" type="button" data-copy="admin.createOpen"></button>
           </div>
           <div class="admin-product-list" id="admin-product-list"></div>
           <p class="admin-empty" id="admin-product-empty" hidden></p>
         </section>
-        <section class="admin-card" id="admin-create-panel" role="tabpanel" aria-labelledby="admin-tab-create" hidden>
-          <div class="admin-mode-switch" role="group" data-copy-aria="admin.modeAria">
-            <button class="admin-mode active" type="button" data-create-mode="custom" aria-pressed="true" data-copy="admin.modeCustom"></button>
-            <button class="admin-mode" type="button" data-create-mode="steam" aria-pressed="false" data-copy="admin.modeSteam"></button>
-          </div>
-          <div class="admin-steam-picker" id="admin-steam-picker" hidden>
-            <div class="admin-toolbar">
-              <label class="admin-search">
-                <img src="assets/icon_new/search_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true">
-                <input id="admin-steam-search" type="search" data-copy-placeholder="admin.steamSearchPlaceholder" data-copy-aria="admin.steamSearchPlaceholder">
-              </label>
-              <button class="admin-ghost-button" id="admin-steam-reload" type="button" data-copy="admin.steamReload"></button>
-              <span class="relay-badge" id="admin-relay-status"></span>
-              <span class="admin-count" id="admin-steam-status" role="status" aria-live="polite"></span>
+        <div class="admin-modal-backdrop" id="admin-create-modal" hidden>
+          <section class="admin-card admin-modal" id="admin-create-panel" role="dialog" aria-modal="true" aria-labelledby="admin-create-title">
+            <div class="admin-modal-head">
+              <h2 id="admin-create-title" data-copy="admin.createOpen"></h2>
+              <button class="admin-ghost-button" id="admin-create-close" type="button" data-copy="admin.createClose"></button>
             </div>
-            <details class="admin-steam-paste" id="admin-steam-paste">
-              <summary data-copy="admin.pasteSummary"></summary>
-              <div class="bookmarklet-box">
-                <strong data-copy="inventory.quickTitle"></strong>
-                <p data-copy="inventory.quickDesktop"></p>
-                <p data-copy="inventory.quickMobile"></p>
-                <div class="bookmarklet-actions">
-                  <a class="bookmarklet-link" id="admin-bookmarklet" draggable="true" data-copy="inventory.bookmarkName"></a>
-                  <button class="admin-ghost-button" id="admin-bookmarklet-copy" type="button" data-copy="inventory.copyCode"></button>
-                  <a class="admin-ghost-button bookmarklet-steam" href="https://steamcommunity.com/" target="_blank" rel="noopener noreferrer" data-copy="inventory.openSteam"></a>
+            <div class="admin-mode-switch" role="group" data-copy-aria="admin.modeAria">
+              <button class="admin-mode active" type="button" data-create-mode="custom" aria-pressed="true" data-copy="admin.modeCustom"></button>
+              <button class="admin-mode" type="button" data-create-mode="steam" aria-pressed="false" data-copy="admin.modeSteam"></button>
+            </div>
+            <div class="admin-steam-picker" id="admin-steam-picker" hidden>
+              <div class="admin-toolbar">
+                <label class="admin-search">
+                  <img src="assets/icon_new/search_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true">
+                  <input id="admin-steam-search" type="search" data-copy-placeholder="admin.steamSearchPlaceholder" data-copy-aria="admin.steamSearchPlaceholder">
+                </label>
+                <button class="admin-ghost-button" id="admin-steam-reload" type="button" data-copy="admin.steamReload"></button>
+                <span class="relay-badge" id="admin-relay-status"></span>
+                <span class="admin-count" id="admin-steam-status" role="status" aria-live="polite"></span>
+              </div>
+              <details class="admin-steam-paste" id="admin-steam-paste">
+                <summary data-copy="admin.pasteSummary"></summary>
+                <div class="bookmarklet-box">
+                  <strong data-copy="inventory.quickTitle"></strong>
+                  <p data-copy="inventory.quickDesktop"></p>
+                  <p data-copy="inventory.quickMobile"></p>
+                  <div class="bookmarklet-actions">
+                    <a class="bookmarklet-link" id="admin-bookmarklet" draggable="true" data-copy="inventory.bookmarkName"></a>
+                    <button class="admin-ghost-button" id="admin-bookmarklet-copy" type="button" data-copy="inventory.copyCode"></button>
+                    <a class="admin-ghost-button bookmarklet-steam" href="https://steamcommunity.com/" target="_blank" rel="noopener noreferrer" data-copy="inventory.openSteam"></a>
+                  </div>
+                  <p class="account-status" id="admin-bookmarklet-status" role="status" aria-live="polite"></p>
                 </div>
-                <p class="account-status" id="admin-bookmarklet-status" role="status" aria-live="polite"></p>
+                <p class="paste-divider" data-copy="inventory.manualTitle"></p>
+                <ol class="admin-paste-steps">
+                  <li><a id="admin-steam-open" target="_blank" rel="noopener noreferrer" data-copy="admin.pasteStepOpen"></a></li>
+                  <li data-copy="admin.pasteStepCopy"></li>
+                  <li data-copy="admin.pasteStepPaste"></li>
+                </ol>
+                <textarea id="admin-steam-paste-input" rows="4" spellcheck="false" data-copy-placeholder="admin.pastePlaceholder" data-copy-aria="admin.pastePlaceholder"></textarea>
+                <div class="admin-paste-actions">
+                  <button class="admin-primary-button" id="admin-steam-paste-load" type="button" data-copy="admin.pasteLoad"></button>
+                  <span class="admin-create-status" id="admin-steam-paste-status" role="status" aria-live="polite"></span>
+                </div>
+              </details>
+              <div class="admin-steam-grid" id="admin-steam-grid"></div>
+            </div>
+            <form class="admin-create-form" id="admin-create-form" novalidate>
+              <div class="admin-create-preview">
+                <div class="admin-product-art admin-create-art" id="admin-create-art"></div>
+                <p id="admin-create-source"></p>
               </div>
-              <p class="paste-divider" data-copy="inventory.manualTitle"></p>
-              <ol class="admin-paste-steps">
-                <li><a id="admin-steam-open" target="_blank" rel="noopener noreferrer" data-copy="admin.pasteStepOpen"></a></li>
-                <li data-copy="admin.pasteStepCopy"></li>
-                <li data-copy="admin.pasteStepPaste"></li>
-              </ol>
-              <textarea id="admin-steam-paste-input" rows="4" spellcheck="false" data-copy-placeholder="admin.pastePlaceholder" data-copy-aria="admin.pastePlaceholder"></textarea>
-              <div class="admin-paste-actions">
-                <button class="admin-primary-button" id="admin-steam-paste-load" type="button" data-copy="admin.pasteLoad"></button>
-                <span class="admin-create-status" id="admin-steam-paste-status" role="status" aria-live="polite"></span>
+              <div class="admin-create-fields">
+                <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldName"></span><input id="admin-create-name" type="text" maxlength="100" required></label>
+                <label class="admin-field" id="admin-create-category-field"><span class="admin-field-label" data-copy="admin.fieldCategory"></span><select class="admin-select" id="admin-create-category"></select></label>
+                <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldTwd"></span><input id="admin-create-twd" type="number" min="0" step="any" inputmode="decimal" data-copy-placeholder="admin.twdPlaceholder" data-copy-title="admin.twdRate"></label>
+                <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldPrice"></span><input id="admin-create-price" type="number" min="0" max="10000000" step="1" inputmode="numeric" data-copy-placeholder="admin.pricePlaceholder"></label>
+                <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldStock"></span><input id="admin-create-stock" type="number" min="0" max="100000" step="1" inputmode="numeric" value="1"></label>
+                <label class="admin-field admin-field-wide" id="admin-create-image-field"><span class="admin-field-label" data-copy="admin.fieldImage"></span><input id="admin-create-image" type="url" maxlength="2048" data-copy-placeholder="admin.imagePlaceholder"></label>
+                <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldDescription"></span><textarea id="admin-create-description" rows="3" maxlength="500" data-copy-placeholder="admin.descriptionPlaceholder"></textarea></label>
+                <div class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldTags"></span><div id="admin-create-tags"></div></div>
+                <label class="admin-checkbox admin-field-wide"><input id="admin-create-listed" type="checkbox" checked><span data-copy="admin.fieldListed"></span></label>
               </div>
-            </details>
-            <div class="admin-steam-grid" id="admin-steam-grid"></div>
-          </div>
-          <form class="admin-create-form" id="admin-create-form" novalidate>
-            <div class="admin-create-preview">
-              <div class="admin-product-art admin-create-art" id="admin-create-art"></div>
-              <p id="admin-create-source"></p>
-            </div>
-            <div class="admin-create-fields">
-              <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldName"></span><input id="admin-create-name" type="text" maxlength="100" required></label>
-              <label class="admin-field" id="admin-create-category-field"><span class="admin-field-label" data-copy="admin.fieldCategory"></span><select class="admin-select" id="admin-create-category"></select></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldTwd"></span><input id="admin-create-twd" type="number" min="0" step="any" inputmode="decimal" data-copy-placeholder="admin.twdPlaceholder" data-copy-title="admin.twdRate"></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldPrice"></span><input id="admin-create-price" type="number" min="0" max="10000000" step="1" inputmode="numeric" data-copy-placeholder="admin.pricePlaceholder"></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldStock"></span><input id="admin-create-stock" type="number" min="0" max="100000" step="1" inputmode="numeric" value="1"></label>
-              <label class="admin-field admin-field-wide" id="admin-create-image-field"><span class="admin-field-label" data-copy="admin.fieldImage"></span><input id="admin-create-image" type="url" maxlength="2048" data-copy-placeholder="admin.imagePlaceholder"></label>
-              <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldDescription"></span><textarea id="admin-create-description" rows="3" maxlength="500" data-copy-placeholder="admin.descriptionPlaceholder"></textarea></label>
-              <div class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldTags"></span><div id="admin-create-tags"></div></div>
-              <label class="admin-checkbox admin-field-wide"><input id="admin-create-listed" type="checkbox" checked><span data-copy="admin.fieldListed"></span></label>
-            </div>
-            <div class="admin-create-footer">
-              <p class="admin-create-status" id="admin-create-status" role="status" aria-live="polite"></p>
-              <button class="admin-primary-button" id="admin-create-submit" type="submit" data-copy="admin.createSubmit"></button>
-            </div>
-          </form>
-        </section>
+              <div class="admin-create-footer">
+                <p class="admin-create-status" id="admin-create-status" role="status" aria-live="polite"></p>
+                <button class="admin-primary-button" id="admin-create-submit" type="submit" data-copy="admin.createSubmit"></button>
+              </div>
+            </form>
+          </section>
+        </div>
         <section class="admin-card admin-tenants-panel" id="admin-tenants-panel" role="tabpanel" aria-labelledby="admin-tab-tenants" hidden>
           <div id="tenant-home">
-            <section class="tenant-block tenant-settings">
-              <h2 data-copy="tenants.settingsTitle"></h2>
-              <span class="admin-bot-status" id="admin-bot-status" role="status" data-kind="muted"></span>
-            <div class="admin-sellback-setting">
-              <label for="admin-sellback-rate" data-copy="sellBack.adminRateLabel"></label>
-              <input class="order-admin-note-input" id="admin-sellback-rate" type="number" min="0" max="100" step="1" inputmode="numeric">
-              <span>%</span>
-              <button class="admin-ghost-button" id="admin-sellback-save" type="button" data-copy="sellBack.adminRateSave"></button>
-              <span class="order-action-status" id="admin-sellback-status" role="status"></span>
-            </div>
-            <section class="admin-watch" id="admin-watch">
-              <h2 data-copy="watch.title"></h2>
-              <div class="admin-watch-id">
-                <label class="admin-field"><span class="admin-field-label" data-copy="watch.steamIdLabel"></span><input id="watch-steamid" type="text" inputmode="numeric" maxlength="17" autocomplete="off" spellcheck="false"></label>
-                <button class="admin-ghost-button" id="watch-save-id" type="button" data-copy="watch.saveId"></button>
-                <button class="admin-ghost-button" id="watch-check" type="button" data-copy="watch.checkNow"></button>
-              </div>
-              <p class="account-status" id="watch-status" role="status" aria-live="polite"></p>
-              <div class="watch-alerts" id="watch-alerts"></div>
-              <div class="watch-table" id="watch-table" hidden></div>
-              <div class="account-form-footer">
-                <span class="account-sub"><span id="watch-checked"></span><br><span id="watch-free" hidden></span></span>
-                <button class="admin-primary-button" id="watch-set-baseline" type="button" data-copy="watch.setBaseline"></button>
-              </div>
-            </section>
-            </section>
             <section class="tenant-block">
               <div class="tenant-list-head">
                 <h2 data-copy="tenants.listTitle"></h2>
@@ -627,6 +610,21 @@
               <div class="order-list" id="admin-topup-list"></div>
               <p class="admin-empty" id="admin-topup-empty" data-copy="wallet.adminEmpty" hidden></p>
             </section>
+            <section class="tenant-block admin-watch" id="admin-watch">
+              <h3 data-copy="watch.title"></h3>
+              <div class="admin-watch-id">
+                <label class="admin-field"><span class="admin-field-label" data-copy="watch.steamIdLabel"></span><input id="watch-steamid" type="text" inputmode="numeric" maxlength="17" autocomplete="off" spellcheck="false"></label>
+                <button class="admin-ghost-button" id="watch-save-id" type="button" data-copy="watch.saveId"></button>
+                <button class="admin-ghost-button" id="watch-check" type="button" data-copy="watch.checkNow"></button>
+              </div>
+              <p class="account-status" id="watch-status" role="status" aria-live="polite"></p>
+              <div class="watch-alerts" id="watch-alerts"></div>
+              <div class="watch-table" id="watch-table" hidden></div>
+              <div class="account-form-footer">
+                <span class="account-sub"><span id="watch-checked"></span><br><span id="watch-free" hidden></span></span>
+                <button class="admin-primary-button" id="watch-set-baseline" type="button" data-copy="watch.setBaseline"></button>
+              </div>
+            </section>
             <section class="tenant-block">
               <h3 data-copy="tenants.sectionViolations"></h3>
               <div class="order-list" id="watch-violations"></div>
@@ -638,6 +636,31 @@
               <p class="admin-empty" id="tenant-ledger-empty" data-copy="tenants.ledgerEmpty" hidden></p>
             </section>
           </div>
+        </section>
+        <section class="admin-card" id="admin-rules-panel" role="tabpanel" aria-labelledby="admin-tab-rules" hidden>
+          <div class="admin-toolbar">
+            <span class="admin-count" id="rules-admin-status" role="status" aria-live="polite"></span>
+            <button class="admin-ghost-button" id="rules-admin-import" type="button" data-copy="rulesAdmin.import" hidden></button>
+            <button class="admin-ghost-button" id="rules-admin-add" type="button" data-copy="rulesAdmin.add"></button>
+            <button class="admin-primary-button" id="rules-admin-save" type="button" data-copy="rulesAdmin.save"></button>
+          </div>
+          <div class="rules-admin-list" id="rules-admin-list"></div>
+        </section>
+        <section class="admin-card" id="admin-settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" hidden>
+          <section class="tenant-block">
+            <h2 data-copy="settingsAdmin.helperTitle"></h2>
+            <span class="admin-bot-status" id="admin-bot-status" role="status" data-kind="muted"></span>
+          </section>
+          <section class="tenant-block">
+            <h2 data-copy="settingsAdmin.sellBackTitle"></h2>
+            <div class="admin-sellback-setting">
+                <label for="admin-sellback-rate" data-copy="sellBack.adminRateLabel"></label>
+                <input class="order-admin-note-input" id="admin-sellback-rate" type="number" min="0" max="100" step="1" inputmode="numeric">
+                <span>%</span>
+                <button class="admin-ghost-button" id="admin-sellback-save" type="button" data-copy="sellBack.adminRateSave"></button>
+                <span class="order-action-status" id="admin-sellback-status" role="status"></span>
+              </div>
+          </section>
         </section>
       </section>
     </main>
