@@ -656,15 +656,15 @@ document.querySelectorAll("[data-market-mode]").forEach((button) => {
   });
 });
 
-// ---------- Steam 庫存（在個人頁讀取；會同步到帳號） ----------
+// ---------- Steam 庫存（只由網站小助理讀取，結果存在雲端 userInventories） ----------
 
 const STEAM_ICON_BASE = "https://community.cloudflare.steamstatic.com/economy/image/";
-const ownInventory = { steamId: "", items: [], savedAt: 0, synced: false };
+const ownInventory = { steamId: "", items: [], savedAt: 0 };
 const INVENTORY_STALE_MS = 24 * 60 * 60 * 1000;
 let inventoryNotice = null;
 let inventoryLoadedFor = "";
-let inventoryOpenedAt = 0;
-let inventoryReadyFor = ""; // 本機和雲端都檢查過之後才知道是不是真的沒有庫存
+let inventoryReadyFor = ""; // 雲端讀過之後才知道是不是真的沒有庫存
+let stopOwnInventory = null;
 
 function tradeUrlSteamId() {
   try {
@@ -675,36 +675,13 @@ function tradeUrlSteamId() {
   }
 }
 
-function inventoryStorageKey() {
-  return window.eloAuthUser ? `eloskin2.inventory.${window.eloAuthUser.uid}` : "";
-}
-
 function setInventoryStatus(message, kind = "") {
   $("#inventory-status").textContent = message;
   $("#inventory-status").dataset.kind = kind;
 }
 
-const updateInventoryBookmarklet = window.eloInventoryImport.bindBookmarklet({
-  link: $("#inv-bookmarklet"),
-  copyButton: $("#inv-bookmarklet-copy"),
-  status: $("#inv-bookmarklet-status"),
-  text: t
-});
-
 function inventoryTime(time) {
   return new Date(time).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
-}
-
-// Firestore 一份文件上限 1 MB，圖示只存檔名部分、最多 1000 件
-function compactInventory(items) {
-  return items.slice(0, 1000).map((item) => ({
-    a: String(item.assetId),
-    n: String(item.name).slice(0, 120),
-    m: String(item.marketHashName).slice(0, 200),
-    y: String(item.type).slice(0, 80),
-    i: String(item.iconUrl || "").startsWith(STEAM_ICON_BASE) ? item.iconUrl.slice(STEAM_ICON_BASE.length).slice(0, 400) : "",
-    ...window.eloItemDetails.pick(item.details)
-  }));
 }
 
 function expandInventory(rows) {
@@ -733,100 +710,42 @@ function itemDetailMarkup(details) {
   return `<span class="item-detail${details?.q === "st" ? " is-stattrak" : ""}${details?.q === "sv" ? " is-souvenir" : ""}">${summary ? `<span>${escapeHtml(summary)}</span>` : ""}${extras.map((line) => `<span class="item-detail-extra" title="${escapeHtml(line)}">${escapeHtml(line)}</span>`).join("")}</span>`;
 }
 
-async function syncInventoryToCloud() {
-  const user = window.eloAuthUser;
-  const db = window.eloFirebaseDb;
-  if (!user || !db || !ownInventory.steamId) return;
-  try {
-    await db.collection("userInventories").doc(user.uid).set({
-      steamId: ownInventory.steamId,
-      items: compactInventory(ownInventory.items),
-      savedAt: ownInventory.savedAt
-    });
-    ownInventory.synced = true;
-  } catch (error) {
-    console.warn("Inventory sync failed:", error);
-    ownInventory.synced = false;
-  }
-  renderInventoryCard();
-}
-
-function saveOwnInventory(items, savedAt = Date.now(), { sync = true } = {}) {
-  ownInventory.items = items;
-  ownInventory.savedAt = savedAt;
-  ownInventory.synced = !sync;
-  try {
-    localStorage.setItem(inventoryStorageKey(), JSON.stringify({ steamId: ownInventory.steamId, items, savedAt }));
-  } catch {
-    // 存不進本機也沒關係，這次照常使用
-  }
-  if (sync) syncInventoryToCloud();
-}
-
-function importInventoryItems(items, steamId, noticeKey = "inventory.imported") {
-  if (steamId && steamId !== ownInventory.steamId) {
-    inventoryNotice = { message: t("inventory.wrongAccount"), kind: "error" };
-    renderOwnInventory();
-    return false;
-  }
-  saveOwnInventory(items);
-  inventoryNotice = { message: t(noticeKey, { count: items.length }), kind: "success" };
-  renderOwnInventory();
-  return true;
-}
-
-async function restoreOwnInventory() {
+// 監聽網站小助理寫回來的庫存；只存在雲端，所以換裝置看到的都一樣
+function restoreOwnInventory() {
   const steamId = tradeUrlSteamId();
   const uid = window.eloAuthUser?.uid || "";
+  const db = window.eloFirebaseDb;
   const loadKey = `${uid}:${steamId}`;
-  if (loadKey !== inventoryLoadedFor) inventoryNotice = null;
+  if (loadKey === inventoryLoadedFor && (stopOwnInventory || !db)) return;
+  stopOwnInventory?.();
+  stopOwnInventory = null;
   inventoryLoadedFor = loadKey;
+  inventoryNotice = null;
+  inventoryReadyFor = "";
   ownInventory.steamId = steamId;
   ownInventory.items = [];
   ownInventory.savedAt = 0;
-  ownInventory.synced = false;
-  const key = inventoryStorageKey();
-  if (key && steamId) {
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) || "null");
-      if (saved?.steamId === steamId && Array.isArray(saved.items)) {
-        ownInventory.items = saved.items;
-        ownInventory.savedAt = Number(saved.savedAt) || 0;
-      }
-    } catch {
-      // 讀不到本機紀錄就當作沒有
-    }
-  }
-  const pending = window.eloInventoryImport.pending("profile");
-  if (pending && key && steamId) {
-    window.eloInventoryImport.clearPending("profile");
-    importInventoryItems(pending.items, pending.steamId);
-    inventoryReadyFor = loadKey;
-    return;
+  try {
+    // 舊版存在這台裝置的庫存，用不到了
+    if (uid) localStorage.removeItem(`eloskin2.inventory.${uid}`);
+  } catch {
+    // 清不掉也沒關係
   }
   renderOwnInventory();
-  // 別台裝置讀過的庫存
-  const db = window.eloFirebaseDb;
   if (!uid || !steamId || !db) return;
-  try {
-    const snapshot = await db.collection("userInventories").doc(uid).get();
-    if (inventoryLoadedFor !== loadKey) return;
+  stopOwnInventory = db.collection("userInventories").doc(uid).onSnapshot((snapshot) => {
     const data = snapshot.exists ? snapshot.data() : null;
-    if (data?.steamId === steamId && Number(data.savedAt) > ownInventory.savedAt) {
-      saveOwnInventory(expandInventory(data.items), Number(data.savedAt), { sync: false });
-      renderOwnInventory();
-    } else if (data?.steamId === steamId && Number(data.savedAt) === ownInventory.savedAt) {
-      ownInventory.synced = true;
-      renderInventoryCard();
-    } else if (ownInventory.items.length) {
-      syncInventoryToCloud();
-    }
-  } catch (error) {
+    const mine = data?.steamId === steamId;
+    ownInventory.items = mine ? expandInventory(data.items) : [];
+    ownInventory.savedAt = mine ? Number(data.savedAt) || 0 : 0;
+    inventoryReadyFor = loadKey;
+    renderOwnInventory();
+    maybeAutoRequest();
+  }, (error) => {
     console.warn("Inventory cloud read failed:", error);
-  }
-  if (inventoryLoadedFor === loadKey) inventoryReadyFor = loadKey;
-  maybeAutoRequest();
-  updateInventoryModal();
+    inventoryReadyFor = loadKey;
+    renderOwnInventory();
+  });
 }
 
 // ---------- 沒有庫存就要求讀取 ----------
@@ -850,34 +769,25 @@ function updateInventoryModal() {
   const busy = status === "pending" || status === "working";
   const runButton = $("#inventory-modal-run");
   let message;
-  if (busy) message = t("inventory.modalWorking");
+  if (status === "working" || (status === "pending" && online)) message = t("inventory.modalWorking");
+  else if (status === "pending") message = t("inventory.modalQueued");
   else if (status === "error") message = t("inventory.modalError", { message: relayState.request?.message || "" });
   else message = t(online ? "inventory.modalOnline" : "inventory.modalOffline");
   $("#inventory-modal-text").textContent = message;
-  runButton.textContent = t(online && status !== "error" ? "inventory.modalRun" : "inventory.modalGoto");
+  runButton.textContent = t("inventory.modalRun");
   runButton.disabled = busy;
-  runButton.dataset.action = online && status !== "error" ? "run" : "goto";
   modal.hidden = false;
 }
 
-$("#inventory-modal-run").addEventListener("click", () => {
-  if ($("#inventory-modal-run").dataset.action === "run") {
-    requestAutoInventory();
-    return;
-  }
-  inventoryPromptDismissed = true;
-  $("#inventory-modal").hidden = true;
-  history.pushState(null, "", "#settings");
-  navigateTo("settings");
-  window.setTimeout(() => $("#inventory-card").scrollIntoView({ behavior: "smooth", block: "start" }), 150);
-});
+$("#inventory-modal-run").addEventListener("click", requestAutoInventory);
 
 $("#inventory-modal-later").addEventListener("click", () => {
   inventoryPromptDismissed = true;
   $("#inventory-modal").hidden = true;
 });
 
-// ---------- 自動讀取：交給舊手機上的網站小助理（helper/helper.mjs） ----------
+// ---------- 讀取：交給舊手機上的網站小助理（helper/helper.mjs） ----------
+// 小助理 offline 時也可以送出請求，請求會排隊，小助理醒來（重開、看門狗叫醒、開機自動啟動）就會先處理
 
 const RELAY_ONLINE_MS = 3 * 60 * 1000;
 const AUTO_REFRESH_MS = 6 * 60 * 60 * 1000;
@@ -920,12 +830,7 @@ function watchRelay() {
     relayState.request = snapshot.exists ? snapshot.data() : null;
     const status = relayState.request?.status || "";
     if (status === "done" && previousStatus && previousStatus !== "done") {
-      const notice = { message: t("inventory.autoDone", { count: Number(relayState.request.count) || 0 }), kind: "success" };
-      inventoryLoadedFor = "";
-      restoreOwnInventory().then(() => {
-        inventoryNotice = notice;
-        renderOwnInventory();
-      });
+      inventoryNotice = { message: t("inventory.autoDone", { count: Number(relayState.request.count) || 0 }), kind: "success" };
     } else if (status === "error" && previousStatus && previousStatus !== "error") {
       inventoryNotice = { message: t("inventory.autoError", { message: relayState.request.message || "" }), kind: "error" };
     }
@@ -952,11 +857,12 @@ async function requestAutoInventory() {
   renderInventoryCard();
 }
 
-// 小助理在線、庫存超過 6 小時沒更新，就自動請它重讀（每次打開網站最多一次）
+// 庫存超過 6 小時沒更新，就自動請小助理重讀（每次打開網站最多一次；小助理 offline 就先排隊）
 function maybeAutoRequest() {
   const uid = window.eloAuthUser?.uid || "";
   const key = `${uid}:${ownInventory.steamId}`;
-  if (!uid || !ownInventory.steamId || ownInventory.steamId !== tradeUrlSteamId() || !relayOnline() || relayState.autoAskedFor === key) return;
+  if (!uid || !ownInventory.steamId || ownInventory.steamId !== tradeUrlSteamId() || inventoryReadyFor !== key || relayState.autoAskedFor === key) return;
+  if (!relayState.lastSeen) return; // 還沒收到小助理狀態
   const busy = ["pending", "working"].includes(relayState.request?.status);
   if (busy || Date.now() - ownInventory.savedAt < AUTO_REFRESH_MS) return;
   relayState.autoAskedFor = key;
@@ -973,7 +879,6 @@ function renderInventoryCard() {
   if (!signedIn) return;
   const steamId = ownInventory.steamId;
   const hasItems = ownInventory.items.length > 0;
-  $("#inventory-methods").hidden = !steamId;
   const online = relayOnline();
   const requestStatus = relayState.request?.status || "";
   const busy = requestStatus === "pending" || requestStatus === "working";
@@ -981,98 +886,21 @@ function renderInventoryCard() {
   const badge = $("#relay-badge");
   badge.textContent = t(online ? "inventory.relayOnline" : "inventory.relayOffline");
   badge.dataset.online = String(online);
-  $("#inventory-auto-text").textContent = !online
-    ? t("inventory.autoOffline")
-    : requestStatus === "working" ? t("inventory.autoWorking")
-    : requestStatus === "pending" ? t("inventory.autoPending")
-    : t("inventory.autoReady");
+  $("#inventory-auto-text").textContent = requestStatus === "working" ? t("inventory.autoWorking")
+    : requestStatus === "pending" ? t(online ? "inventory.autoPending" : "inventory.autoQueued")
+    : t(online ? "inventory.autoReady" : "inventory.autoOffline");
   const runButton = $("#inventory-auto-run");
-  runButton.disabled = !online || busy;
-  runButton.textContent = t(busy ? "inventory.autoRunning" : "inventory.autoRun");
-  // 小助理離線時，把其他讀法直接展開
-  const other = $("#inventory-other");
-  if (!online && !other.dataset.touched) other.open = true;
-  if (online && !other.dataset.touched) other.open = false;
+  runButton.disabled = busy;
+  runButton.textContent = t(!busy ? "inventory.autoRun" : requestStatus === "pending" && !online ? "inventory.autoWaiting" : "inventory.autoRunning");
   $("#inventory-count").textContent = hasItems ? t("inventory.countLabel", { count: ownInventory.items.length }) : "";
-  const link = $("#inv-open");
-  if (steamId) link.href = `https://steamcommunity.com/inventory/${steamId}/730/2?l=tchinese&count=2000`;
-  else link.removeAttribute("href");
-  updateInventoryBookmarklet(steamId, "profile");
   if (inventoryNotice) setInventoryStatus(inventoryNotice.message, inventoryNotice.kind);
   else if (!steamId) setInventoryStatus(t("inventory.needTradeUrl"));
   else if (!hasItems) setInventoryStatus(t("inventory.none"));
   else {
     const old = Date.now() - ownInventory.savedAt > INVENTORY_STALE_MS;
-    const parts = [
-      old ? t("inventory.stale", { time: inventoryTime(ownInventory.savedAt) }) : t("inventory.loaded", { count: ownInventory.items.length, time: inventoryTime(ownInventory.savedAt) }),
-      t(ownInventory.synced ? "inventory.synced" : "inventory.syncFailed")
-    ];
-    setInventoryStatus(parts.join(" · "), old ? "" : "success");
+    setInventoryStatus(old ? t("inventory.stale", { time: inventoryTime(ownInventory.savedAt) }) : t("inventory.loaded", { count: ownInventory.items.length, time: inventoryTime(ownInventory.savedAt) }), old ? "" : "success");
   }
 }
-
-function parseInventoryText(raw) {
-  const { items, truncated } = window.eloInventoryImport.parse(raw, t, ownInventory.steamId);
-  if (!items.length) throw new Error(truncated ? t("inventory.truncated", { count: 0 }) : t("admin.pasteNoTradable"));
-  return { items, truncated };
-}
-
-function importFromText(raw, noticeKey) {
-  try {
-    const { items, truncated } = parseInventoryText(raw);
-    importInventoryItems(items, "", truncated ? "inventory.truncated" : noticeKey);
-    if (truncated) inventoryNotice.kind = "error";
-    renderOwnInventory();
-    return true;
-  } catch (error) {
-    inventoryNotice = { message: error.message, kind: "error" };
-    renderOwnInventory();
-    return false;
-  }
-}
-
-async function importFromClipboard({ silent = false } = {}) {
-  let text = "";
-  try {
-    text = await navigator.clipboard.readText();
-  } catch {
-    if (!silent) {
-      inventoryNotice = { message: t("inventory.clipDenied"), kind: "error" };
-      document.querySelector(".inventory-manual").open = true;
-      renderOwnInventory();
-    }
-    return;
-  }
-  if (!/"assets"\s*:/.test(text) || !/"descriptions"\s*:/.test(text)) {
-    if (!silent) {
-      inventoryNotice = { message: t("inventory.clipEmpty"), kind: "error" };
-      renderOwnInventory();
-    }
-    return;
-  }
-  importFromText(text, silent ? "inventory.clipAuto" : "inventory.imported");
-}
-
-$("#inv-open").addEventListener("click", () => {
-  inventoryOpenedAt = Date.now();
-});
-
-// 從 Steam 庫存分頁回來時，自動試著讀剪貼簿（瀏覽器允許的話）
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible" || !inventoryOpenedAt) return;
-  if (Date.now() - inventoryOpenedAt > 10 * 60 * 1000) return;
-  inventoryOpenedAt = 0;
-  importFromClipboard({ silent: true });
-});
-
-$("#inv-clipboard").addEventListener("click", () => importFromClipboard());
-
-$("#inv-load").addEventListener("click", () => {
-  if (importFromText($("#inv-input").value, "inventory.imported")) {
-    $("#inv-input").value = "";
-    document.querySelector(".inventory-manual").open = false;
-  }
-});
 
 function renderOwnInventory() {
   renderInventoryCard();
@@ -1154,9 +982,6 @@ window.addEventListener("eloauthchange", restoreOwnInventory);
 window.addEventListener("elofirebaseready", restoreOwnInventory);
 window.addEventListener("eloauthchange", watchRelay);
 window.addEventListener("elofirebaseready", watchRelay);
-$("#inventory-other").addEventListener("click", (event) => {
-  if (event.target.closest("summary")) $("#inventory-other").dataset.touched = "1";
-});
 window.addEventListener("eloprofilechange", restoreOwnInventory);
 // 小助理超過 3 分鐘沒回報就算離線，定時重畫在線狀態
 window.setInterval(() => {

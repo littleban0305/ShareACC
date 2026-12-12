@@ -8,3 +8,4 @@ helper/*.maFile
 helper/bot-data/
 # 舊的中繼站資料夾（v1.4 已改名 helper），電腦上如果還留著也不要上傳
 relay/
+helper/.alive

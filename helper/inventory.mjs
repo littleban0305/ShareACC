@@ -13,7 +13,7 @@ const ICON_BASE = "https://community.cloudflare.steamstatic.com/economy/image/";
 const STEAM_GAP_MS = 4000; // 每次跟 Steam 要資料至少隔 4 秒，避免被限流
 const RATE_LIMIT_WAIT_MS = 90 * 1000; // 被 Steam 擋（429）時休息多久
 const MIN_REFETCH_MS = 2 * 60 * 1000; // 同一個人 2 分鐘內重複按，就直接用剛剛的結果
-const HEARTBEAT_MS = 60 * 1000;
+const STUCK_MS = 5 * 60 * 1000; // 「讀取中」超過 5 分鐘（例如讀到一半被關掉）就重讀
 const MAX_PAGES = 5; // 每頁 2000 件，最多讀 10000 件
 const MAX_SAVED_ITEMS = 1000; // Firestore 一份文件 1 MB 上限
 
@@ -117,7 +117,8 @@ export function createRelay({ db, fetchImpl = fetch, now = () => Date.now(), wai
     const requestRef = db.collection("inventoryRequests").doc(uid);
     const snapshot = await requestRef.get();
     const request = snapshot.exists ? snapshot.data() : null;
-    if (!request || request.status !== "pending") return;
+    const stuck = request?.status === "working" && now() - Number(request.startedAt || 0) > STUCK_MS;
+    if (!request || (request.status !== "pending" && !stuck)) return;
     const steamId = String(request.steamId || "");
     if (!/^\d{17}$/.test(steamId)) {
       await setRequest(uid, { status: "error", message: "Steam ID 不正確，請檢查交易連結", finishedAt: now() });
@@ -178,6 +179,7 @@ export function createRelay({ db, fetchImpl = fetch, now = () => Date.now(), wai
 
   function enqueue(uid) {
     if (queued.has(uid)) return;
+    if (!running && !queue.length) log(`收到 ${uid} 的讀庫存請求，醒來處理`);
     queued.add(uid);
     queue.push(uid);
     run();
@@ -186,7 +188,8 @@ export function createRelay({ db, fetchImpl = fetch, now = () => Date.now(), wai
   return { enqueue, handle, stats: () => ({ handled, queued: queue.length }) };
 }
 
-// 開始監聽「我要讀庫存」的請求
+// 開始等「我要讀庫存」的請求：平常閒著，有人送出請求就馬上醒來讀
+// 網站在小助理 offline 時送的請求會留在 Firestore 排隊，小助理一啟動就先把它們讀完
 export function startInventory({ db, log, onWatchError }) {
   const relay = createRelay({ db, log });
   db.collection("inventoryRequests").where("status", "==", "pending").onSnapshot((snapshot) => {
@@ -197,5 +200,15 @@ export function startInventory({ db, log, onWatchError }) {
     log("監聽讀庫存請求失敗：", error.message);
     onWatchError?.();
   });
-  return relay;
+  // 手機休眠時監聽可能悄悄斷掉，所以每分鐘（跟著在線回報）再主動查一次有沒有在排隊的請求
+  async function poll() {
+    try {
+      const snapshot = await db.collection("inventoryRequests").where("status", "in", ["pending", "working"]).get();
+      snapshot.forEach((doc) => relay.enqueue(doc.id));
+    } catch (error) {
+      log("查詢排隊中的請求失敗：", error.message);
+    }
+  }
+  poll();
+  return { ...relay, poll };
 }

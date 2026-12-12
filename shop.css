@@ -91,60 +91,6 @@
 
 /* 自己的庫存跟右邊「可選擇的物品」用同一種卡片和排列，只多了最高高度、超過可以捲動 */
 
-/* ---------- 一鍵讀取 Steam 庫存（書籤小工具） ---------- */
-
-.bookmarklet-box {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0 4px;
-  padding: 12px;
-  background: rgba(80, 219, 197, .07);
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px rgba(80, 219, 197, .25);
-}
-
-.bookmarklet-box strong { color: #50dbc5; }
-
-.bookmarklet-box p {
-  margin: 0;
-  color: #a5b4b8;
-  line-height: 1.6;
-}
-
-.bookmarklet-box .account-status:empty { display: none; }
-
-.bookmarklet-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.bookmarklet-link {
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 14px;
-  color: #07120f;
-  font-weight: 700;
-  background: #50dbc5;
-  border-radius: 10px;
-  cursor: grab;
-}
-
-.bookmarklet-link:not([href]) { opacity: .4; pointer-events: none; }
-
-.bookmarklet-steam {
-  display: inline-flex;
-  align-items: center;
-}
-
-.paste-divider {
-  margin: 10px 0 0;
-  color: #829098;
-  font-weight: 700;
-}
-
 /* ---------- 物品細節：磨損、磨損值、圖案、貼紙、吊飾、命名牌 ---------- */
 
 .item-detail {

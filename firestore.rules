@@ -282,18 +282,10 @@ service cloud.firestore {
       allow create, update: if false;
     }
 
-    // 每位使用者讀到的 Steam 庫存，同步到不同裝置用，只有本人讀寫
+    // 每位使用者的 Steam 庫存（v2.3：只由網站小助理用服務帳戶寫入，本人只能讀）
     match /userInventories/{userId} {
       allow read: if request.auth != null && request.auth.uid == userId;
-      allow create, update: if request.auth != null
-        && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(["steamId", "items", "savedAt"])
-        && request.resource.data.steamId is string
-        && request.resource.data.steamId.matches("^[0-9]{17}$")
-        && request.resource.data.items is list
-        && request.resource.data.items.size() <= 1000
-        && request.resource.data.savedAt is int;
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
     }
 
     // 「我要讀庫存」的請求，由舊手機上的網站小助理（helper/helper.mjs，用服務帳戶）處理後回寫

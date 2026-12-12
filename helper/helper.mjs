@@ -4,10 +4,11 @@
 //   1. 讀 Steam 庫存（網站按「立即讀取」、管理頁上架時）
 //   2. Steam 交易機器人，自動送交易報價出貨（選用：有 bot-config.json 才會開）
 //   3. 每 10 分鐘檢查租借帳號有沒有被偷改設定（管理頁「帳單」填了租借帳號 SteamID64 才會開始）
+// 讀庫存是整個網站唯一的讀法：平常閒著等請求，網站一送請求就醒來讀；offline 時送的請求會排隊，啟動後先處理。
 // 每分鐘把在線狀態寫到 Firestore 的 helperStatus/main，網站看到就會顯示綠點 online，超過 3 分鐘沒更新就顯示紅點 offline。
 // 需要同資料夾的 serviceAccount.json，取得方式見 README.md。
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import os from "node:os";
@@ -17,6 +18,8 @@ import { startWatch } from "./watch.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HEARTBEAT_MS = 60 * 1000;
+const MAX_FAILED_BEATS = 5; // 連續 5 分鐘回報不出去（網路卡死），就結束讓 start.sh 重開
+const ALIVE_FILE = join(HERE, ".alive"); // 看門狗（watchdog.sh）看這個檔案的時間判斷小助理有沒有卡住
 
 function log(...args) {
   const time = new Date().toLocaleString("zh-TW", { hour12: false });
@@ -62,7 +65,14 @@ async function main() {
     log("沒有 bot-config.json，只開讀庫存功能");
   }
 
+  let failedBeats = 0;
   const beat = async () => {
+    try {
+      writeFileSync(ALIVE_FILE, String(Math.floor(Date.now() / 1000)));
+    } catch {
+      // 寫不了就算了
+    }
+    inventory.poll();
     const bot = tradeBot?.status() || {};
     try {
       await db.collection("helperStatus").doc("main").set({
@@ -77,8 +87,14 @@ async function main() {
         active: Number(bot.active) || 0,
         open: Number(bot.open) || 0
       });
+      failedBeats = 0;
     } catch (error) {
+      failedBeats += 1;
       log("回報在線狀態失敗：", error.message);
+      if (failedBeats >= MAX_FAILED_BEATS) {
+        log("連續回報失敗，重新啟動小助理");
+        process.exit(1);
+      }
     }
   };
   beat();

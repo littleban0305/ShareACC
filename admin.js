@@ -922,11 +922,6 @@
     renderSteamGrid();
   }
 
-  function showPastePanel(open) {
-    steamPaste.hidden = false;
-    if (open) steamPaste.open = true;
-  }
-
   // ---------- 用舊手機上的網站小助理讀 Steam 庫存（helper/helper.mjs） ----------
 
   const RELAY_ONLINE_MS = 3 * 60 * 1000;
@@ -934,10 +929,6 @@
 
   function relayOnline() {
     return Date.now() - adminRelay.lastSeen < RELAY_ONLINE_MS;
-  }
-
-  function relayTime(time) {
-    return new Date(time).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   }
 
   function expandRelayItems(rows) {
@@ -958,13 +949,11 @@
     if (!data || !Array.isArray(data.items)) return false;
     adminRelay.savedAt = Number(data.savedAt) || 0;
     applySteamItems(expandRelayItems(data.items));
-    steamPasteStatus.dataset.kind = "success";
-    steamPasteStatus.textContent = text("admin.relayLoaded", { count: data.items.length, time: relayTime(adminRelay.savedAt) });
     return true;
   }
 
   function relayStatusText() {
-    if (adminRelay.status === "pending") return text("inventory.autoPending");
+    if (adminRelay.status === "pending") return text(relayOnline() ? "inventory.autoPending" : "inventory.autoQueued");
     if (adminRelay.status === "working") return text("inventory.autoWorking");
     return relayOnline() ? text("inventory.relayOnline") : text("inventory.relayOffline");
   }
@@ -997,7 +986,6 @@
         } else if (adminRelay.status === "error" && previous && previous !== "error") {
           steamLoadState = steamItems.length ? "loaded" : "error";
           steamStatus.textContent = text("inventory.autoError", { message: request.message || "" });
-          if (!steamItems.length) showPastePanel(true);
         }
         previous = adminRelay.status || "none";
       }, () => {});
@@ -1020,12 +1008,11 @@
     }, { merge: true });
   }
 
-  // 先顯示小助理上次讀到的庫存，再請小助理重讀；小助理離線就改用書籤或貼上
+  // 先顯示小助理上次讀到的庫存，再請小助理重讀；小助理 offline 也先排隊，醒來就會讀
   async function loadSteamInventory({ force = false } = {}) {
     if (!inventorySteamId) {
       steamLoadState = "error";
       steamStatus.textContent = text("admin.steamNotConfigured");
-      showPastePanel(true);
       return;
     }
     if (!db()) return;
@@ -1049,70 +1036,21 @@
     }
     showRelayStatus();
     const stale = Date.now() - adminRelay.savedAt > 10 * 60 * 1000;
-    if (relayOnline() && (force || !hasCache || stale)) {
+    if (force || !hasCache || stale) {
       try {
         await requestRelayInventory();
         if (!hasCache) {
           steamLoadState = "loading";
-          steamStatus.textContent = text("inventory.autoPending");
+          steamStatus.textContent = text(relayOnline() ? "inventory.autoPending" : "inventory.autoQueued");
         }
       } catch (error) {
+        steamLoadState = steamItems.length ? "loaded" : "error";
         steamStatus.textContent = text("inventory.autoFailed", { message: error.message });
       }
-      return;
-    }
-    if (!hasCache) {
-      steamLoadState = "error";
-      steamStatus.textContent = text("admin.relayOfflineUsePaste");
-      showPastePanel(true);
     }
   }
 
-  const steamPaste = $("#admin-steam-paste");
-  const steamPasteInput = $("#admin-steam-paste-input");
-  const steamPasteStatus = $("#admin-steam-paste-status");
-  const steamOpenLink = $("#admin-steam-open");
   const inventorySteamId = window.ELOSKIN2_STEAM_CONFIG?.inventorySteamId || "";
-  if (inventorySteamId) {
-    steamOpenLink.href = `https://steamcommunity.com/inventory/${encodeURIComponent(inventorySteamId)}/730/2?l=tchinese&count=2000`;
-  } else {
-    steamOpenLink.removeAttribute("href");
-  }
-  window.eloInventoryImport.bindBookmarklet({
-    link: $("#admin-bookmarklet"),
-    copyButton: $("#admin-bookmarklet-copy"),
-    status: $("#admin-bookmarklet-status"),
-    text
-  })(inventorySteamId, "admin");
-
-  function takePendingImport() {
-    const pending = window.eloInventoryImport.pending("admin");
-    if (!pending || !canEdit()) return;
-    window.eloInventoryImport.clearPending("admin");
-    applySteamItems(pending.items);
-    openCreate();
-    setCreateMode("steam");
-    steamPaste.open = false;
-    steamPasteStatus.dataset.kind = "success";
-    steamPasteStatus.textContent = text("inventory.imported", { count: pending.items.length });
-  }
-
-  $("#admin-steam-paste-load").addEventListener("click", () => {
-    try {
-      const { items, truncated } = window.eloInventoryImport.parse(steamPasteInput.value, text, inventorySteamId);
-      if (!items.length) throw new Error(truncated ? text("inventory.truncated", { count: 0 }) : text("admin.pasteNoTradable"));
-      applySteamItems(items);
-      steamPasteInput.value = "";
-      steamPasteStatus.dataset.kind = truncated ? "error" : "success";
-      steamPasteStatus.textContent = truncated
-        ? text("inventory.truncated", { count: items.length })
-        : text("admin.pasteLoaded", { count: items.length });
-      if (!truncated) steamPaste.open = false;
-    } catch (error) {
-      steamPasteStatus.dataset.kind = "error";
-      steamPasteStatus.textContent = error.message;
-    }
-  });
 
   function listedMarketNames() {
     return new Set(listings.filter((listing) => listing.source === "steam" && listing.steam?.marketHashName)
@@ -1221,7 +1159,6 @@
     createSubmit.disabled = !canEdit();
     updateCreatePreview();
     updateSaveIndicator();
-    takePendingImport();
   }
 
   window.addEventListener("eloauthchange", (event) => {

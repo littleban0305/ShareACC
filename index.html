@@ -11,22 +11,21 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css?v=64">
-    <link rel="stylesheet" href="admin.css?v=13">
-    <link rel="stylesheet" href="profile.css?v=13">
+    <link rel="stylesheet" href="admin.css?v=14">
+    <link rel="stylesheet" href="profile.css?v=14">
     <link rel="stylesheet" href="orders.css?v=5">
     <link rel="stylesheet" href="wallet.css?v=2">
     <link rel="stylesheet" href="bills.css?v=3">
-    <link rel="stylesheet" href="shop.css?v=10">
+    <link rel="stylesheet" href="shop.css?v=11">
     <link rel="stylesheet" href="rules.css?v=2">
     <link rel="stylesheet" href="mobile.css?v=4">
-    <script src="content.js?v=75" defer></script>
+    <script src="content.js?v=76" defer></script>
     <script src="item-details.js?v=4" defer></script>
-    <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
-    <script src="app.js?v=62" defer></script>
+    <script src="app.js?v=63" defer></script>
     <script src="auth.js?v=30" defer></script>
-    <script src="admin.js?v=22" defer></script>
+    <script src="admin.js?v=23" defer></script>
     <script src="orders.js?v=16" defer></script>
     <script src="sellback.js?v=3" defer></script>
     <script src="wallet.js?v=6" defer></script>
@@ -215,38 +214,6 @@
               <p class="inventory-auto-text" id="inventory-auto-text"></p>
               <button class="admin-primary-button" id="inventory-auto-run" type="button" data-copy="inventory.autoRun"></button>
             </div>
-            <details class="inventory-other" id="inventory-other">
-              <summary data-copy="inventory.otherMethods"></summary>
-            <div class="inventory-methods" id="inventory-methods">
-              <div class="inventory-method">
-                <strong data-copy="inventory.quickTitle"></strong>
-                <p class="inventory-desktop-only" data-copy="inventory.quickDesktop"></p>
-                <p class="inventory-mobile-only" data-copy="inventory.quickMobile"></p>
-                <div class="bookmarklet-actions">
-                  <a class="bookmarklet-link inventory-desktop-only" id="inv-bookmarklet" draggable="true" data-copy="inventory.bookmarkName"></a>
-                  <button class="admin-ghost-button" id="inv-bookmarklet-copy" type="button" data-copy="inventory.copyCode"></button>
-                  <a class="admin-primary-button bookmarklet-steam" href="https://steamcommunity.com/my/inventory/" target="_blank" rel="noopener noreferrer" data-copy="inventory.openSteam"></a>
-                </div>
-                <p class="account-status" id="inv-bookmarklet-status" role="status" aria-live="polite"></p>
-              </div>
-              <div class="inventory-method">
-                <strong data-copy="inventory.clipTitle"></strong>
-                <ol class="admin-paste-steps">
-                  <li><a id="inv-open" target="_blank" rel="noopener noreferrer" data-copy="inventory.clipStepOpen"></a></li>
-                  <li data-copy="inventory.clipStepCopy"></li>
-                  <li data-copy="inventory.clipStepBack"></li>
-                </ol>
-                <div class="bookmarklet-actions">
-                  <button class="admin-primary-button" id="inv-clipboard" type="button" data-copy="inventory.clipButton"></button>
-                </div>
-                <details class="inventory-manual">
-                  <summary data-copy="inventory.manualTitle"></summary>
-                  <textarea id="inv-input" rows="3" spellcheck="false" data-copy-placeholder="admin.pastePlaceholder" data-copy-aria="admin.pastePlaceholder"></textarea>
-                  <div class="admin-paste-actions"><button class="admin-ghost-button" id="inv-load" type="button" data-copy="admin.pasteLoad"></button></div>
-                </details>
-              </div>
-            </div>
-            </details>
           </section>
           </div>
         </div>
@@ -482,31 +449,6 @@
                 <span class="relay-badge" id="admin-relay-status"></span>
                 <span class="admin-count" id="admin-steam-status" role="status" aria-live="polite"></span>
               </div>
-              <details class="admin-steam-paste" id="admin-steam-paste">
-                <summary data-copy="admin.pasteSummary"></summary>
-                <div class="bookmarklet-box">
-                  <strong data-copy="inventory.quickTitle"></strong>
-                  <p data-copy="inventory.quickDesktop"></p>
-                  <p data-copy="inventory.quickMobile"></p>
-                  <div class="bookmarklet-actions">
-                    <a class="bookmarklet-link" id="admin-bookmarklet" draggable="true" data-copy="inventory.bookmarkName"></a>
-                    <button class="admin-ghost-button" id="admin-bookmarklet-copy" type="button" data-copy="inventory.copyCode"></button>
-                    <a class="admin-ghost-button bookmarklet-steam" href="https://steamcommunity.com/" target="_blank" rel="noopener noreferrer" data-copy="inventory.openSteam"></a>
-                  </div>
-                  <p class="account-status" id="admin-bookmarklet-status" role="status" aria-live="polite"></p>
-                </div>
-                <p class="paste-divider" data-copy="inventory.manualTitle"></p>
-                <ol class="admin-paste-steps">
-                  <li><a id="admin-steam-open" target="_blank" rel="noopener noreferrer" data-copy="admin.pasteStepOpen"></a></li>
-                  <li data-copy="admin.pasteStepCopy"></li>
-                  <li data-copy="admin.pasteStepPaste"></li>
-                </ol>
-                <textarea id="admin-steam-paste-input" rows="4" spellcheck="false" data-copy-placeholder="admin.pastePlaceholder" data-copy-aria="admin.pastePlaceholder"></textarea>
-                <div class="admin-paste-actions">
-                  <button class="admin-primary-button" id="admin-steam-paste-load" type="button" data-copy="admin.pasteLoad"></button>
-                  <span class="admin-create-status" id="admin-steam-paste-status" role="status" aria-live="polite"></span>
-                </div>
-              </details>
               <div class="admin-steam-grid" id="admin-steam-grid"></div>
             </div>
             <form class="admin-create-form" id="admin-create-form" novalidate>

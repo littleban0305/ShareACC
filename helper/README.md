@@ -2,7 +2,7 @@
 
 放在家裡的舊手機上跑，一支程式做兩件事：
 
-1. **讀 Steam 庫存**：網站按「立即讀取」、庫存超過 6 小時沒更新、管理頁上架時，小助理用手機的網路去跟 Steam 讀庫存，再寫回網站。
+1. **讀 Steam 庫存**：網站按「立即讀取」、庫存超過 6 小時沒更新、管理頁上架時，小助理用手機的網路去跟 Steam 讀庫存，再寫回網站。v2.3 起這是網站**唯一**的讀庫存方式。小助理平常閒著等請求，有人送出請求就馬上醒來讀；小助理 offline 時送的請求會排隊，它一啟動（看門狗叫醒、開機自動啟動、你手動開）就先讀完。手機關機或 Termux 被完全關掉時叫不醒。
 2. **交易機器人（選用）**：有 `bot-config.json` 才會開，自動送 Steam 交易報價出貨，設定方式在第五節。
 
 小助理每分鐘回報一次在線狀態。網站頁尾、設定頁的 Steam 庫存卡片、管理頁都會顯示：綠點 **網站小助理 online**，超過 3 分鐘沒回報就變紅點 **網站小助理 offline**。
@@ -27,21 +27,14 @@ npm install
 ./start.sh
 ```
 
-3. 有設定開機自動啟動的話，把舊的開機腳本換掉：
-
-```bash
-rm -f ~/.termux/boot/start-relay.sh
-mkdir -p ~/.termux/boot
-printf '#!/data/data/com.termux/files/usr/bin/bash\n~/ShareACC/helper/start.sh > ~/helper.log 2>&1\n' > ~/.termux/boot/start-helper.sh
-chmod +x ~/.termux/boot/start-helper.sh
-```
+3. 開機自動啟動照第四節跑一次 `./setup-keepalive.sh`，會順便把舊的開機腳本換掉。
 
 4. 確認 `~/ShareACC/relay` 裡已經沒有重要檔案後，可以刪掉：`rm -rf ~/ShareACC/relay`
 
 ## 一、手機安裝 Termux（只做一次）
 
 1. 到 F-Droid 下載 **Termux**（Google Play 上的版本太舊，不要用）：https://f-droid.org/packages/com.termux/
-2. 想要開機自動啟動的話，再裝 **Termux:Boot**：https://f-droid.org/packages/com.termux.boot/
+2. 再裝 **Termux:Boot**（開機自動啟動用）：https://f-droid.org/packages/com.termux.boot/ 。要跟 Termux 從同一個地方下載（都用 F-Droid），不然裝不起來。裝完先打開它一次。
 3. 打開 Termux，依序貼上：
 
 ```bash
@@ -77,21 +70,25 @@ cd ~/ShareACC/helper
 
 看到「網站小助理啟動」和「讀庫存功能就緒」就成功了，網站頁尾會出現綠點「網站小助理 online」。程式當掉或斷網時，`start.sh` 會自己重開；每次重開也會順便更新到 GitHub 上的最新版本。
 
-## 四、讓它一直開著
+## 四、讓它一直開著（v2.3）
 
-- 手機設定 → 應用程式 → Termux → 電池 → 選「不受限制」（或關閉電池最佳化）。
-- 通知欄的 Termux 通知不要滑掉。`start.sh` 會自動開啟 wake lock，讓手機螢幕關掉時也不會睡著。
-- 接上充電器、連家裡 Wi-Fi 放著就好。
-
-開機自動啟動（有裝 Termux:Boot 的話）：
+1. **關掉電池最佳化**：手機設定 → 應用程式 → Termux → 電池 → 選「不受限制」（或「不要最佳化」）。vivo 手機另外到 設定 → 電池 → 背景耗電管理（名稱可能略有不同）→ Termux → 允許背景高耗電。
+2. 通知欄的 Termux 通知不要滑掉。`start.sh` 會自動開啟 wake lock（喚醒鎖：螢幕關掉時手機也不會睡著）。
+3. 確認第一節的 Termux:Boot 已經裝好、打開過一次，然後在 Termux 跑一次：
 
 ```bash
-mkdir -p ~/.termux/boot
-printf '#!/data/data/com.termux/files/usr/bin/bash\n~/ShareACC/helper/start.sh > ~/helper.log 2>&1\n' > ~/.termux/boot/start-helper.sh
-chmod +x ~/.termux/boot/start-helper.sh
+cd ~/ShareACC/helper
+./setup-keepalive.sh
 ```
 
-裝完 Termux:Boot 後要先手動打開它一次，之後手機重開機就會自動跑。
+它會裝 `cronie`（定時執行程式的工具），然後設定好兩件事：
+
+- **開機自動啟動**：手機重開機後，Termux:Boot 會在背景啟動小助理。
+- **看門狗**：每 15 分鐘檢查一次，小助理沒在跑（例如 Termux 視窗被關掉）就在背景叫醒它；卡住超過 5 分鐘沒反應就重開。
+
+之後 `./start.sh` 照常用：如果背景已經有一個小助理在跑，會先把它關掉再由你這個視窗執行，不會變成兩個。背景執行的紀錄在 `~/helper.log`，看最新的用 `tail -f ~/helper.log`（`Ctrl + C` 離開）。
+
+接上充電器、連家裡 Wi-Fi 放著就好。
 
 ## 五、交易機器人（選用）
 
@@ -218,9 +215,10 @@ node helper.mjs
 
 ## 常見問題
 
-- **網站一直顯示紅點「網站小助理 offline」**：確認 Termux 裡程式還在跑、手機有網路。小助理每分鐘回報一次在線狀態，超過 3 分鐘沒回報就會顯示 offline。另外要確認 Firestore 規則已經發布最新版（v1.4 改了在線狀態的位置）。
+- **網站一直顯示紅點「網站小助理 offline」**：確認 Termux 裡程式還在跑、手機有網路。有跑過 `./setup-keepalive.sh` 的話，最慢 15 分鐘看門狗會自己叫醒它。小助理每分鐘回報一次在線狀態，超過 3 分鐘沒回報就會顯示 offline。另外要確認 Firestore 規則已經發布最新版（v1.4 改了在線狀態的位置）。
 - **「Steam 庫存不是公開的」**：Steam → 個人檔案 → 編輯個人檔案 → 隱私設定，把「庫存」改成公開。
 - **「Steam 暫時限流」**：Steam 嫌讀太多次，小助理會等 90 秒後自己重試，不用管它。
+- **Termux 常常整個被關掉**：Android 12 以後系統可能會自動關掉 Termux 開的背景程式。先確認第四節的電池設定；還是一樣的話，到「開發人員選項」找「停用子程序限制」（Android 13 以後才有）打開。
 - **耗電/記憶體**：閒置時幾乎不吃電，記憶體大約 100 MB（開交易機器人再多約 100 MB），舊手機就夠用。
 - **機器人說「Steam 要求電子郵件驗證碼」**：代表這個帳號沒有用 SDA 綁驗證器，回到第五節第 2 步。
 - **機器人說「maFile 打不開，可能有加密」**：在 SDA 的「Manage Encryption」把密碼留空移除加密，再重新複製 maFile。
