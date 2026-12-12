@@ -18,6 +18,7 @@
     transition: color .2s ease, background-color .2s ease;
   }
   .main-nav .nav-icon-link:hover { background: rgba(80, 219, 197, .08); }
+  .main-nav .nav-icon-link.active { background: transparent !important; }
 }
 
 @media (max-width: 720px) {
@@ -190,32 +191,85 @@ body.filter-modal-open { overflow: hidden; }
   .plan-block button { width: 100%; min-height: 44px; }
 }
 
-/* ===== 手機首頁：橫幅和進入商店放同一排 ===== */
+/* ===== v2.3.1 首頁 ===== */
+/* 排序分頁：選中的分頁直接上底色，不靠會量錯寬度的滑動底塊 */
+.market-tabs::before { display: none !important; }
+.market-tab { transition: color .2s ease, background-color .2s ease !important; }
+.market-tab.active { color: #07120f !important; background: #50dbc5 !important; }
+
+/* 商品名稱最多兩行，不再被切成「…」 */
+.product-info h3 {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal !important;
+  overflow: hidden !important;
+  overflow-wrap: anywhere;
+  line-height: 1.35 !important;
+  min-height: 2.7em;
+}
+
 @media (max-width: 720px) {
+  /* 首頁：標題、說明、大橫幅、進入商店 */
   .hero {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    column-gap: 12px;
-    padding: 24px 20px 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    padding: 24px 16px 4px !important;
   }
   .hero-copy { display: contents !important; }
-  .hero-copy h1,
-  .hero-copy p { grid-column: 1 / -1; }
-  .hero-actions {
-    grid-column: 1;
-    grid-row: 3;
-    margin: 0 !important;
-  }
-  .hero-actions .primary-button { width: 100%; justify-content: center; }
+  .hero-copy h1 { order: 1; margin: 0 4px 10px !important; }
+  .hero-copy p { order: 2; margin: 0 4px 18px !important; }
   .hero-banner {
-    grid-column: 2;
-    grid-row: 3;
-    order: 0 !important;
+    order: 3 !important;
+    position: relative !important;
+    inset: auto !important;
+    display: block;
     width: 100% !important;
-    height: clamp(90px, 28vw, 130px) !important;
+    height: clamp(170px, 50vw, 230px) !important;
     margin: 0 !important;
+    object-fit: cover !important;
+    object-position: right center !important;
+    background: #0b1014;
+    border: 1px solid #1d2a31;
+    border-radius: 16px;
   }
+  .hero-actions {
+    order: 4;
+    width: 100%;
+    margin: 14px 0 0 !important;
+  }
+  .hero-actions .primary-button {
+    width: 100% !important;
+    min-height: 52px;
+    justify-content: center;
+  }
+
+  /* 首頁商品：兩欄排滿，最多四張，下面一個整排的「看更多」箭頭 */
+  .home-product-row { margin-left: 0 !important; }
+  .featured-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important;
+    grid-auto-columns: auto !important;
+    overflow: visible !important;
+    gap: 12px !important;
+  }
+  .featured-grid .product-card:nth-child(n+5) { display: none !important; }
+  .featured-grid .product-card:last-child::after { display: none !important; }
+  .home-market-more {
+    position: static !important;
+    width: 100% !important;
+    height: 48px;
+    aspect-ratio: auto !important;
+    margin-top: 12px;
+    transform: none !important;
+  }
+  .home-market-more:hover { transform: none !important; }
+
+  /* 底部分頁列：只用底色標出目前頁面，拿掉跑到格子上方的小橫線 */
+  .main-nav .nav-link.active::before { display: none !important; }
 }
 
 /* ===== 互動動畫 ===== */
@@ -301,4 +355,12 @@ textarea { transition: border-color .18s ease, box-shadow .18s ease, background-
   .main-nav .nav-link:active svg,
   .rental-tab:active,
   .filter-chip:active span { transform: none !important; }
+}
+
+/* 頁尾標誌的「ACC」原本被舊主題設成深色，幾乎看不到 */
+.footer-brand .brand-number { color: #50dbc5 !important; }
+
+/* 電腦版首頁商品：和排序分頁左邊對齊，右邊留位置給「看更多」箭頭 */
+@media (min-width: 721px) {
+  .home-product-row { margin-left: 0 !important; padding-right: 56px; }
 }
