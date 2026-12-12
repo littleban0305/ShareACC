@@ -485,6 +485,7 @@ service cloud.firestore {
     match /rentalApplications/{userId} {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
       allow create: if request.auth != null && request.auth.uid == userId
+        && userAllowed()
         && !exists(/databases/$(database)/documents/rentals/$(userId))
         && request.resource.data.keys().hasOnly(["uid", "appliedAt"])
         && request.resource.data.keys().hasAll(["uid", "appliedAt"])
