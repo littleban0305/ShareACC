@@ -156,6 +156,7 @@ nano bot-config.json
 | `offerTimeoutMinutes` | 報價多久沒接受就收回，預設 1440（24 小時） |
 | `ownerSteamIds` | 你自己主帳號的 SteamID64，例如 `["7656119xxxxxxxxxx"]`。從這些帳號送給機器人的物品（機器人不用給東西）會自動收下，方便補貨 |
 | `declineUnknownOffers` | `true` 其他人送來的報價一律拒絕 |
+| `ntfyTopic` | 選填。報價要在 Steam App 確認時推播到手機的 ntfy 頻道名稱，見下面「手機推播提醒」；留空就不送 |
 
 `bot-config.json` 和 `bot.maFile` 等於整個機器人帳號的鑰匙：**不要傳給任何人、不要貼到聊天室**。`.gitignore` 已經排除它們，不會被上傳。
 
@@ -169,6 +170,24 @@ node helper.mjs
 ```
 
 看到「已登入 Steam」和「交易功能就緒」就成功了，按 `Ctrl + C` 停掉，之後用 `./start.sh` 啟動（有 `bot-config.json` 就會連交易功能一起開）。管理頁「訂單」分頁右上角會顯示「網站小助理 online（購買訂單自動出貨）」。
+
+### 手機推播提醒（選用，半自動模式建議開）
+
+半自動模式每次送出報價都要你到 Steam App 按確認。設定好之後，小助理一送出要確認的報價，手機就會跳通知，寫著哪筆訂單、哪些物品。
+
+1. 手機到 Play 商店裝 **ntfy**（免費、不用註冊）。
+2. 打開 ntfy → 右下角「+」→ 頻道名稱（Topic）填一個**只有你知道、很難猜**的名字，例如 `shareacc-k8q2v7xm`（只能用英文、數字、`_`、`-`，6～64 個字）→「訂閱」。誰知道這個名字誰就收得到通知，所以不要用太簡單的。
+3. 在舊手機 Termux：
+
+   ```bash
+   cd ~/ShareACC/helper
+   nano bot-config.json
+   ```
+
+   加上一行 `"ntfyTopic": "shareacc-k8q2v7xm",`（換成你的頻道名稱，記得前一行結尾要有逗號），`Ctrl + O`、`Enter` 存檔，`Ctrl + X` 離開。
+4. 重開小助理（`Ctrl + C` 停掉，再 `./start.sh`）。看到「報價要確認時會推播到 ntfy App」就成功了。
+
+通知只寫訂單編號和物品名稱，不會有密碼、金鑰或交易連結。收到通知後打開 Steam App →「確認」，**先核對物品和對方帳號**，沒問題再按確認；物品或對象不對就按取消。
 
 ### 5. 網站這邊要做的
 

@@ -219,6 +219,24 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     return listings;
   }
 
+  // 報價要在 Steam App 手動確認時，推播到你的手機（bot-config.json 的 ntfyTopic，沒填就不送）
+  async function pushConfirm(label, names) {
+    if (typeof config.pushNotify !== "function") return;
+    const list = names.filter(Boolean).join("、").slice(0, 200) || "物品";
+    try {
+      await config.pushNotify({
+        title: "ShareACC：Steam 交易報價等你確認",
+        message: `${label}：${list}。打開 Steam App →「確認」，先核對物品和對方帳號，沒問題再按確認。`
+      });
+    } catch (error) {
+      log("手機推播失敗：", error.message);
+    }
+  }
+
+  function itemNames(order) {
+    return (order.items || []).map((item) => (Number(item.quantity) > 1 ? `${item.name} ×${item.quantity}` : item.name));
+  }
+
   async function markManual(id, order, message) {
     await orders().doc(id).update({ bot: { state: "manual", message, updatedAt: now() } });
     await notify("admin", "訂單需要手動處理", `${typeLabel(order.type)}訂單 #${shortId(id)}：${message}`, id);
@@ -297,6 +315,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     log(`訂單 ${shortId(id)} 已送出報價 ${result.offerId}（${result.state}）`);
     if (result.state === "confirming") {
       await notify("admin", "交易報價等你確認", `${typeLabel(order.type)}訂單 #${shortId(id)}：${result.message || "請到 Steam App 確認交易報價"}`, id);
+      await pushConfirm(`${typeLabel(order.type)}訂單 #${shortId(id)}（送給 ${order.buyerName || "買家"}）`, itemNames(order));
     } else {
       await notify(order.uid, "交易報價已送出", `你的${typeLabel(order.type)}訂單 #${shortId(id)}：機器人已經送出 Steam 交易報價，請到 Steam 接受`, id);
     }
@@ -570,6 +589,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     log(`${sellLabel({ id })} 已送出報價 ${result.offerId}（${result.state}）`);
     if (result.state === "confirming") {
       await notify("admin", "交易報價等你確認", `${sellLabel({ id })}：${result.message || "請到 Steam App 確認交易報價"}`, id);
+      await pushConfirm(`${sellLabel({ id })}（向租借帳號拿回）`, [sell.bot.name]);
     } else {
       await notify(sell.uid, "賣回報價已送出", `${bot.name}：請用租借帳號到 Steam 接受交易報價，接受後退 ${bot.refund.toLocaleString()} 點`, id, "#orders");
     }

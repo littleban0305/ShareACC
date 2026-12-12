@@ -139,12 +139,14 @@ function fakeSteam(inventory, partnerInventory = []) {
     exchange: null,
     async getPartnerInventory() { if (this.partnerInventory === null) throw new Error("private"); return this.partnerInventory; },
     async getExchange() { return this.exchange || []; },
+    confirmMode: false,
     async sendOffer(offer) {
       if (this.failNext) { const error = this.failNext; this.failNext = null; throw error; }
       const offerId = String(9000 + sent.length);
       sent.push({ ...offer, offerId });
-      states.set(offerId, "sent");
-      return { offerId, state: "sent" };
+      const state = this.confirmMode ? "confirming" : "sent";
+      states.set(offerId, state);
+      return { offerId, state, message: this.confirmMode ? "請到 Steam App 確認" : "" };
     },
     async cancelOffer(offerId) { canceled.push(String(offerId)); states.set(String(offerId), "canceled"); },
     async getOfferState(offerId) { return states.get(String(offerId)) || "sent"; }
@@ -406,4 +408,23 @@ test("賣回：租戶取消已送出的報價 → 收回", async () => {
   await context.bot.idle();
   assert.deepEqual(context.steam.canceled, [offerId]);
   assert.equal(context.fake.get("sellBacks", "old_1_0").bot.state, "canceled");
+});
+
+test("報價要手動確認時推播到手機，沒設定就不送", async () => {
+  const pushes = [];
+  const context = setup({ config: { pushNotify: async (payload) => { pushes.push(payload); } } });
+  context.steam.confirmMode = true;
+  context.fake.put("orders", "p1", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 2 }]));
+  await start(context);
+  assert.equal(context.fake.get("orders", "p1").bot.state, "confirming");
+  assert.equal(pushes.length, 1);
+  assert.match(pushes[0].message, /千瓦武器箱 ×2/);
+  assert.match(pushes[0].message, /先核對物品/);
+  assert.doesNotMatch(JSON.stringify(pushes[0]), /tradeoffer|token/);
+
+  const quiet = setup();
+  quiet.steam.confirmMode = true;
+  quiet.fake.put("orders", "p2", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
+  await start(quiet);
+  assert.equal(quiet.fake.get("orders", "p2").bot.state, "confirming");
 });

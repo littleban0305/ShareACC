@@ -55,8 +55,27 @@ function loadConfig() {
     autoPurchase: config.autoPurchase !== false,
     offerTimeoutMinutes: Math.max(10, Number(config.offerTimeoutMinutes) || 24 * 60),
     ownerSteamIds: Array.isArray(config.ownerSteamIds) ? config.ownerSteamIds.map(String) : [],
-    declineUnknownOffers: config.declineUnknownOffers === undefined ? Boolean(account.identitySecret) : config.declineUnknownOffers !== false
+    declineUnknownOffers: config.declineUnknownOffers === undefined ? Boolean(account.identitySecret) : config.declineUnknownOffers !== false,
+    ntfyTopic: ntfyTopic(config.ntfyTopic)
   };
+}
+
+// 手機推播（ntfy App）：頻道名稱只能用英文、數字、底線、減號，空白就不送
+function ntfyTopic(value) {
+  const topic = String(value || "").trim();
+  if (!topic) return "";
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(topic)) fail("bot-config.json 的 ntfyTopic 只能用英文、數字、底線（_）、減號（-），長度 6～64 個字");
+  return topic;
+}
+
+// 送到 ntfy.sh。只送訂單編號和物品名稱，不會送密碼、金鑰或交易連結
+async function sendNtfy(topic, { title, message }) {
+  const response = await fetch("https://ntfy.sh/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ topic, title, message, tags: ["bell"], priority: 4 })
+  });
+  if (!response.ok) throw new Error(`ntfy 回應 ${response.status}`);
 }
 
 // ---------- Steam ----------
@@ -201,7 +220,8 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
     log,
     config: {
       ...config,
-      onWatchError
+      onWatchError,
+      pushNotify: config.ntfyTopic ? (payload) => sendNtfy(config.ntfyTopic, payload) : null
     }
   });
 
@@ -297,6 +317,7 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
       if (firstTime) {
         log(`交易功能就緒，${config.autoPurchase ? "購買訂單會自動送出" : "只處理管理員交給機器人的訂單"}`);
         if (!account.identitySecret) log("半自動模式：送出的報價要到手機 Steam App →「確認」按確認，買家才收得到");
+        log(config.ntfyTopic ? "報價要確認時會推播到 ntfy App" : "沒有設定 ntfyTopic，報價要確認時不會推播到手機");
       }
       bot.onSteamReady();
     });
