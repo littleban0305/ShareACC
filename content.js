@@ -91,7 +91,7 @@ window.ELOSKIN2_TEXT = {
         items: [
           "1 點 = NT1，只能兌換商店內物品（造型、改名等），不能換現金。",
           "每月在寬限期內準時繳清租金，贈送 30 點；逾期繳納不贈點。",
-          "首次租借帳號贈送 100 點。"
+          "首次租借帳號贈送 50 點。"
         ]
       },
       {
@@ -921,6 +921,7 @@ window.ELOSKIN2_TEXT = {
     amountWithFee: "NT{rent} + 逾期 {days} 天 NT{fee} = NT{total}",
     overdueWarning: "逾期超過 14 天，管理員可以先停止使用權，繳清後恢復。",
     paidLineOnTime: "{date} 繳 NT{amount}・準時",
+    paidLineOnTimeReward: "{date} 繳 NT{amount}・準時 +{points} 點",
     paidLineLate: "{date} 繳 NT{amount}・逾期 {days} 天",
     subUnpaid: "{count} 期未繳，請當面交給管理員",
     subTrial: "這個月是免費試用，第一期帳單是 {month}",
@@ -955,6 +956,12 @@ window.ELOSKIN2_TEXT = {
     infoRent: "月租 NT{rent}",
     infoTrial: "本月試用",
     infoEnded: "租到 {month}",
+    infoWelcome: "已送首次租借 {points} 點",
+    giveWelcome: "送首次租借 {points} 點",
+    welcomeAlready: "這位租戶已經送過首次租借點數了。",
+    alreadyPaid: "這期已經標記收款了。",
+    ledgerOnTime: "準時繳 {month} 租金獎勵",
+    ledgerWelcome: "首次租借贈點",
     amountAria: "{month} 實收金額",
     amountInvalid: "實收金額要是 0 以上的整數。",
     markPaid: "已收款",
@@ -967,6 +974,9 @@ window.ELOSKIN2_TEXT = {
     confirm: "確定？",
     notifyPaidTitle: "已收到 {month} 租金",
     notifyPaidBody: "收款 NT{amount}，謝謝！",
+    notifyPaidBodyReward: "收款 NT{amount}，準時繳費送你 {points} 點，謝謝！",
+    notifyWelcomeTitle: "歡迎！送你 {points} 點",
+    notifyWelcomeBody: "首次租借贈送 {points} 點，可以到商店兌換物品。",
     notify_bill_title: "{month} 帳單 NT{rent}",
     notify_bill_body: "請在 {date} 前當面交給管理員，逾期每天加 NT5。",
     notify_late_title: "{month} 租金已逾期",

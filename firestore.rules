@@ -231,7 +231,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["uid", "amount", "balanceAfter", "type", "refId", "note", "createdAt"])
         && request.resource.data.amount is int
         && request.resource.data.balanceAfter is int && request.resource.data.balanceAfter >= 0
-        && request.resource.data.type in ["topup", "purchase", "trade", "adjust"]
+        && request.resource.data.type in ["topup", "purchase", "trade", "adjust", "reward"]
         && request.resource.data.note is string && request.resource.data.note.size() <= 200
         && request.resource.data.createdAt is int;
       allow update, delete: if false;
@@ -420,8 +420,9 @@ service cloud.firestore {
     match /bills/{billId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(["uid", "name", "month", "rent", "lateDays", "lateFee", "amount", "onTime", "paidAt", "paidDate", "createdAt"])
-        && request.resource.data.keys().hasAll(["uid", "name", "month", "rent", "lateDays", "lateFee", "amount", "onTime", "paidAt", "paidDate", "createdAt"])
+        && request.resource.data.keys().hasOnly(["uid", "name", "month", "rent", "lateDays", "lateFee", "amount", "onTime", "reward", "paidAt", "paidDate", "createdAt"])
+        && request.resource.data.keys().hasAll(["uid", "name", "month", "rent", "lateDays", "lateFee", "amount", "onTime", "reward", "paidAt", "paidDate", "createdAt"])
+        && request.resource.data.reward is int && request.resource.data.reward >= 0 && request.resource.data.reward <= 1000
         && validMonth(request.resource.data.month)
         && billId == request.resource.data.uid + "_" + request.resource.data.month
         && request.resource.data.name is string && request.resource.data.name.size() <= 30
@@ -432,6 +433,22 @@ service cloud.firestore {
         && request.resource.data.paidDate is string && request.resource.data.paidDate.size() == 10;
       allow update: if false;
       allow delete: if isAdmin();
+    }
+
+    // 送過的點數（v1.5）：準時繳費 {uid}_{YYYY-MM}、首次租借 {uid}_welcome。
+    // 只能新增，連管理員都不能改或刪，用來保證同一期、同一位租戶不會重複送。
+    match /pointRewards/{rewardId} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["uid", "kind", "month", "amount", "createdAt"])
+        && request.resource.data.keys().hasAll(["uid", "kind", "month", "amount", "createdAt"])
+        && request.resource.data.amount is int && request.resource.data.amount > 0 && request.resource.data.amount <= 1000
+        && request.resource.data.createdAt is int
+        && ((request.resource.data.kind == "onTime" && validMonth(request.resource.data.month)
+              && rewardId == request.resource.data.uid + "_" + request.resource.data.month)
+          || (request.resource.data.kind == "welcome" && request.resource.data.month == ""
+              && rewardId == request.resource.data.uid + "_welcome"));
+      allow update, delete: if false;
     }
 
     match /{document=**} {

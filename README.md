@@ -1,4 +1,4 @@
-# ShareACC v1.4
+# ShareACC v1.5
 
 同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://littleban0305.github.io/ShareACC/
 
@@ -26,7 +26,7 @@
 - `admin.js`：管理頁（商品、上架、訂單、儲值、Q&A）
 - `orders.js`：購買與交易訂單、通知
 - `wallet.js`：點數錢包與儲值
-- `bills.js`、`bills.css`：月租帳單（帳單頁 `#bills`、管理頁「帳單」、自動發帳單通知）
+- `bills.js`、`bills.css`：月租帳單（帳單頁 `#bills`、管理頁「帳單」、自動發帳單通知、準時繳費送點、首次租借送點）
 - `rules.js`、`rules.css`：規則頁（合約 v2.0），條文寫在 `content.js` 的 `rules`，改合約只要改那裡
 - `coupons.js`：折價券、禮品券（管理頁「禮券」建立，使用者在「兌換禮券」頁兌換、購物車選券）
 - `inventory-import.js`：書籤、剪貼簿讀庫存
@@ -47,6 +47,7 @@
 | `inventoryRequests`、`helperStatus`、`adminInventory` | 讀庫存請求、網站小助理的在線狀態（`helperStatus/main`）、管理頁上架用庫存 |
 | `productFavorites`、`productFavoriteCounts` | 收藏 |
 | `rentals`、`bills` | 租戶（開始月、第一期帳單、月租、已發過的通知）、繳費紀錄（文件 id = `uid_YYYY-MM`） |
+| `pointRewards` | 送過的點數（準時繳費 `uid_YYYY-MM`、首次租借 `uid_welcome`），只能新增不能改刪，避免重複送 |
 | `coupons`、`userCoupons` | 禮券（代碼當文件 id，只有知道代碼才讀得到）、使用者領到的券 |
 
 ## Cloudflare Worker（Steam 登入）
@@ -63,7 +64,8 @@
 
 ## 版本紀錄
 
-- **v1.4**（2026-12-12）：刪掉 SteamAnalyst 市價功能（金鑰、市價顯示、`prices.js`、`marketPrices`、`userSecrets`），商品改由管理員上架定價；庫存中繼站和交易機器人合併成「網站小助理」（`relay/` 改名 `helper/`，主程式 `helper.mjs`），網站頁尾、庫存卡片、管理頁顯示綠點 online／紅點 offline；交易頁因為要靠市價估價，先隱藏。`firestore.rules` 有改，要重新發布。
+- **v1.5**（2026-12-12）：點數獎勵。寬限期內（每月 7 號以前，含 7 號）按「已收款」自動送租戶 30 點並寫進點數紀錄，帳單顯示「準時 +30 點」，逾期不送；租戶卡片新增「送首次租借 50 點」按鈕（每人一次）；合約第三條首次租借改成 50 點。新增集合 `pointRewards`，`firestore.rules` 有改，要重新發布。
+- v1.4（2026-12-12）：刪掉 SteamAnalyst 市價功能（金鑰、市價顯示、`prices.js`、`marketPrices`、`userSecrets`），商品改由管理員上架定價；庫存中繼站和交易機器人合併成「網站小助理」（`relay/` 改名 `helper/`，主程式 `helper.mjs`），網站頁尾、庫存卡片、管理頁顯示綠點 online／紅點 offline；交易頁因為要靠市價估價，先隱藏。`firestore.rules` 有改，要重新發布。
 - v1.3.4（2026-12-11）：Steam 交易連結改成選填，商店下單不用先填（交易頁和禮品券還是要）。Firestore 規則有改，要重新發布。
 - v1.3.3（2026-12-11）：禮券代碼範例改成 SHARE-2026；儲值說明和範例改成當面付現金的寫法。
 - v1.3.2（2026-12-11）：修正市價換算，物品庫總值、物品詳細視窗市價、交易頁估價改成 1 點 = NT1（原本多算約 33 倍）。

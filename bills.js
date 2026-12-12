@@ -1,11 +1,13 @@
-// 月租帳單（ShareACC v1.3）
+// 月租帳單（ShareACC v1.3，v1.5 加上點數獎勵）
 //   rentals/{uid}：租戶資料（管理員在管理頁「帳單」新增）
 //   bills/{uid}_{YYYY-MM}：繳費紀錄（管理員按「已收款」時建立）
+//   pointRewards/{uid}_{YYYY-MM}、pointRewards/{uid}_welcome：送過的點數（只能新增，不能改、不能刪，
+//     所以同一期撤銷再按「已收款」、刪掉租戶再加回來，都不會重複送）
 // 網站沒有自己的伺服器，所以帳單不用另外「產生」：
 //   從租戶的第一期帳單月算到這個月，每個月沒有繳費紀錄就是未繳，
 //   逾期天數和滯納金都在打開網頁時用台灣日期現算。
 // 帳單通知：管理員打開網站時，自動幫還沒收到通知的租戶發通知（出帳、逾期、逾期超過 14 天）。
-// 之後做「點數自動發放」時，可以接 elobillpaid 事件或 bills 文件的 onTime 欄位。
+// 點數獎勵（合約第三條）：寬限期內按「已收款」自動送 30 點；首次租借 50 點由管理員在租戶卡片按一次。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
@@ -17,6 +19,8 @@
   const SUSPEND_AFTER_DAYS = 14; // 逾期超過 14 天可停權
   const MAX_SENT_NOTICES = 60;
   const MONTH_PATTERN = /^20\d{2}-(0[1-9]|1[0-2])$/;
+  const ON_TIME_REWARD = 30; // 準時繳費送的點數
+  const WELCOME_REWARD = 50; // 首次租借送的點數
 
   let currentUser = null;
   let isAdmin = false;
@@ -29,6 +33,7 @@
   let adminBills = [];
   let adminRentalsLoaded = false;
   let adminBillsLoaded = false;
+  let adminRewards = new Map();
   let noticesRunning = false;
   const confirmTimers = new WeakMap();
 
@@ -127,6 +132,12 @@
     return text("bills.statusPaid");
   }
 
+  function paidLine(record) {
+    const values = { amount: Number(record.amount || 0).toLocaleString(), date: dateLabel(record.paidDate || todayYmd(record.paidAt)), days: record.lateDays || 0, points: Number(record.reward) || 0 };
+    if (!record.onTime) return text("bills.paidLineLate", values);
+    return text(values.points > 0 ? "bills.paidLineOnTimeReward" : "bills.paidLineOnTime", values);
+  }
+
   function amountText(bill) {
     return bill.lateFee > 0
       ? text("bills.amountWithFee", { rent: bill.rent, days: bill.lateDays, fee: bill.lateFee, total: bill.total })
@@ -174,10 +185,7 @@
     );
     card.append(head);
     if (bill.status === "paid") {
-      const record = bill.record;
-      card.append(element("div", "order-totals", text(record.onTime ? "bills.paidLineOnTime" : "bills.paidLineLate", {
-        amount: Number(record.amount || 0).toLocaleString(), date: dateLabel(record.paidDate || todayYmd(record.paidAt)), days: record.lateDays || 0
-      })));
+      card.append(element("div", "order-totals", paidLine(bill.record)));
     } else {
       const totals = element("div", "order-totals");
       totals.append(element("strong", "", amountText(bill)));
@@ -315,6 +323,8 @@
     const info = [text("bills.infoStart", { month: monthLabel(rental.startMonth) }), text("bills.infoRent", { rent: rentOf(rental) })];
     if (current === rental.startMonth) info.push(text("bills.infoTrial"));
     if (ended) info.push(text("bills.infoEnded", { month: monthLabel(rental.endMonth) }));
+    const welcome = adminRewards.get(`${rental.uid}_welcome`);
+    if (welcome) info.push(text("bills.infoWelcome", { points: Number(welcome.amount) || 0 }));
     card.append(element("div", "order-buyer", info.join(" · ")));
 
     if (unpaid.length) {
@@ -348,12 +358,9 @@
       paid.forEach((bill) => {
         const row = element("div", "bill-row bill-paid");
         row.dataset.month = bill.month;
-        const record = bill.record;
         row.append(
           element("strong", "", monthLabel(bill.month)),
-          element("span", "bill-row-amount", text(record.onTime ? "bills.paidLineOnTime" : "bills.paidLineLate", {
-            amount: Number(record.amount || 0).toLocaleString(), date: dateLabel(record.paidDate || todayYmd(record.paidAt)), days: record.lateDays || 0
-          }))
+          element("span", "bill-row-amount", paidLine(bill.record))
         );
         const undo = element("button", "admin-faq-delete", text("bills.undoPaid"));
         undo.type = "button";
@@ -365,6 +372,12 @@
     }
 
     const actions = element("div", "order-actions");
+    if (!welcome) {
+      const gift = element("button", "admin-primary-button", text("bills.giveWelcome", { points: WELCOME_REWARD }));
+      gift.type = "button";
+      gift.dataset.rentalAction = "welcome";
+      actions.append(gift);
+    }
     const edit = element("button", "admin-ghost-button", text("bills.edit"));
     edit.type = "button";
     edit.dataset.rentalAction = "edit";
@@ -455,6 +468,10 @@
         await rentalReference.delete();
         return;
       }
+      if (rentalAction === "welcome") {
+        await giveWelcome(rental);
+        return;
+      }
 
       const month = row.dataset.month;
       const billReference = db().collection("bills").doc(`${rental.uid}_${month}`);
@@ -463,30 +480,76 @@
         return;
       }
 
-      // 已收款
+      // 已收款：寬限期內（7 號以前，含 7 號）按就算準時，自動送點；逾期不送。
+      // 準時與否只看按下的日期，不看實收金額。同一期送過就不再送（撤銷再按也一樣）。
       const now = Date.now();
       const paidDate = todayYmd(now);
       const lateDays = lateDaysFor(month, paidDate);
-      const record = {
-        uid: rental.uid,
-        name: String(rental.name || "").slice(0, 30),
-        month,
-        rent: rentOf(rental),
-        lateDays,
-        lateFee: lateDays * LATE_FEE_PER_DAY,
-        amount,
-        onTime: lateDays === 0, // 點數獎勵（準時 30 點）之後看這個
-        paidAt: now,
-        paidDate,
-        createdAt: now
-      };
-      await billReference.set(record);
-      await notify(rental.uid, text("bills.notifyPaidTitle", { month: monthLabel(month) }), text("bills.notifyPaidBody", { amount: amount.toLocaleString() }), billReference.id);
+      const onTime = lateDays === 0;
+      const rewardReference = db().collection("pointRewards").doc(`${rental.uid}_${month}`);
+      const walletReference = db().collection("wallets").doc(rental.uid);
+      const ledgerReference = db().collection("walletTransactions").doc();
+      let record = null;
+      let credited = 0;
+      await db().runTransaction(async (transaction) => {
+        const fresh = await transaction.get(billReference);
+        if (fresh.exists) throw new Error(text("bills.alreadyPaid"));
+        const reward = onTime ? await transaction.get(rewardReference) : null;
+        credited = onTime && !reward.exists ? ON_TIME_REWARD : 0;
+        const wallet = credited ? await transaction.get(walletReference) : null;
+        record = {
+          uid: rental.uid,
+          name: String(rental.name || "").slice(0, 30),
+          month,
+          rent: rentOf(rental),
+          lateDays,
+          lateFee: lateDays * LATE_FEE_PER_DAY,
+          amount,
+          onTime,
+          reward: !onTime ? 0 : credited || Number(reward.data().amount) || 0, // 這期送了幾點（撤銷後重按會沿用之前送的數字，不會再送）
+          paidAt: now,
+          paidDate,
+          createdAt: now
+        };
+        transaction.set(billReference, record);
+        if (credited) {
+          const balance = (wallet.exists ? Number(wallet.data().balance) || 0 : 0) + credited;
+          transaction.set(rewardReference, { uid: rental.uid, kind: "onTime", month, amount: credited, createdAt: now });
+          transaction.set(walletReference, { balance, updatedAt: now });
+          transaction.set(ledgerReference, {
+            uid: rental.uid, amount: credited, balanceAfter: balance, type: "reward", refId: billReference.id,
+            note: text("bills.ledgerOnTime", { month: monthLabel(month) }), createdAt: now
+          });
+        }
+      });
+      await notify(rental.uid, text("bills.notifyPaidTitle", { month: monthLabel(month) }),
+        text(credited ? "bills.notifyPaidBodyReward" : "bills.notifyPaidBody", { amount: amount.toLocaleString(), points: credited }), billReference.id);
       window.dispatchEvent(new CustomEvent("elobillpaid", { detail: { id: billReference.id, ...record } }));
     } catch (error) {
       fail(text("bills.saveError", { message: error.message }));
     }
   });
+
+  // 首次租借送點：每位租戶只能送一次（pointRewards/{uid}_welcome 存在就不能再送）
+  async function giveWelcome(rental) {
+    const rewardReference = db().collection("pointRewards").doc(`${rental.uid}_welcome`);
+    const walletReference = db().collection("wallets").doc(rental.uid);
+    const ledgerReference = db().collection("walletTransactions").doc();
+    await db().runTransaction(async (transaction) => {
+      const reward = await transaction.get(rewardReference);
+      if (reward.exists) throw new Error(text("bills.welcomeAlready"));
+      const wallet = await transaction.get(walletReference);
+      const now = Date.now();
+      const balance = (wallet.exists ? Number(wallet.data().balance) || 0 : 0) + WELCOME_REWARD;
+      transaction.set(rewardReference, { uid: rental.uid, kind: "welcome", month: "", amount: WELCOME_REWARD, createdAt: now });
+      transaction.set(walletReference, { balance, updatedAt: now });
+      transaction.set(ledgerReference, {
+        uid: rental.uid, amount: WELCOME_REWARD, balanceAfter: balance, type: "reward", refId: rewardReference.id,
+        note: text("bills.ledgerWelcome"), createdAt: now
+      });
+    });
+    await notify(rental.uid, text("bills.notifyWelcomeTitle", { points: WELCOME_REWARD }), text("bills.notifyWelcomeBody", { points: WELCOME_REWARD }), rewardReference.id);
+  }
 
   // ---------- 管理員打開網站時自動發帳單通知 ----------
 
@@ -533,6 +596,7 @@
     adminBills = [];
     adminRentalsLoaded = false;
     adminBillsLoaded = false;
+    adminRewards = new Map();
   }
 
   function startListeners() {
@@ -569,6 +633,12 @@
         renderAdmin();
         sendNotices();
       }, (error) => console.warn("Admin bills unavailable:", error)));
+      listeners.push(db().collection("pointRewards").onSnapshot((snapshot) => {
+        const next = new Map();
+        snapshot.forEach((document) => next.set(document.id, document.data()));
+        adminRewards = next;
+        renderAdmin();
+      }, (error) => console.warn("Point rewards unavailable:", error)));
     }
   }
 
