@@ -3,6 +3,7 @@
 // 一支程式做兩件事：
 //   1. 讀 Steam 庫存（網站按「立即讀取」、管理頁上架時）
 //   2. Steam 交易機器人，自動送交易報價出貨（選用：有 bot-config.json 才會開）
+//   3. 每 10 分鐘檢查租借帳號有沒有被偷改設定（管理頁「帳單」填了租借帳號 SteamID64 才會開始）
 // 每分鐘把在線狀態寫到 Firestore 的 helperStatus/main，網站看到就會顯示綠點 online，超過 3 分鐘沒更新就顯示紅點 offline。
 // 需要同資料夾的 serviceAccount.json，取得方式見 README.md。
 
@@ -11,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import os from "node:os";
 import { startInventory } from "./inventory.mjs";
-import { startTradeBot, BOT_CONFIG_PATH } from "./trade-bot.mjs";
+import { startTradeBot, BOT_CONFIG_PATH, ntfyPush } from "./trade-bot.mjs";
+import { startWatch } from "./watch.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HEARTBEAT_MS = 60 * 1000;
@@ -42,6 +44,10 @@ async function main() {
   log(`網站小助理啟動（${name}），專案 ${serviceAccount.project_id}`);
   const inventory = startInventory({ db, log: (...args) => log("[讀庫存]", ...args), onWatchError: restartSoon });
   log("讀庫存功能就緒");
+
+  const push = ntfyPush();
+  startWatch({ db, push, log: (...args) => log("[帳號監控]", ...args), onWatchError: restartSoon });
+  log(push ? "帳號監控就緒（抓到變動會推播到 ntfy）" : "帳號監控就緒（沒有設定 ntfyTopic，不推播）");
 
   let tradeBot = null;
   let botProblem = "";

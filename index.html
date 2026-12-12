@@ -15,11 +15,11 @@
     <link rel="stylesheet" href="profile.css?v=13">
     <link rel="stylesheet" href="orders.css?v=5">
     <link rel="stylesheet" href="wallet.css?v=2">
-    <link rel="stylesheet" href="bills.css?v=1">
+    <link rel="stylesheet" href="bills.css?v=2">
     <link rel="stylesheet" href="shop.css?v=10">
     <link rel="stylesheet" href="rules.css?v=1">
     <link rel="stylesheet" href="mobile.css?v=2">
-    <script src="content.js?v=68" defer></script>
+    <script src="content.js?v=69" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -32,6 +32,7 @@
     <script src="wallet.js?v=5" defer></script>
     <script src="bills.js?v=2" defer></script>
     <script src="rules.js?v=1" defer></script>
+    <script src="watch.js?v=1" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -411,6 +412,10 @@
             <div class="order-list" id="bills-history"></div>
             <p class="admin-empty" id="bills-history-empty" data-copy="bills.historyEmpty" hidden></p>
           </section>
+          <section class="account-favorites" id="bills-violations-section" hidden>
+            <div class="account-section-heading"><h2 data-copy="watch.myTitle"></h2></div>
+            <div class="order-list" id="bills-violations"></div>
+          </section>
         </div>
       </section>
 
@@ -575,6 +580,25 @@
           <p class="admin-empty" id="admin-topup-empty" data-copy="wallet.adminEmpty" hidden></p>
         </section>
         <section class="admin-card admin-bills-panel" id="admin-bills-panel" role="tabpanel" aria-labelledby="admin-tab-bills" hidden>
+          <section class="admin-watch" id="admin-watch">
+            <h2 data-copy="watch.title"></h2>
+            <p class="account-sub" data-copy="watch.intro"></p>
+            <div class="admin-watch-id">
+              <label class="admin-field"><span class="admin-field-label" data-copy="watch.steamIdLabel"></span><input id="watch-steamid" type="text" inputmode="numeric" maxlength="17" autocomplete="off" spellcheck="false"></label>
+              <button class="admin-ghost-button" id="watch-save-id" type="button" data-copy="watch.saveId"></button>
+              <button class="admin-ghost-button" id="watch-check" type="button" data-copy="watch.checkNow"></button>
+            </div>
+            <p class="account-status" id="watch-status" role="status" aria-live="polite"></p>
+            <div class="watch-alerts" id="watch-alerts"></div>
+            <div class="watch-table" id="watch-table" hidden></div>
+            <div class="account-form-footer">
+              <span class="account-sub" id="watch-checked"></span>
+              <button class="admin-primary-button" id="watch-set-baseline" type="button" data-copy="watch.setBaseline"></button>
+            </div>
+            <h3 data-copy="watch.violationsTitle"></h3>
+            <div class="order-list" id="watch-violations"></div>
+            <p class="admin-empty" id="watch-violations-empty" data-copy="watch.violationsEmpty" hidden></p>
+          </section>
           <form class="admin-rental-form" id="admin-rental-form" novalidate>
             <h2 data-copy="bills.adminAddTitle"></h2>
             <div class="admin-rental-fields">

@@ -35,6 +35,36 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 帳號監控（v1.9）：管理員設定租借帳號 SteamID64 和正確設定；小助理用服務帳戶寫 accountWatch/state 和 violations
+    match /siteSettings/accountWatch {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["steamId", "baseline", "baselineAt", "itemsResetAt", "checkRequestedAt", "updatedAt"])
+        && request.resource.data.steamId is string && request.resource.data.steamId.matches("^([0-9]{17})?$")
+        && (!("baseline" in request.resource.data) || request.resource.data.baseline is map)
+        && request.resource.data.updatedAt is int;
+      allow delete: if isAdmin();
+    }
+
+    match /accountWatch/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // 違規紀錄：小助理新增；管理員可以填金額、改狀態（open 未處理／paid 已收款／revoked 撤銷）、指定租戶；租戶看得到自己的
+    match /violations/{violationId} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["amount", "status", "uid", "name", "updatedAt"])
+        && request.resource.data.amount is int && request.resource.data.amount >= 0 && request.resource.data.amount <= 100000
+        && request.resource.data.status in ["open", "paid", "revoked"]
+        && request.resource.data.uid is string && request.resource.data.uid.size() <= 128
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30
+        && request.resource.data.updatedAt is int;
+      allow create: if false;
+      allow delete: if isAdmin();
+    }
+
     function validListing(data) {
       return data.keys().hasOnly(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "steam", "listed", "createdAt", "updatedAt"])
         && data.keys().hasAll(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "listed", "createdAt"])

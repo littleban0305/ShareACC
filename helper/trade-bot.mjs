@@ -107,6 +107,17 @@ function explainSendError(error) {
 }
 
 // 啟動交易機器人，回傳 status() 給 helper.mjs 回報在線狀態
+// 帳號監控（watch.mjs）也用同一個 ntfy 頻道。沒有 bot-config.json 或沒填 ntfyTopic 就回傳 null（不推播）
+export function ntfyPush() {
+  try {
+    if (!existsSync(BOT_CONFIG_PATH)) return null;
+    const topic = ntfyTopic(JSON.parse(readFileSync(BOT_CONFIG_PATH, "utf8")).ntfyTopic);
+    return topic ? (payload) => sendNtfy(topic, payload) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
   const config = loadConfig();
   mkdirSync(DATA_DIR, { recursive: true });

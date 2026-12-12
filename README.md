@@ -1,4 +1,4 @@
-# ShareACC v1.8
+# ShareACC v1.9
 
 同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://littleban0305.github.io/ShareACC/
 
@@ -14,7 +14,7 @@
 | 網站 | GitHub Pages（這個 repo） | 純前端，沒有自己的伺服器 |
 | 資料庫、登入 | Firebase（Spark 免費方案） | Auth：Email、Google、Steam；Firestore 存所有資料 |
 | Steam 登入 | Cloudflare Worker（`steam-auth-worker.js`） | Steam OpenID 驗證後簽發 Firebase Custom Token |
-| 網站小助理 | 家裡舊手機（`helper/`） | 一支程式：讀 Steam 庫存（Steam 會擋雲端主機，所以用家用網路讀）＋選用的交易機器人（送交易報價自動出貨）。網站用綠點 online／紅點 offline 顯示它在不在線；安裝說明見 [helper/README.md](./helper/README.md) |
+| 網站小助理 | 家裡舊手機（`helper/`） | 一支程式：讀 Steam 庫存（Steam 會擋雲端主機，所以用家用網路讀）＋選用的交易機器人（送交易報價自動出貨）＋每 10 分鐘偵測租借帳號有沒有被偷改設定。網站用綠點 online／紅點 offline 顯示它在不在線；安裝說明見 [helper/README.md](./helper/README.md) |
 | 點數 | — | 1 點 = NT1 |
 
 ## 主要檔案
@@ -27,6 +27,7 @@
 - `orders.js`：購買訂單、通知
 - `sellback.js`：賣回換點數（訂單卡片上的「賣回」按鈕、儲值頁的「CS2 皮膚儲值」、管理頁「訂單」上方的退幾成設定）
 - `wallet.js`：點數錢包與儲值
+- `watch.js`：偵測偷改設定（管理頁「帳單」最上面的監控設定和違規紀錄、帳單頁的違規紀錄）；小助理那邊是 `helper/watch.mjs`
 - `bills.js`、`bills.css`：月租帳單（帳單頁 `#bills`、管理頁「帳單」、自動發帳單通知、準時繳費送點、首次租借送點）
 - `rules.js`、`rules.css`：規則頁（合約 v2.0），條文寫在 `content.js` 的 `rules`，改合約只要改那裡
 - `inventory-import.js`：書籤、剪貼簿讀庫存
@@ -64,6 +65,7 @@
 
 ## 版本紀錄
 
+- **v1.9**（2026-12-12）：偵測偷改設定。網站小助理（`helper/watch.mjs`）每 10 分鐘讀租借帳號的公開資料（名稱、頭像、自訂網址、個人檔案公開狀態、Steam 等級、庫存公開狀態、庫存有沒有物品不見），跟管理頁「帳單」最上面存的正確設定比對；有變動就推播到 ntfy，並在 `violations` 自動記一筆違規（同一個變動只記一次，金額預設 0 由管理員填，可以撤銷）。租戶在帳單頁看得到自己的違規紀錄。Firestore 規則有改（新增 `siteSettings/accountWatch`、`accountWatch`、`violations`），要重新發布；小助理要更新重開。
 - **v1.8**（2026-12-12）：儲值頁的「CS2 皮膚儲值」上線。選了之後列出可以賣回的物品（在商店用點數買、收到滿 7 天、還沒賣回的），每件顯示能退幾點（照管理頁設定的賣回比例），按「賣回」走 v1.6 同一套流程：網站小助理送交易報價向租借帳號要回物品，接受後才把點數加進錢包。和訂單卡片上的賣回按鈕共用同一筆紀錄（`sellBacks/{訂單id}_{第幾項}_{第幾件}`），不會重複賣。Firestore 規則和小助理都沒改。
 - **v1.7**（2026-12-12）：網站只賣 CS2。拿掉 ROBLOX RIVALS 和「其他商品」：商店的「遊戲」篩選、Rivals 小遊戲篩選、「競爭者」和「Rivals 道具」分類、首頁對應的分類格子、管理頁上架表單的「遊戲」欄和自訂類別欄。商店一律顯示 CS2 的篩選（類型、磨損、稀有度、StatTrak、貼紙、吊飾）。Firestore 規則改成商品的 `game` 只能是 `CS2`、`category` 只能是 CS2 的八種分類（要重新發布規則）。以前上架的非 CS2 商品不會出現在商店，管理頁還看得到，可以刪掉。
 - **v1.6.1**（2026-12-12）：網站小助理送出要在 Steam App 手動確認的報價時，可以推播到手機的 ntfy App（`bot-config.json` 選填 `ntfyTopic`，設定見 `helper/README.md`「手機推播提醒」）。網站和 Firestore 規則沒改。

@@ -132,3 +132,92 @@
   .admin-rental-fields { grid-template-columns: 1fr 1fr; }
   .admin-rental-fields .admin-field:first-child { grid-column: 1 / -1; }
 }
+
+/* ---------- 偵測偷改設定（v1.9） ---------- */
+
+.admin-watch {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #24313a;
+}
+
+.admin-watch h2, .admin-watch h3 { margin: 0; }
+.admin-watch h3 { margin-top: 6px; font-size: 15px; }
+
+.admin-watch-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.admin-watch-id .admin-field { flex: 1 1 220px; }
+
+.watch-alerts { display: grid; gap: 6px; }
+.watch-alerts:empty { display: none; }
+
+.watch-alert {
+  margin: 0;
+  padding: 8px 10px;
+  color: #e9eff1;
+  background: #1d262d;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.watch-alert-error {
+  color: #ffd9d9;
+  background: #3a1719;
+  box-shadow: inset 3px 0 0 #ff5d5d;
+}
+
+.watch-table {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.watch-row {
+  display: grid;
+  grid-template-columns: minmax(90px, .8fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #10171d;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.watch-row-head { color: #9aa8ae; background: transparent; }
+.watch-row.is-changed { background: #3a1719; color: #ffd9d9; }
+
+.watch-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+.watch-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.watch-arrow { color: #9aa8ae; }
+
+.watch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.watch-amount { width: 90px; }
+.watch-amount-label { color: #9aa8ae; font-size: 13px; }
+.watch-status-open { color: #ff8a8a; }
+.watch-violation.watch-revoked { opacity: .6; }
