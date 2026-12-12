@@ -79,6 +79,14 @@ function quantities(order) {
 
 // 檢查訂單能不能交給機器人。回傳 null 代表沒問題，不然回傳 { cancel, message }
 export function checkOrder(order, listings, { strictPrice }) {
+  // v2.6.2 安全檢查：每項價格、數量要是正常的整數，總價要等於加起來的金額（防止有人自己改訂單）
+  const items = order.items || [];
+  const badItem = items.find((item) => !Number.isInteger(item.price) || item.price < 0
+    || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99);
+  const sum = items.reduce((total, item) => total + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0);
+  if (!items.length || badItem || !Number.isInteger(order.total) || order.total !== sum) {
+    return { cancel: false, message: "訂單的價格或數量對不上，可能被改過，需要管理員確認" };
+  }
   if (!partnerSteamId(order.tradeUrl)) {
     return { cancel: true, message: "Steam 交易連結格式不正確，請到「設定」重新貼上交易連結後再下單" };
   }

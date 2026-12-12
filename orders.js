@@ -4,6 +4,7 @@
   const TWD_PER_EC = 1; // ShareACC：1 點 = NT1
   const STATUSES = ["pending", "processing", "completed", "cancelled"];
   const OPEN_STATUSES = ["pending", "processing"];
+  const MAX_ORDER_ITEMS = 10;
 
   let currentUser = null;
   let isAdmin = false;
@@ -149,6 +150,12 @@
     if (!requireSignedIn(status)) return;
     const entries = app().cartEntries();
     if (!entries.length) return;
+    // v2.6.2：Firestore 規則一筆訂單最多檢查 10 種商品
+    if (entries.length > MAX_ORDER_ITEMS) {
+      status.textContent = text("orders.tooManyItems", { max: MAX_ORDER_ITEMS });
+      status.dataset.kind = "error";
+      return;
+    }
     for (const { product, quantity } of entries) {
       if (!Number.isInteger(product.price)) {
         status.textContent = text("orders.unpriced", { name: product.name });
@@ -301,6 +308,12 @@
     body.append(itemGroup(mode === "admin" ? "orders.buyerGets" : "orders.youGet", order.items || [], true));
     card.append(body);
 
+    // v2.6.2：訂單上的價格跟商店現在的價格不一樣（可能被改過），提醒管理員
+    const mismatched = mode === "admin" && OPEN_STATUSES.includes(order.status) ? priceMismatches(order) : [];
+    if (mismatched.length) {
+      card.append(element("p", "order-note order-price-warning", text("orders.priceMismatch", { names: mismatched.join("、") })));
+    }
+
     const totals = element("div", "order-totals");
     totals.append(element("strong", "", `${text("orders.total")} ${Number(order.total || 0).toLocaleString()} 點（${text("orders.approxTwd", { twd: formatTwd(order.total || 0) })}）`));
     card.append(totals);
@@ -408,6 +421,21 @@
     label.dataset.kind = online ? "success" : "muted";
   }
 
+  // 訂單裡每項的價格和商店目前價格比對，回傳不一樣的商品名稱
+  function priceMismatches(order) {
+    const products = window.eloApp?.products || [];
+    const result = [];
+    for (const item of order.items || []) {
+      if (!item.listingId) continue;
+      const product = products.find((entry) => entry.listingId === item.listingId);
+      if (product && Number.isInteger(product.price) && product.price !== Number(item.price)) result.push(item.name);
+    }
+    if (Number(order.total) !== (order.items || []).reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0)) {
+      result.push(text("orders.total"));
+    }
+    return result;
+  }
+
   async function completeOrder(transaction, reference, order) {
     const fresh = await transaction.get(reference);
     if (!fresh.exists || fresh.data().status !== "processing") throw new Error("order_changed");
@@ -507,6 +535,11 @@
       const card = button.closest(".order-card");
       const nextStatus = button.dataset.orderAction;
       if (nextStatus === "cancelled" && !armConfirm(button, "orders.cancelConfirm", button.dataset.labelKey)) return;
+      if (mode === "admin" && (nextStatus === "completed" || nextStatus === "bot")) {
+        const order = adminOrders.find((item) => item.id === card.dataset.orderId);
+        const mismatched = order ? priceMismatches(order) : [];
+        if (mismatched.length && !window.confirm(text("orders.priceMismatchConfirm", { names: mismatched.join("、") }))) return;
+      }
       changeStatus(card, nextStatus, mode);
     };
   }

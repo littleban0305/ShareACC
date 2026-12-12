@@ -611,6 +611,9 @@ window.ELOSKIN2_TEXT = {
     quantity: "×{count}",
     insufficientBalance: "點數不夠喔，需要 {need} 點，可用 {available} 點，請先到「儲值」",
     buyerInsufficient: "買家餘額不足（餘額 {balance} 點，需要 {charge} 點）",
+    tooManyItems: "一筆訂單最多 {max} 種商品，請分成兩次下單",
+    priceMismatch: "注意：{names} 的價格跟商店現在不一樣，請先確認再出貨",
+    priceMismatchConfirm: "{names} 的價格跟商店現在不一樣，確定照這筆訂單的點數處理嗎？",
     ledgerNote: "{type}訂單 #{id}",
     botLabel: "網站小助理",
     botSending: "正在準備 Steam 交易報價…",
@@ -1165,7 +1168,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.6.1"
+    copyright: "© 2026 ShareACC v2.6.2"
   },
   messages: {
     favoriteAdded: "已加入收藏",

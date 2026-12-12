@@ -168,17 +168,45 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // v2.6.2 安全檢查：總價一定要等於「每項價格 × 數量」加起來，不能自己把總價改成 0。
+    // 每項的價格、數量也要是整數（數量 1~99），不對的話這項算成一個超大負數，總價就一定對不上。
+    // 規則不能跑迴圈、每次最多算 1000 步，所以每 5 項一組一層一層寫。
+    // 實測 10 項以上就會超過上限，所以一筆訂單最多 10 種商品（網站購物車也會擋）。
+    function itemChunkTotal(items, s) {
+      let list = items;
+      let n = list.size();
+      return (n <= s ? 0 : (list[s].price >= 0 && list[s].quantity is int && list[s].quantity >= 1 && list[s].quantity <= 99
+            ? list[s].price * list[s].quantity : -1000000000000000)
+          + (n <= s + 1 ? 0 : (list[s + 1].price >= 0 && list[s + 1].quantity is int && list[s + 1].quantity >= 1 && list[s + 1].quantity <= 99
+            ? list[s + 1].price * list[s + 1].quantity : -1000000000000000)
+          + (n <= s + 2 ? 0 : (list[s + 2].price >= 0 && list[s + 2].quantity is int && list[s + 2].quantity >= 1 && list[s + 2].quantity <= 99
+            ? list[s + 2].price * list[s + 2].quantity : -1000000000000000)
+          + (n <= s + 3 ? 0 : (list[s + 3].price >= 0 && list[s + 3].quantity is int && list[s + 3].quantity >= 1 && list[s + 3].quantity <= 99
+            ? list[s + 3].price * list[s + 3].quantity : -1000000000000000)
+          + (n <= s + 4 ? 0 : (list[s + 4].price >= 0 && list[s + 4].quantity is int && list[s + 4].quantity >= 1 && list[s + 4].quantity <= 99
+            ? list[s + 4].price * list[s + 4].quantity : -1000000000000000)
+          + 0)))));
+    }
+
+    function orderItemsTotal(items) {
+      let list = items;
+      let n = list.size();
+      return itemChunkTotal(list, 0) + (n <= 5 ? 0 : itemChunkTotal(list, 5));
+    }
+
     function validOrderCreate(data, orderId) {
+      let items = data.items;
       return data.keys().hasOnly(["type", "uid", "buyerName", "tradeUrl", "items", "offerItems", "total", "offerTotal", "note", "adminNote", "status", "createdAt", "updatedAt"])
         && data.keys().hasAll(["type", "uid", "buyerName", "tradeUrl", "items", "offerItems", "total", "offerTotal", "note", "adminNote", "status", "createdAt", "updatedAt"])
         && data.type == "purchase"
         && data.uid == request.auth.uid
         && data.buyerName is string && data.buyerName.size() <= 30
         && data.tradeUrl is string && data.tradeUrl.size() <= 200
-        && data.items is list && data.items.size() > 0 && data.items.size() <= 30
+        && data.items is list && data.items.size() > 0 && data.items.size() <= 10
         // offerItems、offerTotal 是舊的交易訂單欄位，v1.5.1 起固定是空的
         && data.offerItems is list && data.offerItems.size() == 0
         && data.total is int && data.total >= 0
+        && data.total == orderItemsTotal(items)
         && data.offerTotal == 0
         && data.note is string && data.note.size() <= 500
         && data.adminNote == ""
@@ -240,6 +268,7 @@ service cloud.firestore {
               && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["bot"]))
           || (resource.data.status == "cancelled" && request.resource.data.status == "pending"
               && resource.data.uid == request.auth.uid
+              && userAllowed()
               && !("bot" in request.resource.data)));
       allow delete: if false;
     }
@@ -318,6 +347,7 @@ service cloud.firestore {
         allow read: if isAdmin()
           || (request.auth != null && get(/databases/$(database)/documents/topups/$(topupId)).data.uid == request.auth.uid);
         allow create: if request.auth != null
+          && userAllowed()
           && get(/databases/$(database)/documents/topups/$(topupId)).data.uid == request.auth.uid
           && get(/databases/$(database)/documents/topups/$(topupId)).data.status == "pending"
           && attachmentId in ["0", "1", "2"]
@@ -511,6 +541,7 @@ service cloud.firestore {
     match /planRequests/{userId} {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
       allow create: if request.auth != null && request.auth.uid == userId
+        && userAllowed()
         && exists(/databases/$(database)/documents/rentals/$(userId))
         && request.resource.data.keys().hasOnly(["uid", "plan", "requestedAt"])
         && request.resource.data.keys().hasAll(["uid", "plan", "requestedAt"])

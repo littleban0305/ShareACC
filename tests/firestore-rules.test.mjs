@@ -1,0 +1,156 @@
+// ShareACC Firestore 規則測試（v2.6.2）
+// 用法：在另一個資料夾 npm i firebase-tools @firebase/rules-unit-testing firebase，把 firestore.rules 和這個檔案放一起，
+// 再跑：npx firebase emulators:exec --only firestore --project demo-shareacc "node firestore-rules.test.mjs firestore.rules"
+// （firebase.json 要設定 firestore 模擬器 port 8085）
+import { readFileSync } from "node:fs";
+import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc } from "firebase/firestore";
+
+const env = await initializeTestEnvironment({
+  projectId: "demo-shareacc",
+  firestore: { rules: readFileSync(process.argv[2] || "firestore.rules", "utf8"), host: "127.0.0.1", port: 8085 }
+});
+
+const ADMIN_EMAIL = "littleban0305@gmail.com";
+const admin = () => env.authenticatedContext("adminUid", { email: ADMIN_EMAIL, email_verified: true }).firestore();
+const fakeAdmin = () => env.authenticatedContext("evil", { email: ADMIN_EMAIL, email_verified: false }).firestore();
+const steamFake = () => env.authenticatedContext("steam:1", { provider: "steam", steamId: "1" }).firestore();
+const alice = () => env.authenticatedContext("alice", { email: "a@x.com", email_verified: true }).firestore();
+const bob = () => env.authenticatedContext("bob", { email: "b@x.com", email_verified: true }).firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+
+const results = [];
+async function check(name, expectOk, fn) {
+  try {
+    await (expectOk ? assertSucceeds(fn()) : assertFails(fn()));
+    results.push(["PASS", name]);
+  } catch (error) {
+    results.push(["FAIL", name, String(error.message).slice(0, 200)]);
+  }
+}
+
+const now = Date.now();
+async function seed(extra) {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "wallets/alice"), { balance: 50, updatedAt: now });
+    await setDoc(doc(db, "wallets/bob"), { balance: 70, updatedAt: now });
+    await setDoc(doc(db, "listings/L1"), { name: "AK", game: "CS2", category: "rifle", description: "", price: 20, stock: 3, tags: [], imageUrl: "", source: "steam", listed: true, createdAt: now });
+    await setDoc(doc(db, "orders/bobOrder"), { type: "purchase", uid: "bob", status: "completed", items: [{ listingId: "L1", name: "AK", price: 20, quantity: 1, imageUrl: "" }], total: 20 });
+    await setDoc(doc(db, "orders/alicePending"), { type: "purchase", uid: "alice", status: "pending", items: [{ listingId: "L1", name: "AK", price: 20, quantity: 1, imageUrl: "" }], total: 20, adminNote: "", updatedAt: now });
+    await setDoc(doc(db, "orders/aliceDone"), { type: "purchase", uid: "alice", status: "completed", items: [{ listingId: "L1", name: "AK", price: 20, quantity: 1, imageUrl: "" }], total: 20 });
+    await setDoc(doc(db, "bills/alice_2026-12"), { uid: "alice", month: "2026-12", amount: 100 });
+    await setDoc(doc(db, "bills/bob_2026-12"), { uid: "bob", month: "2026-12", amount: 100 });
+    await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100 });
+    await setDoc(doc(db, "userProfiles/bob"), { displayName: "Bob", tradeUrl: "" });
+    await setDoc(doc(db, "topups/aliceTop"), { uid: "alice", status: "pending", creditedAmount: 0, adminNote: "", requestedAmount: 100 });
+    await setDoc(doc(db, "violations/v1"), { uid: "bob", amount: 0, status: "open" });
+    await setDoc(doc(db, "notifications/n1"), { to: "bob", from: "adminUid", title: "x", body: "", link: "", orderId: "", read: false, createdAt: now });
+    await setDoc(doc(db, "sellBacks/aliceDone_0_0"), { uid: "alice", orderId: "aliceDone", itemIndex: 0, unit: 0, status: "cancelled", createdAt: now, updatedAt: now });
+    if (extra) await extra(db);
+  });
+}
+
+const item = (o = {}) => ({ listingId: "L1", name: "AK", price: 20, quantity: 1, imageUrl: "", ...o });
+const order = (o = {}) => ({ type: "purchase", uid: "alice", buyerName: "A", tradeUrl: "", items: [item()], offerItems: [], total: 20, offerTotal: 0, note: "", adminNote: "", status: "pending", createdAt: now, updatedAt: now, ...o });
+
+await seed();
+// ----- 點數、帳單、獎勵 -----
+await check("租戶不能改自己點數", false, () => setDoc(doc(alice(), "wallets/alice"), { balance: 99999, updatedAt: now }));
+await check("租戶不能新增點數紀錄", false, () => addDoc(collection(alice(), "walletTransactions"), { uid: "alice", amount: 999, balanceAfter: 999, type: "adjust", refId: "", note: "", createdAt: now }));
+await check("租戶不能自己送獎勵點", false, () => setDoc(doc(alice(), "pointRewards/alice_welcome"), { uid: "alice", kind: "welcome", month: "", amount: 50, createdAt: now }));
+await check("租戶不能改帳單", false, () => updateDoc(doc(alice(), "bills/alice_2026-12"), { amount: 0 }));
+await check("租戶不能自己建已收款帳單", false, () => setDoc(doc(alice(), "bills/alice_2027-01"), { uid: "alice", name: "A", month: "2027-01", rent: 0, lateDays: 0, lateFee: 0, amount: 0, onTime: true, reward: 1000, paidAt: now, paidDate: "2027-01-01", createdAt: now }));
+await check("租戶不能刪帳單", false, () => deleteDoc(doc(alice(), "bills/alice_2026-12")));
+await check("租戶不能改自己租約月租", false, () => updateDoc(doc(alice(), "rentals/alice"), { rent: 0 }));
+await check("非租戶不能自己變租戶", false, () => setDoc(doc(bob(), "rentals/bob"), { uid: "bob", name: "B", startMonth: "2026-12", firstBillMonth: "2027-01", endMonth: "", rent: 0, sentNotices: [], createdAt: now, updatedAt: now }));
+// ----- 看別人的資料 -----
+await check("看不到別人點數", false, () => getDoc(doc(alice(), "wallets/bob")));
+await check("看得到自己點數", true, () => getDoc(doc(alice(), "wallets/alice")));
+await check("看不到別人帳單", false, () => getDoc(doc(alice(), "bills/bob_2026-12")));
+await check("看不到別人訂單", false, () => getDoc(doc(alice(), "orders/bobOrder")));
+await check("看不到別人個人資料", false, () => getDoc(doc(alice(), "userProfiles/bob")));
+await check("不能改別人個人資料", false, () => setDoc(doc(alice(), "userProfiles/bob"), { displayName: "hack", tradeUrl: "" }));
+await check("看不到別人通知", false, () => getDoc(doc(alice(), "notifications/n1")));
+await check("看不到別人違規", false, () => getDoc(doc(alice(), "violations/v1")));
+await check("不能自己新增違規紀錄", false, () => setDoc(doc(alice(), "violations/v2"), { uid: "bob", amount: 0, status: "open" }));
+await check("不能冒名發通知給別人", false, () => addDoc(collection(alice(), "notifications"), { to: "bob", from: "alice", title: "x", body: "", link: "", orderId: "", read: false, createdAt: now }));
+await check("沒登入看不到點數", false, () => getDoc(doc(anon(), "wallets/alice")));
+// ----- 訂單 -----
+await check("正常下單可以", true, () => setDoc(doc(alice(), "orders/o1"), order()));
+await check("總價改成 0 不行", false, () => setDoc(doc(alice(), "orders/o2"), order({ total: 0 })));
+await check("總價跟商品對不上不行", false, () => setDoc(doc(alice(), "orders/o3"), order({ items: [item(), item({ price: 25, quantity: 2 })], total: 20 })));
+await check("兩項商品總價正確可以", true, () => setDoc(doc(alice(), "orders/o4"), order({ items: [item(), item({ price: 25, quantity: 2 })], total: 70 })));
+await check("數量 0 不行", false, () => setDoc(doc(alice(), "orders/o5"), order({ items: [item({ quantity: 0 })], total: 0 })));
+await check("數量負數不行", false, () => setDoc(doc(alice(), "orders/o6"), order({ items: [item({ quantity: -1 })], total: 0 })));
+await check("價格小數（規則放行，小助理和管理頁會擋）", true, () => setDoc(doc(alice(), "orders/o7"), order({ items: [item({ price: 0.5, quantity: 2 })], total: 1 })));
+await check("商品多塞欄位（規則放行，沒有程式會用到）", true, () => setDoc(doc(alice(), "orders/o8"), order({ items: [item({ refund: 999 })] })));
+await check("10 項商品總價正確可以", true, () => setDoc(doc(alice(), "orders/o9"), order({ items: Array.from({ length: 10 }, () => item({ inspect: "steam://run/730/x" })), total: 200 })));
+await check("負數數量抵銷總價不行", false, () => setDoc(doc(alice(), "orders/o13"), order({ items: [item(), item({ quantity: -1 })], total: 0 })));
+await check("負數價格抵銷總價不行", false, () => setDoc(doc(alice(), "orders/o14"), order({ items: [item(), item({ price: -20 })], total: 0 })));
+await check("數量 100 不行", false, () => setDoc(doc(alice(), "orders/o15"), order({ items: [item({ quantity: 100 })], total: 2000 })));
+await check("11 項商品不行", false, () => setDoc(doc(alice(), "orders/o10"), order({ items: Array.from({ length: 11 }, () => item()), total: 220 })));
+await check("幫別人下單不行", false, () => setDoc(doc(alice(), "orders/o11"), order({ uid: "bob" })));
+await check("下單直接設成已完成不行", false, () => setDoc(doc(alice(), "orders/o12"), order({ status: "completed" })));
+await check("自己把訂單改成已完成不行", false, () => updateDoc(doc(alice(), "orders/alicePending"), { status: "completed", updatedAt: now }));
+await check("自己改訂單總價不行", false, () => updateDoc(doc(alice(), "orders/alicePending"), { total: 0, updatedAt: now }));
+await check("自己取消待處理訂單可以", true, () => updateDoc(doc(alice(), "orders/alicePending"), { status: "cancelled", updatedAt: now }));
+// ----- 賣回 -----
+await seed();
+await check("賣回別人的訂單不行", false, () => setDoc(doc(alice(), "sellBacks/bobOrder_0_0"), { uid: "alice", orderId: "bobOrder", itemIndex: 0, unit: 0, status: "pending", createdAt: now, updatedAt: now }));
+await check("賣回還沒完成的訂單不行", false, () => setDoc(doc(alice(), "sellBacks/alicePending_0_0"), { uid: "alice", orderId: "alicePending", itemIndex: 0, unit: 0, status: "pending", createdAt: now, updatedAt: now }));
+await check("賣回不存在的第二件不行", false, () => setDoc(doc(alice(), "sellBacks/aliceDone_0_1"), { uid: "alice", orderId: "aliceDone", itemIndex: 0, unit: 1, status: "pending", createdAt: now, updatedAt: now }));
+await check("自己把賣回改成完成不行", false, () => updateDoc(doc(alice(), "sellBacks/aliceDone_0_0"), { status: "completed", updatedAt: now }));
+await check("自己寫賣回退款金額不行", false, () => updateDoc(doc(alice(), "sellBacks/aliceDone_0_0"), { status: "pending", bot: { refund: 9999 }, updatedAt: now }));
+await check("賣回失敗後重試可以", true, () => updateDoc(doc(alice(), "sellBacks/aliceDone_0_0"), { status: "pending", updatedAt: now }));
+// ----- 儲值 -----
+await check("自己核准儲值不行", false, () => updateDoc(doc(alice(), "topups/aliceTop"), { status: "approved", creditedAmount: 9999, updatedAt: now }));
+await check("儲值單直接填入帳點數不行", false, () => setDoc(doc(alice(), "topups/t2"), { uid: "alice", userName: "A", message: "hi", requestedAmount: 100, attachmentCount: 0, status: "approved", creditedAmount: 100, adminNote: "", createdAt: now, updatedAt: now }));
+// ----- 申請 -----
+await check("租戶不能直接改方案文件", false, () => setDoc(doc(alice(), "rentals/alice"), { uid: "alice", name: "A", startMonth: "2026-11", firstBillMonth: "2026-12", endMonth: "", rent: 100, planHistory: [{ plan: "vip" }], sentNotices: [], createdAt: now, updatedAt: now }));
+await check("申請 VIP 可以", true, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now }));
+await check("改別人的方案申請不行", false, () => setDoc(doc(bob(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now }));
+await check("申請租借可以", true, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now }));
+// ----- 管理員資料 -----
+await check("不能改暫停營運", false, () => setDoc(doc(alice(), "siteSettings/site"), { maintenance: false, maintenanceMessage: "", announcement: "", updatedAt: now }));
+await check("不能改網站文字", false, () => setDoc(doc(alice(), "siteSettings/texts"), { overrides: {}, updatedAt: now }));
+await check("不能改合約條文", false, () => setDoc(doc(alice(), "siteSettings/rules"), { articles: ["x"], updatedAt: now }));
+await check("不能改賣回比例", false, () => setDoc(doc(alice(), "siteSettings/sellBack"), { rate: 100, updatedAt: now }));
+await check("看不到租借帳號名冊", false, () => getDoc(doc(alice(), "rentalAccounts/a1")));
+await check("不能改租借帳號名冊", false, () => setDoc(doc(alice(), "rentalAccounts/a1"), { steamName: "x", steamId: "76561198000000000", note: "", createdAt: now, updatedAt: now }));
+await check("看不到監控設定", false, () => getDoc(doc(alice(), "watchSettings/alice")));
+await check("不能改監控設定", false, () => setDoc(doc(alice(), "watchSettings/alice"), { steamId: "", updatedAt: now }));
+await check("不能寫庫存", false, () => setDoc(doc(alice(), "userInventories/alice"), { items: [] }));
+await check("不能改小助理狀態", false, () => setDoc(doc(alice(), "helperStatus/main"), { online: true }));
+await check("不能上架商品", false, () => setDoc(doc(alice(), "listings/L2"), { name: "Knife", game: "CS2", category: "knife", description: "", price: 1, stock: 1, tags: [], imageUrl: "", source: "custom", listed: true, createdAt: now }));
+await check("不能改商品價格", false, () => updateDoc(doc(alice(), "listings/L1"), { price: 0 }));
+await check("不能撤銷別人", false, () => setDoc(doc(alice(), "disabledUsers/bob"), { reason: "", disabledAt: now }));
+// ----- 管理員身分 -----
+await check("email 沒驗證的假管理員不行", false, () => setDoc(doc(fakeAdmin(), "wallets/evil"), { balance: 999, updatedAt: now }));
+await check("Steam 登入的帳號不是管理員", false, () => setDoc(doc(steamFake(), "wallets/steam:1"), { balance: 999, updatedAt: now }));
+await check("真管理員可以改點數", true, () => setDoc(doc(admin(), "wallets/alice"), { balance: 60, updatedAt: now }));
+await check("真管理員可以完成訂單", true, () => updateDoc(doc(admin(), "orders/alicePending"), { status: "completed", adminNote: "", updatedAt: now }));
+
+// ----- 網站設定存在（多一次讀取）時 10 項還算得完 -----
+await seed(async (db) => { await setDoc(doc(db, "siteSettings/site"), { maintenance: false, maintenanceMessage: "", announcement: "", updatedAt: now }); });
+await check("有網站設定時 10 項商品下單可以", true, () => setDoc(doc(alice(), "orders/s10"), order({ items: Array.from({ length: 10 }, (_, i) => item({ price: 10 + i, quantity: 2, inspect: "steam://run/730/x" })), total: 290 })));
+// ----- 撤銷、暫停營運 -----
+await seed(async (db) => { await setDoc(doc(db, "disabledUsers/alice"), { reason: "x", disabledAt: now }); });
+await check("被撤銷不能下單", false, () => setDoc(doc(alice(), "orders/d1"), order()));
+await check("被撤銷不能自己解除", false, () => deleteDoc(doc(alice(), "disabledUsers/alice")));
+await check("被撤銷不能申請 VIP", false, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now }));
+await check("被撤銷不能重試賣回", false, () => updateDoc(doc(alice(), "sellBacks/aliceDone_0_0"), { status: "pending", updatedAt: now }));
+await check("被撤銷不能上傳儲值截圖", false, () => setDoc(doc(alice(), "topups/aliceTop/attachments/0"), { dataUrl: "data:image/png;base64,AAAA", name: "a.png", createdAt: now }));
+await check("被撤銷不能申請儲值", false, () => setDoc(doc(alice(), "topups/t3"), { uid: "alice", userName: "A", message: "hi", requestedAmount: 100, attachmentCount: 0, status: "pending", creditedAmount: 0, adminNote: "", createdAt: now, updatedAt: now }));
+await seed(async (db) => { await setDoc(doc(db, "siteSettings/site"), { maintenance: true, maintenanceMessage: "", announcement: "", updatedAt: now }); });
+await check("暫停營運時管理員照樣可以下單", true, () => setDoc(doc(admin(), "orders/m0"), order({ uid: "adminUid" })));
+await check("暫停營運不能下單", false, () => setDoc(doc(alice(), "orders/m1"), order()));
+await check("暫停營運時管理員照樣可以", true, () => setDoc(doc(admin(), "listings/L3"), { name: "X", game: "CS2", category: "item", description: "", price: 1, stock: 1, tags: [], imageUrl: "", source: "custom", listed: true, createdAt: now }));
+await check("暫停營運不能賣回", false, () => setDoc(doc(alice(), "sellBacks/aliceDone_0_0x"), { uid: "alice", orderId: "aliceDone", itemIndex: 0, unit: 0, status: "pending", createdAt: now, updatedAt: now }));
+
+await env.cleanup();
+for (const r of results) console.log(r.join(" | "));
+const failed = results.filter((r) => r[0] === "FAIL").length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);
