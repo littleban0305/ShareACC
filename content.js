@@ -161,36 +161,26 @@ window.ELOSKIN2_TEXT = {
     item: "商品",
     case: "武器箱",
     weapon: "武器",
-    competitor: "競爭者",
     rifle: "步槍",
     sniper: "狙擊槍",
     pistol: "手槍",
     knife: "刀具",
     gloves: "手套",
-    rivals: "Rivals 道具",
-    otherDefault: "其他",
-    otherSuggestions: ["點數卡", "遊戲周邊", "實體商品", "服務", "其他"],
     art: {
       item: "ITEMS",
       case: "CASE",
       weapon: "WEAPONS",
-      competitor: "RIVALS",
       rifle: "M4",
       sniper: "AWP",
       pistol: "USP",
       knife: "KNIFE",
-      gloves: "GLOVES",
-      rivals: "RIVALS"
+      gloves: "GLOVES"
     },
     cs2Items: "CS2 道具"
   },
   games: {
-    all: "全部遊戲",
     cs2: "CS2",
-    rivals: "ROBLOX RIVALS",
-    other: "其他商品",
-    collection: "CS2 收藏庫",
-    combined: "CS2 · ROBLOX RIVALS"
+    collection: "CS2 收藏庫"
   },
   product: {
     notApplicable: "不適用",
@@ -220,7 +210,6 @@ window.ELOSKIN2_TEXT = {
     gamesAria: "依遊戲篩選",
     sortAria: "商品排序",
     sortLabel: "排序",
-    filterGame: "遊戲",
     filterType: "類型",
     filterTags: "標籤",
     anyTag: "所有標籤",
@@ -246,7 +235,6 @@ window.ELOSKIN2_TEXT = {
     maxCartStock: "購物車數量已達目前庫存。"
   },
   trade: {
-    roblox: "Roblox",
     allTypes: "所有類型",
     wear: "磨損程度",
     allWear: "所有磨損程度",
@@ -270,8 +258,6 @@ window.ELOSKIN2_TEXT = {
     any: "不限",
     has: "有",
     hasNot: "沒有",
-    miniGame: "小遊戲",
-    rivals: "Rivals（競爭者）",
     resetFilters: "重設篩選",
     listingRequiresLogin: "登入或註冊後即可建立個人交易刊登。",
     listingNotConnected: "刊登功能尚未連接資料庫，尚未建立真實刊登。"
@@ -547,10 +533,7 @@ window.ELOSKIN2_TEXT = {
     twdPlaceholder: "例如 100",
     twdRate: "1 點 = NT1",
     twdInvalid: "台幣價格需為 0 以上的數字",
-    fieldGame: "遊戲",
     fieldCategory: "類別",
-    fieldCustomCategory: "類別（自己取名）",
-    customCategoryPlaceholder: "例如：點數卡、周邊",
     fieldImage: "圖片網址（選填）",
     imagePlaceholder: "https://...",
     fieldTags: "標籤",
@@ -980,7 +963,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v1.6.1"
+    copyright: "© 2026 ShareACC v1.7"
   },
   messages: {
     favoriteAdded: "已加入收藏",

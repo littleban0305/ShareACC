@@ -9,7 +9,7 @@
   const TAG_MAX_LENGTH = 20;
   const DEFAULT_TAGS = ["熱門", "新品", "特價", "稀有", "限量"];
   const TWD_PER_EC = 1; // ShareACC：1 點 = NT1
-  const CATEGORY_KEYS = ["rifle", "sniper", "pistol", "knife", "gloves", "weapon", "case", "item", "competitor", "rivals"];
+  const CATEGORY_KEYS = ["rifle", "sniper", "pistol", "knife", "gloves", "weapon", "case", "item"];
 
   const productList = $("#admin-product-list");
   const productSearch = $("#admin-product-search");
@@ -68,14 +68,14 @@
 
   // ---------- Shared helpers ----------
 
-  // 非遊戲商品（game = "OTHER"）的類別是管理員自己取的名字，直接顯示
-  function categoryLabel(key, game) {
-    if (game === "OTHER") return String(key || "") || copy.categories.otherDefault;
-    return typeof copy.categories[key] === "string" ? copy.categories[key] : copy.categories.item;
+  // 網站只賣 CS2；舊的非 CS2 商品會照原本的名字顯示，方便管理員找出來刪掉
+  function categoryLabel(key) {
+    if (CATEGORY_KEYS.includes(key)) return copy.categories[key];
+    return String(key || "") || copy.categories.item;
   }
 
   function gameLabel(game) {
-    return game === "OTHER" ? copy.games.other : game === "ROBLOX RIVALS" ? copy.games.rivals : copy.games.cs2;
+    return !game || game === "CS2" ? copy.games.cs2 : String(game);
   }
 
   function detectCategoryKey(name, type) {
@@ -425,7 +425,7 @@
 
   function matchesFilter(listing) {
     const term = productSearch.value.trim().toLocaleLowerCase("zh-Hant");
-    const haystack = [listing.name, categoryLabel(listing.category, listing.game), gameLabel(listing.game), ...(listing.tags || [])]
+    const haystack = [listing.name, categoryLabel(listing.category), gameLabel(listing.game), ...(listing.tags || [])]
       .join(" ").toLocaleLowerCase("zh-Hant");
     if (term && !haystack.includes(term)) return false;
     switch (productFilter.value) {
@@ -483,13 +483,13 @@
     const details = document.createElement("span");
     details.textContent = [
       gameLabel(listing.game),
-      categoryLabel(listing.category, listing.game),
+      categoryLabel(listing.category),
       listing.source === "steam" ? text("admin.sourceSteam") : text("admin.sourceCustom")
     ].filter(Boolean).join(" · ");
     const state = document.createElement("span");
     state.className = "admin-row-state";
     meta.append(title, details, state);
-    summary.append(artElement(listing.imageUrl, categoryLabel(listing.category, listing.game)), meta);
+    summary.append(artElement(listing.imageUrl, categoryLabel(listing.category)), meta);
 
     const nameInput = document.createElement("input");
     nameInput.type = "text";
@@ -728,7 +728,6 @@
 
   const createFields = {
     name: $("#admin-create-name"),
-    game: $("#admin-create-game"),
     category: $("#admin-create-category"),
     price: $("#admin-create-price"),
     twd: $("#admin-create-twd"),
@@ -744,44 +743,6 @@
     option.textContent = categoryLabel(key);
     return option;
   }));
-  createFields.game.replaceChildren(...[["CS2", copy.games.cs2], ["ROBLOX RIVALS", copy.games.rivals], ["OTHER", copy.games.other]].map(([value, label]) => {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    return option;
-  }));
-
-  // 選「其他商品」時，類別改成自己輸入（下拉選單會列出常用的和已經用過的）
-  const customCategoryInput = $("#admin-create-custom-category");
-  const customCategoryOptions = $("#admin-custom-category-options");
-
-  function isOtherGame() {
-    return createMode !== "steam" && createFields.game.value === "OTHER";
-  }
-
-  function updateCategoryField() {
-    const other = isOtherGame();
-    $("#admin-create-category-field").hidden = other;
-    $("#admin-create-custom-category-field").hidden = !other;
-    if (other) {
-      const used = listings.filter((listing) => listing.game === "OTHER").map((listing) => String(listing.category || ""));
-      const names = [...new Set([...copy.categories.otherSuggestions, ...used].filter(Boolean))];
-      customCategoryOptions.replaceChildren(...names.map((name) => {
-        const option = document.createElement("option");
-        option.value = name;
-        return option;
-      }));
-    }
-    updateCreatePreview();
-  }
-
-  function createCategoryValue() {
-    if (!isOtherGame()) return createFields.category.value;
-    return customCategoryInput.value.trim().slice(0, 20) || copy.categories.otherDefault;
-  }
-
-  createFields.game.addEventListener("change", updateCategoryField);
-  customCategoryInput.addEventListener("input", updateCreatePreview);
 
   createTags = createTagEditor([], () => {});
   $("#admin-create-tags").replaceWith(createTags.element);
@@ -794,7 +755,7 @@
 
   function updateCreatePreview() {
     const imageUrl = createMode === "steam" ? selectedSteamItem?.iconUrl : createFields.imageUrl.value.trim();
-    setArt(createArt, imageUrl, categoryLabel(createCategoryValue(), isOtherGame() ? "OTHER" : ""));
+    setArt(createArt, imageUrl, categoryLabel(createFields.category.value));
     createSourceLabel.textContent = createMode === "steam"
       ? selectedSteamItem ? text("admin.createSourceSteam", { name: selectedSteamItem.name }) : text("admin.steamSelectFirst")
       : text("admin.createSourceCustom");
@@ -804,11 +765,7 @@
     createForm.reset();
     createFields.stock.value = "1";
     createFields.listed.checked = true;
-    createFields.game.value = "CS2";
     createFields.category.value = "item";
-    customCategoryInput.value = "";
-    $("#admin-create-category-field").hidden = false;
-    $("#admin-create-custom-category-field").hidden = true;
     createTags.setTags([]);
     selectedSteamItem = null;
     steamGrid.querySelectorAll(".is-selected").forEach((element) => element.classList.remove("is-selected"));
@@ -824,7 +781,6 @@
     });
     steamPicker.hidden = mode !== "steam";
     imageField.hidden = mode === "steam";
-    createFields.game.querySelector('option[value="OTHER"]').disabled = mode === "steam";
     setCreateStatus("");
     resetCreateForm();
     if (mode === "steam" && steamLoadState === "idle") loadSteamInventory();
@@ -880,8 +836,8 @@
     const now = Date.now();
     const data = {
       name,
-      game: createFields.game.value,
-      category: createCategoryValue(),
+      game: "CS2",
+      category: createFields.category.value,
       description: createFields.description.value.trim(),
       price: price.value,
       stock: stock.value,
@@ -1223,7 +1179,6 @@
       element.classList.toggle("is-selected", element.dataset.steamCard === item.key);
     });
     createFields.name.value = item.name;
-    createFields.game.value = "CS2";
     createFields.category.value = detectCategoryKey(item.name, item.type);
     createFields.description.value = item.type;
     createFields.stock.value = String(item.count);

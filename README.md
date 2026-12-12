@@ -1,4 +1,4 @@
-# ShareACC v1.6.1
+# ShareACC v1.7
 
 同學專屬的 CS2 Premier 帳號月租網站。由 ELOSKIN2 複製而來，功能和 ELOSKIN2 一樣，只把名稱和內容換成 ShareACC（EC 改成點數，1 點 = NT1）。網址：https://littleban0305.github.io/ShareACC/
 
@@ -64,6 +64,7 @@
 
 ## 版本紀錄
 
+- **v1.7**（2026-12-12）：網站只賣 CS2。拿掉 ROBLOX RIVALS 和「其他商品」：商店的「遊戲」篩選、Rivals 小遊戲篩選、「競爭者」和「Rivals 道具」分類、首頁對應的分類格子、管理頁上架表單的「遊戲」欄和自訂類別欄。商店一律顯示 CS2 的篩選（類型、磨損、稀有度、StatTrak、貼紙、吊飾）。Firestore 規則改成商品的 `game` 只能是 `CS2`、`category` 只能是 CS2 的八種分類（要重新發布規則）。以前上架的非 CS2 商品不會出現在商店，管理頁還看得到，可以刪掉。
 - **v1.6.1**（2026-12-12）：網站小助理送出要在 Steam App 手動確認的報價時，可以推播到手機的 ntfy App（`bot-config.json` 選填 `ntfyTopic`，設定見 `helper/README.md`「手機推播提醒」）。網站和 Firestore 規則沒改。
 - v1.6（2026-12-12）：賣回換點數。從網站商店用點數買的物品，在訂單卡片按「賣回」→ 網站小助理送交易報價向租借帳號要回那件物品 → 對方在 Steam 接受後才退點，退當初點數價格的 80%（管理頁「訂單」上方可以改）；拒絕或逾時不退。物品收到滿 7 天才能賣回（Steam 交易保護），按鈕會顯示還要等幾天；同一件不能重複賣。小助理購買完成時會記下物品送到租借帳號後的新 assetid。新增集合 `sellBacks`、`siteSettings/sellBack`，`firestore.rules` 有改，要重新發布；舊手機的小助理要更新。
 - v1.5.1（2026-12-12）：刪掉交易頁（網頁、交易訂單、相關程式和樣式）和禮券功能（兌換禮券頁、管理頁「禮券」、購物車選券、禮品訂單、`coupons.js`、`coupons.css`、集合 `coupons`、`userCoupons` 的規則）；網站小助理也拿掉交易訂單和禮券的處理，只出貨購買訂單。商店購買、點數、帳單不變。`firestore.rules` 有改，要重新發布。

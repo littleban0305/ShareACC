@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=62">
+    <link rel="stylesheet" href="styles.css?v=63">
     <link rel="stylesheet" href="admin.css?v=10">
     <link rel="stylesheet" href="profile.css?v=13">
     <link rel="stylesheet" href="orders.css?v=5">
@@ -19,14 +19,14 @@
     <link rel="stylesheet" href="shop.css?v=10">
     <link rel="stylesheet" href="rules.css?v=1">
     <link rel="stylesheet" href="mobile.css?v=2">
-    <script src="content.js?v=66" defer></script>
+    <script src="content.js?v=67" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=5" defer></script>
-    <script src="app.js?v=59" defer></script>
+    <script src="app.js?v=60" defer></script>
     <script src="auth.js?v=29" defer></script>
-    <script src="admin.js?v=19" defer></script>
+    <script src="admin.js?v=20" defer></script>
     <script src="orders.js?v=14" defer></script>
     <script src="sellback.js?v=1" defer></script>
     <script src="wallet.js?v=4" defer></script>
@@ -517,9 +517,7 @@
             </div>
             <div class="admin-create-fields">
               <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldName"></span><input id="admin-create-name" type="text" maxlength="100" required></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldGame"></span><select class="admin-select" id="admin-create-game"></select></label>
               <label class="admin-field" id="admin-create-category-field"><span class="admin-field-label" data-copy="admin.fieldCategory"></span><select class="admin-select" id="admin-create-category"></select></label>
-              <label class="admin-field" id="admin-create-custom-category-field" hidden><span class="admin-field-label" data-copy="admin.fieldCustomCategory"></span><input id="admin-create-custom-category" type="text" maxlength="20" list="admin-custom-category-options" data-copy-placeholder="admin.customCategoryPlaceholder"><datalist id="admin-custom-category-options"></datalist></label>
               <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldTwd"></span><input id="admin-create-twd" type="number" min="0" step="any" inputmode="decimal" data-copy-placeholder="admin.twdPlaceholder" data-copy-title="admin.twdRate"></label>
               <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldPrice"></span><input id="admin-create-price" type="number" min="0" max="10000000" step="1" inputmode="numeric" data-copy-placeholder="admin.pricePlaceholder"></label>
               <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldStock"></span><input id="admin-create-stock" type="number" min="0" max="100000" step="1" inputmode="numeric" value="1"></label>

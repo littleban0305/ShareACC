@@ -20,7 +20,7 @@ window.eloProductVisibilityId = (product) => product.id;
 function isProductPublished(product) {
   return product.listed !== false;
 }
-const LISTING_CATEGORY_ART = { rifle: "rifle", sniper: "sniper", pistol: "pistol", knife: "knife", gloves: "gloves", case: "case", competitor: "competitor", rivals: "rivals" };
+const LISTING_CATEGORY_ART = { rifle: "rifle", sniper: "sniper", pistol: "pistol", knife: "knife", gloves: "gloves", case: "case" };
 const WEAPON_CATEGORY_KEYS = ["weapon", "rifle", "sniper", "pistol", "knife"];
 
 const WEAR_BY_SUFFIX = {
@@ -48,17 +48,10 @@ function detectRarity(type) {
   return "unknown";
 }
 
-function gameName(game) {
-  return game === "OTHER" ? copy.games.other : game === "ROBLOX RIVALS" ? copy.games.rivals : copy.games.cs2;
-}
-
 function listingProduct(listing) {
-  // 非遊戲商品（game = "OTHER"）的類別是管理員自己取的名字
-  const other = listing.game === "OTHER";
-  const key = !other && typeof copy.categories[listing.category] === "string" ? listing.category : "item";
-  const category = other ? String(listing.category || "") || copy.categories.otherDefault : copy.categories[key];
-  const kind = other ? category
-    : key === "case" || key === "competitor" ? category
+  const key = categoryKeys.includes(listing.category) ? listing.category : "item";
+  const category = copy.categories[key];
+  const kind = key === "case" ? category
     : WEAPON_CATEGORY_KEYS.includes(key) ? copy.categories.weapon : copy.categories.item;
   const name = String(listing.name || "");
   return {
@@ -68,7 +61,7 @@ function listingProduct(listing) {
     listingSource: listing.source,
     listed: listing.listed !== false,
     name,
-    game: other ? "OTHER" : listing.game === "ROBLOX RIVALS" ? "ROBLOX RIVALS" : "CS2",
+    game: "CS2",
     category,
     categoryKey: key,
     kind,
@@ -80,12 +73,11 @@ function listingProduct(listing) {
     wearCondition: detectWear(listing.steam?.marketHashName),
     rarityColor: detectRarity(listing.steam?.type || listing.description),
     stattrak: listing.steam?.details?.q === "st" || /stattrak/i.test(`${name} ${listing.steam?.marketHashName || ""}`),
-    miniGame: listing.game === "ROBLOX RIVALS" ? "rivals" : "",
     hasStickers: Boolean(listing.steam?.details?.s?.length),
     hasCharm: Boolean(listing.steam?.details?.k?.length),
     details: listing.steam?.details || null,
     label: category.toUpperCase(),
-    art: other ? "" : LISTING_CATEGORY_ART[key] || "",
+    art: LISTING_CATEGORY_ART[key] || "",
     accent: "#74c9c0",
     iconUrl: /^https:\/\//.test(listing.imageUrl || "") ? listing.imageUrl : "",
     marketHashName: listing.steam?.marketHashName || "",
@@ -93,15 +85,9 @@ function listingProduct(listing) {
     createdAt: Number(listing.createdAt) || 0
   };
 }
-const categoryKeys = ["item", "case", "weapon", "competitor", "rifle", "sniper", "pistol", "knife", "gloves", "rivals"];
+const categoryKeys = ["item", "case", "weapon", "rifle", "sniper", "pistol", "knife", "gloves"];
 const categories = [copy.categories.allItems, ...categoryKeys.map((key) => copy.categories[key])];
-const games = [
-  { id: "all", label: copy.games.all },
-  { id: "CS2", label: copy.games.cs2 },
-  { id: "ROBLOX RIVALS", label: copy.games.rivals },
-  { id: "OTHER", label: copy.games.other }
-];
-const SHOP_GAME_FILTERS = { categories: [], wear: [], rarity: [], stattrak: [], stickers: [], charms: [], miniGame: [] };
+const SHOP_GAME_FILTERS = { categories: [], wear: [], rarity: [], stattrak: [], stickers: [], charms: [] };
 const SHOP_FILTER_KEYS = {
   "shop-type-filter": "categories",
   "shop-tag-filter": "tags",
@@ -109,10 +95,9 @@ const SHOP_FILTER_KEYS = {
   "shop-rarity-filter": "rarity",
   "shop-stattrak-filter": "stattrak",
   "shop-stickers-filter": "stickers",
-  "shop-charms-filter": "charms",
-  "shop-minigame-filter": "miniGame"
+  "shop-charms-filter": "charms"
 };
-const state = { ...structuredClone(SHOP_GAME_FILTERS), tags: [], game: "all", search: "", sort: "featured", openFilter: "", cart: new Map(), favorites: new Set() };
+const state = { ...structuredClone(SHOP_GAME_FILTERS), tags: [], search: "", sort: "featured", openFilter: "", cart: new Map(), favorites: new Set() };
 const favoriteCounts = new Map();
 const favoriteStatusChecks = new Set();
 let homeMarketMode = "popular";
@@ -168,67 +153,45 @@ function renderFilters() {
   const filter = (id, label, key, options, extra = {}) => dropdownFilterMarkup({
     id, label, selected: state[key], options, emptyLabel: copy.trade.any, openFilter: state.openFilter, ...extra
   });
-  const typeKeys = state.game === "CS2" ? ["weapon", "rifle", "sniper", "pistol", "knife", "gloves", "case", "item"] : categoryKeys;
+  const typeKeys = ["weapon", "rifle", "sniper", "pistol", "knife", "gloves", "case", "item"];
   state.tags = state.tags.filter((tag) => availableTags().includes(tag));
   const parts = [
-    dropdownFilterMarkup({ id: "shop-game-filter", label: copy.shop.filterGame, selected: [state.game], multiple: false,
-      options: games.map((game) => ({ value: game.id, label: game.label })), emptyLabel: copy.games.all, openFilter: state.openFilter })
-  ];
-  if (state.game === "ROBLOX RIVALS") {
-    parts.push(filter("shop-minigame-filter", copy.trade.miniGame, "miniGame", [{ value: "rivals", label: copy.trade.rivals }]));
-  } else if (state.game === "OTHER") {
-    // 其他商品的類別是自己取的，列出目前上架商品用到的
-    const otherCategories = [...new Set(products.filter((product) => product.game === "OTHER" && isProductPublished(product)).map((product) => product.category))]
-      .sort((a, b) => a.localeCompare(b, "zh-Hant"));
-    parts.push(filter("shop-type-filter", copy.shop.filterType, "categories",
-      otherCategories.map((category) => ({ value: category, label: category })), { emptyLabel: copy.trade.allTypes }));
-  } else {
-    parts.push(filter("shop-type-filter", copy.shop.filterType, "categories",
-      typeKeys.map((key) => ({ value: copy.categories[key], label: copy.categories[key] })), { emptyLabel: copy.trade.allTypes }));
-  }
-  if (state.game === "CS2") {
-    parts.push(
-      filter("shop-wear-filter", copy.trade.wear, "wear", [
-        { value: "factory-new", label: copy.trade.wearFactoryNew },
-        { value: "minimal-wear", label: copy.trade.wearMinimal },
-        { value: "field-tested", label: copy.trade.wearFieldTested },
-        { value: "well-worn", label: copy.trade.wearWellWorn },
-        { value: "battle-scarred", label: copy.trade.wearBattleScarred }
-      ], { emptyLabel: copy.trade.allWear }),
-      filter("shop-rarity-filter", copy.trade.rarity, "rarity", [
-        { value: "consumer", label: copy.trade.rarityConsumer },
-        { value: "industrial", label: copy.trade.rarityIndustrial },
-        { value: "mil-spec", label: copy.trade.rarityMilSpec },
-        { value: "restricted", label: copy.trade.rarityRestricted },
-        { value: "classified", label: copy.trade.rarityClassified },
-        { value: "covert", label: copy.trade.rarityCovert },
-        { value: "extraordinary", label: copy.trade.rarityExtraordinary }
-      ], { emptyLabel: copy.trade.allRarity }),
-      filter("shop-stattrak-filter", copy.trade.stattrak, "stattrak", yesNo),
-      filter("shop-stickers-filter", copy.trade.stickers, "stickers", yesNo),
-      filter("shop-charms-filter", copy.trade.charms, "charms", yesNo)
-    );
-  }
-  parts.push(
+    filter("shop-type-filter", copy.shop.filterType, "categories",
+      typeKeys.map((key) => ({ value: copy.categories[key], label: copy.categories[key] })), { emptyLabel: copy.trade.allTypes }),
+    filter("shop-wear-filter", copy.trade.wear, "wear", [
+      { value: "factory-new", label: copy.trade.wearFactoryNew },
+      { value: "minimal-wear", label: copy.trade.wearMinimal },
+      { value: "field-tested", label: copy.trade.wearFieldTested },
+      { value: "well-worn", label: copy.trade.wearWellWorn },
+      { value: "battle-scarred", label: copy.trade.wearBattleScarred }
+    ], { emptyLabel: copy.trade.allWear }),
+    filter("shop-rarity-filter", copy.trade.rarity, "rarity", [
+      { value: "consumer", label: copy.trade.rarityConsumer },
+      { value: "industrial", label: copy.trade.rarityIndustrial },
+      { value: "mil-spec", label: copy.trade.rarityMilSpec },
+      { value: "restricted", label: copy.trade.rarityRestricted },
+      { value: "classified", label: copy.trade.rarityClassified },
+      { value: "covert", label: copy.trade.rarityCovert },
+      { value: "extraordinary", label: copy.trade.rarityExtraordinary }
+    ], { emptyLabel: copy.trade.allRarity }),
+    filter("shop-stattrak-filter", copy.trade.stattrak, "stattrak", yesNo),
+    filter("shop-stickers-filter", copy.trade.stickers, "stickers", yesNo),
+    filter("shop-charms-filter", copy.trade.charms, "charms", yesNo),
     dropdownFilterMarkup({ id: "shop-tag-filter", label: copy.shop.filterTags, selected: state.tags,
       options: availableTags().map((tag) => ({ value: tag, label: tag })), emptyLabel: copy.shop.anyTag, openFilter: state.openFilter, note: copy.shop.noTags }),
     dropdownFilterMarkup({ id: "shop-sort-filter", label: copy.shop.sortLabel, selected: [state.sort], multiple: false,
       options: sortOptions, emptyLabel: copy.shop.sortRecommended, openFilter: state.openFilter }),
     `<button class="trade-reset-filters shop-reset-filters" type="button" data-shop-reset>${escapeHtml(copy.trade.resetFilters)}</button>`
-  );
+  ];
   shopFilters.innerHTML = parts.join("");
 }
 
 function matchesGameFilters(filterState, product) {
-  if (filterState.game === "ROBLOX RIVALS" && filterState.miniGame.length
-    && !filterState.miniGame.includes(product.miniGame)) return false;
-  if (filterState.game === "CS2") {
-    if (filterState.wear.length && !filterState.wear.includes(product.wearCondition)) return false;
-    if (filterState.rarity.length && !filterState.rarity.includes(product.rarityColor)) return false;
-    if (filterState.stattrak.length && !filterState.stattrak.includes(product.stattrak ? "yes" : "no")) return false;
-    if (filterState.stickers.length && !filterState.stickers.includes(product.hasStickers ? "yes" : "no")) return false;
-    if (filterState.charms.length && !filterState.charms.includes(product.hasCharm ? "yes" : "no")) return false;
-  }
+  if (filterState.wear.length && !filterState.wear.includes(product.wearCondition)) return false;
+  if (filterState.rarity.length && !filterState.rarity.includes(product.rarityColor)) return false;
+  if (filterState.stattrak.length && !filterState.stattrak.includes(product.stattrak ? "yes" : "no")) return false;
+  if (filterState.stickers.length && !filterState.stickers.includes(product.hasStickers ? "yes" : "no")) return false;
+  if (filterState.charms.length && !filterState.charms.includes(product.hasCharm ? "yes" : "no")) return false;
   return true;
 }
 
@@ -237,9 +200,8 @@ function visibleProducts(filterState = state) {
   const visible = products.filter((product) => {
     if (!isProductPublished(product)) return false;
     const matchesCategory = !filterState.categories.length || filterState.categories.some((category) => product.category === category || product.kind === category);
-    const matchesGame = filterState.game === "all" || product.game === filterState.game;
     const matchesSearch = !term || [product.name, product.game, product.category, product.description, product.wear, ...(product.tags || [])].some((value) => value.toLocaleLowerCase("zh-Hant").includes(term));
-    if (!matchesCategory || !matchesGame || !matchesSearch) return false;
+    if (!matchesCategory || !matchesSearch) return false;
     if (filterState.tags.length && !filterState.tags.some((tag) => (product.tags || []).includes(tag))) return false;
     return matchesGameFilters(filterState, product);
   });
@@ -266,8 +228,7 @@ function renderHomeCategories() {
   const categoryArt = copy.categories.art;
   $("#home-categories").innerHTML = categories.slice(1).map((category, index) => {
     const categoryKey = categoryKeys[index];
-    const gameLabel = ["competitor", "rivals"].includes(categoryKey) ? copy.games.rivals
-      : categoryKey === "item" ? copy.games.combined : copy.games.collection;
+    const gameLabel = categoryKey === "item" ? copy.games.cs2 : copy.games.collection;
     return `
       <button class="category-tile" type="button" data-home-category="${escapeHtml(category)}">
         <span class="category-symbol">${escapeHtml(categoryArt[categoryKey] || "")}</span>
@@ -312,28 +273,15 @@ function productArtwork(product) {
       <path d="M277 132q-17-8-20-28l-9-37q-2-11 7-13 8-1 11 10l8 20-7-40q-1-11 8-12 9 0 11 11l7 39-1-49q0-11 9-11t10 12l2 49 4-39q1-10 10-9 9 1 8 12l-5 47q-2 26-20 39z" fill="${product.accent}"/>
       <path d="m107 83 54-7m-48 19 51-8m111-4 53-7m-48 19 51-8" fill="none" stroke="#d3dcdf" stroke-opacity=".7" stroke-width="4"/>
       <path d="M119 121q17 12 36 2m124-2q17 12 36 2" fill="none" stroke="#10171b" stroke-opacity=".8" stroke-width="4"/>`,
-    rivals: `
-      <path d="m81 111 109-69 40 15-86 90-47-12z" fill="${product.accent}"/>
-      <path d="m190 42 25-19 44 16-29 18z" fill="#9aa8b0"/>
-      <path d="m145 122 42-30 25 11-35 39z" fill="#36444d"/>
-      <path d="m93 107 93-57m-38 69 58-52" fill="none" stroke="#eef5f7" stroke-opacity=".65" stroke-width="3"/>
-      <circle cx="184" cy="74" r="8" fill="#182127" stroke="#eaf3f5" stroke-opacity=".65" stroke-width="3"/>`,
     case: `
       <path d="m112 51 99-24 99 24-99 27z" fill="${product.accent}"/>
       <path d="m112 51v82l99 30V78z" fill="#52616d"/>
       <path d="m211 78 99-27v82l-99 30z" fill="#34434e"/>
       <path d="m146 61 65-16 65 16-65 18z" fill="#1d2a32" fill-opacity=".8"/>
       <path d="M197 69h28v30h-28zM188 107h46v8h-46z" fill="#d4e1e5"/>
-      <path d="m127 60 72 22v62m98-78-75 23v62" fill="none" stroke="#d2dfe4" stroke-opacity=".5" stroke-width="3"/>`,
-    competitor: `
-      <path d="m210 25 105 38v58q-28 43-105 67-77-24-105-67V63z" fill="#425c78"/>
-      <path d="m210 40 88 32v46q-25 34-88 55-63-21-88-55V72z" fill="${product.accent}"/>
-      <circle cx="180" cy="91" r="20" fill="#263c54"/>
-      <circle cx="240" cy="91" r="20" fill="#e2edf5"/>
-      <path d="M143 143q4-36 37-36t37 36m-7 0q4-36 37-36t37 36" fill="none" stroke="#1e354d" stroke-width="13"/>
-      <path d="m196 111 14 14 15-14" fill="none" stroke="#fff" stroke-width="5"/>`
+      <path d="m127 60 72 22v62m98-78-75 23v62" fill="none" stroke="#d2dfe4" stroke-opacity=".5" stroke-width="3"/>`
   }[product.art];
-  if (!silhouette) return `<span class="product-art-placeholder" aria-hidden="true">${escapeHtml(product.game === "OTHER" ? product.category : product.game === "ROBLOX RIVALS" ? "RIVALS" : copy.games.cs2)}</span>`;
+  if (!silhouette) return `<span class="product-art-placeholder" aria-hidden="true">${escapeHtml(copy.games.cs2)}</span>`;
   return `<svg class="product-art" viewBox="0 0 420 180" role="img" aria-label="${escapeHtml(t("product.artAlt", { name: product.name }))}" focusable="false">${silhouette}</svg>`;
 }
 
@@ -473,7 +421,7 @@ function renderCart() {
     const product = products.find((item) => item.id === id);
     return `<div class="cart-row">
       <div class="cart-row-visual has-thumb">${product.iconUrl ? `<img src="${escapeHtml(product.iconUrl)}" alt="" loading="lazy">` : productArtwork(product)}</div>
-      <div class="cart-row-info"><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(product.game === "OTHER" ? product.category : gameName(product.game))}${product.wear === copy.product.notApplicable ? "" : ` · ${escapeHtml(product.wear)}`}</span></div>
+      <div class="cart-row-info"><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(copy.games.cs2)}${product.wear === copy.product.notApplicable ? "" : ` · ${escapeHtml(product.wear)}`}</span></div>
       <strong class="cart-row-price">${product.price.toLocaleString()} ${escapeHtml(t("product.currency"))}</strong>
       <div class="quantity-control">
         <button type="button" data-quantity="${id}" data-change="-1" aria-label="${escapeHtml(t("cart.remove", { name: product.name }))}">-</button>
@@ -503,6 +451,7 @@ window.addEventListener("listingschange", (event) => {
     return;
   }
   setCatalog((listings || [])
+    .filter((listing) => !listing.game || listing.game === "CS2")
     .map(listingProduct)
     .filter((product) => product.name)
     .sort((a, b) => b.createdAt - a.createdAt));
@@ -677,7 +626,7 @@ function setShopFilterOpen(filterId) {
 
 shopFilters.addEventListener("click", (event) => {
   if (event.target.closest("[data-shop-reset]")) {
-    Object.assign(state, structuredClone(SHOP_GAME_FILTERS), { tags: [], game: "all", sort: "featured", openFilter: "" });
+    Object.assign(state, structuredClone(SHOP_GAME_FILTERS), { tags: [], sort: "featured", openFilter: "" });
     renderFilters();
     renderProducts();
     return;
@@ -693,10 +642,7 @@ shopFilters.addEventListener("change", (event) => {
   if (!input) return;
   const filterId = input.closest("[data-shop-filter]").dataset.shopFilter;
   const value = input.value;
-  if (filterId === "shop-game-filter") {
-    if (state.game !== value) Object.assign(state, structuredClone(SHOP_GAME_FILTERS));
-    state.game = value;
-  } else if (filterId === "shop-sort-filter") state.sort = value;
+  if (filterId === "shop-sort-filter") state.sort = value;
   else {
     const key = SHOP_FILTER_KEYS[filterId];
     if (!key) return;
@@ -738,9 +684,6 @@ $("#home-categories").addEventListener("click", (event) => {
   if (!button) return;
   const category = button.dataset.homeCategory;
   state.categories = [category];
-  if (category === copy.categories.item) state.game = "all";
-  else if ([copy.categories.rivals, copy.categories.competitor].includes(category)) state.game = "ROBLOX RIVALS";
-  else state.game = "CS2";
   renderFilters();
   history.pushState(null, "", "#shop");
   navigateTo("shop");
@@ -1529,7 +1472,7 @@ function openProductModal(productId) {
   const details = product.details || {};
   const favoriteCount = favoriteCounts.get(favoriteDocumentId(product)) || 0;
   const specs = [
-    specRow(t("itemModal.game"), product.game === "ROBLOX RIVALS" ? copy.trade.roblox : gameName(product.game)),
+    specRow(t("itemModal.game"), copy.games.cs2),
     detailSpecRows(details, product.marketHashName),
     product.source === "demo" ? "" : specRow(t("itemModal.stock"), t("itemModal.stockValue", { amount: product.stock })),
     specRow(t("itemModal.favorites"), String(favoriteCount)),
