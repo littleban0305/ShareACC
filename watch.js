@@ -7,7 +7,8 @@
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
-  const FIELDS = ["name", "avatar", "customUrl", "privacy", "level", "inventory"];
+  const FIELDS = ["name", "avatar", "customUrl", "privacy", "inventory"];
+  const FREE_CHANGE_MS = 7 * 24 * 60 * 60 * 1000; // 合約第五條：每 7 天可免費換一次名稱與頭像
 
   let currentUser = null;
   let isAdmin = false;
@@ -110,6 +111,13 @@
     if (!hasId) checked.textContent = text("watch.needId");
     else if (!state || state.steamId !== settings.steamId || !state.checkedAt) checked.textContent = text("watch.notChecked");
     else checked.textContent = text("watch.checkedAt", { time: formatTime(state.checkedAt), count: state.itemCount ?? "—" });
+    const free = $("#watch-free");
+    const lastFree = Number(state?.lastFreeChangeAt) || 0;
+    free.hidden = !hasId || !lastFree || state.steamId !== settings.steamId;
+    if (!free.hidden) {
+      const next = lastFree + FREE_CHANGE_MS;
+      free.textContent = text(next > Date.now() ? "watch.freeUsed" : "watch.freeReady", { time: formatTime(lastFree), next: formatTime(next) });
+    }
 
     // 警告
     const alerts = [];

@@ -767,7 +767,9 @@ window.ELOSKIN2_TEXT = {
   },
   watch: {
     title: "偵測偷改設定",
-    intro: "網站小助理每 10 分鐘讀一次租借帳號的公開資料，跟正確設定比對。有變動會推播到 ntfy，並自動記一筆違規。",
+    intro: "網站小助理每 10 分鐘讀一次租借帳號的公開資料，跟正確設定比對。有變動會推播到 ntfy，並自動記一筆違規。名稱和頭像照合約第五條，每 7 天第一次換不算違規，會自動更新正確設定。",
+    freeUsed: "租戶 {time} 免費換過名稱／頭像，{next} 前再換會記違規",
+    freeReady: "租戶上次免費換名稱／頭像是 {time}，現在可以再免費換一次",
     steamIdLabel: "租借帳號 SteamID64",
     saveId: "儲存",
     checkNow: "立即檢查",
@@ -797,7 +799,6 @@ window.ELOSKIN2_TEXT = {
       avatar: "頭像",
       customUrl: "自訂網址",
       privacy: "個人檔案公開狀態",
-      level: "Steam 等級",
       inventory: "庫存公開狀態"
     },
     privacy: {
@@ -1033,7 +1034,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v1.9"
+    copyright: "© 2026 ShareACC v1.9.1"
   },
   messages: {
     favoriteAdded: "已加入收藏",

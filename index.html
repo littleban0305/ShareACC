@@ -19,11 +19,11 @@
     <link rel="stylesheet" href="shop.css?v=10">
     <link rel="stylesheet" href="rules.css?v=1">
     <link rel="stylesheet" href="mobile.css?v=2">
-    <script src="content.js?v=69" defer></script>
+    <script src="content.js?v=70" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
-    <script src="steam-config.js?v=5" defer></script>
+    <script src="steam-config.js?v=6" defer></script>
     <script src="app.js?v=60" defer></script>
     <script src="auth.js?v=29" defer></script>
     <script src="admin.js?v=20" defer></script>
@@ -32,7 +32,7 @@
     <script src="wallet.js?v=5" defer></script>
     <script src="bills.js?v=2" defer></script>
     <script src="rules.js?v=1" defer></script>
-    <script src="watch.js?v=1" defer></script>
+    <script src="watch.js?v=2" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -592,7 +592,7 @@
             <div class="watch-alerts" id="watch-alerts"></div>
             <div class="watch-table" id="watch-table" hidden></div>
             <div class="account-form-footer">
-              <span class="account-sub" id="watch-checked"></span>
+              <span class="account-sub"><span id="watch-checked"></span><br><span id="watch-free" hidden></span></span>
               <button class="admin-primary-button" id="watch-set-baseline" type="button" data-copy="watch.setBaseline"></button>
             </div>
             <h3 data-copy="watch.violationsTitle"></h3>

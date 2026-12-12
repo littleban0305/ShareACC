@@ -1,6 +1,8 @@
 // ShareACC 網站小助理：偵測租借帳號有沒有被偷改設定（v1.9）
 // 每 10 分鐘讀一次租借帳號的「公開」資料，跟管理頁存的正確設定比對：
-//   名稱、頭像、自訂網址、個人檔案公開狀態、Steam 等級、庫存公開狀態，以及庫存有沒有物品不見。
+//   名稱、頭像、自訂網址、個人檔案公開狀態、庫存公開狀態，以及庫存有沒有物品不見。
+// 合約第五條：每 7 天可免費更換一次名稱與頭像。7 天內第一次換（名稱、頭像一起換也算一次）不記違規，
+//   自動更新成新的正確設定並推播告知；7 天內再換才記違規。（v1.9.1）
 // 只讀 Steam 公開網頁，不需要也不會用到租借帳號的密碼或 Steam Guard。
 //   siteSettings/accountWatch：管理頁寫的設定（租借帳號 SteamID64、正確設定 baseline、立即檢查、重設物品清單）
 //   accountWatch/state：小助理寫的最新讀取結果（管理頁顯示用）
@@ -10,13 +12,14 @@
 import { createHash } from "node:crypto";
 
 export const WATCH_INTERVAL_MS = 10 * 60 * 1000;
-export const WATCH_FIELDS = ["name", "avatar", "customUrl", "privacy", "level", "inventory"];
+export const WATCH_FIELDS = ["name", "avatar", "customUrl", "privacy", "inventory"];
+export const FREE_FIELDS = ["name", "avatar"];
+export const FREE_CHANGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const FIELD_LABELS = {
   name: "名稱",
   avatar: "頭像",
   customUrl: "自訂網址",
   privacy: "個人檔案公開狀態",
-  level: "Steam 等級",
   inventory: "庫存公開狀態"
 };
 const MAX_KNOWN_ITEMS = 1000;
@@ -45,12 +48,6 @@ export function parseProfileXml(xml) {
   };
 }
 
-// 個人檔案網頁上的等級（個人檔案不公開時讀不到，回傳 null）
-export function parseLevel(html) {
-  const match = /class="friendPlayerLevelNum">\s*(\d{1,5})\s*</.exec(String(html || ""));
-  return match ? match[1] : null;
-}
-
 // 跟正確設定不一樣的項目。正確設定沒有的項目、這次讀不到的項目都跳過
 export function diffProfile(baseline, current) {
   if (!baseline || !current) return [];
@@ -62,6 +59,13 @@ export function diffProfile(baseline, current) {
     if (String(from) !== String(to)) changes.push({ field, from: String(from), to: String(to) });
   }
   return changes;
+}
+
+// 把變動分成「這次免費換」和「要記違規」。名稱、頭像距離上次免費換滿 7 天，這次的名稱／頭像變動整批算一次免費
+export function splitFreeChanges(changes, lastFreeAt, time) {
+  const free = changes.filter((change) => FREE_FIELDS.includes(change.field));
+  if (!free.length || time - (Number(lastFreeAt) || 0) < FREE_CHANGE_MS) return { free: [], counted: changes };
+  return { free, counted: changes.filter((change) => !FREE_FIELDS.includes(change.field)) };
 }
 
 // 上次還在、這次不見的物品。小助理自己拿走的（賣回）不算
@@ -99,14 +103,7 @@ export async function readProfile(steamId, { fetchImpl = fetch } = {}) {
   const xml = await getText(fetchImpl, `https://steamcommunity.com/profiles/${steamId}/?xml=1`, "text/xml");
   const profile = xml.ok ? parseProfileXml(xml.body) : null;
   if (!profile) throw new Error(`讀不到租借帳號的個人檔案（HTTP ${xml.status}）`);
-  let level = null;
-  try {
-    const page = await getText(fetchImpl, `https://steamcommunity.com/profiles/${steamId}/`, "text/html");
-    level = page.ok ? parseLevel(page.body) : null;
-  } catch {
-    level = null;
-  }
-  return { ...profile, level };
+  return profile;
 }
 
 // 庫存全部物品（包含還在交易保護、暫時不能交易的）。不公開回傳 null
@@ -183,11 +180,27 @@ export function createWatch({ db, push = null, now = () => Date.now(), fetchImpl
         known = items.slice(0, MAX_KNOWN_ITEMS);
       }
 
-      const changes = diffProfile(settings.baseline, current);
+      const time = now();
+      const { free, counted } = splitFreeChanges(diffProfile(settings.baseline, current), state.lastFreeChangeAt, time);
+      let lastFreeChangeAt = Number(state.lastFreeChangeAt) || 0;
+      if (free.length) {
+        // 合約第五條的免費更換：直接更新正確設定，不記違規
+        const update = { updatedAt: time };
+        free.forEach((change) => { update[`baseline.${change.field}`] = change.to; });
+        await db.collection("siteSettings").doc("accountWatch").update(update);
+        settings = { ...settings, baseline: { ...settings.baseline, ...Object.fromEntries(free.map((change) => [change.field, change.to])) } };
+        lastFreeChangeAt = time;
+        const what = free.map((change) => change.field === "avatar" ? "頭像" : `名稱（${change.from || "空白"} → ${change.to || "空白"}）`).join("、");
+        log(`租戶換了${what}，合約第五條每 7 天免費一次，已更新正確設定`);
+        if (push) {
+          push({ title: "租借帳號換了名稱／頭像", message: `換了${what}。合約第五條每 7 天可免費換一次，這次不算違規，已更新正確設定。7 天內再換就會記違規。`.slice(0, 900) })
+            .catch((error) => log("推播失敗：", error.message));
+        }
+      }
+      const changes = counted;
       const rentals = [];
       (await db.collection("rentals").get()).forEach((document) => rentals.push(document.data()));
-      const tenant = activeTenant(rentals, monthNow(now()));
-      const time = now();
+      const tenant = activeTenant(rentals, monthNow(time));
       const base = { uid: tenant.uid, name: tenant.name, detectedAt: time, amount: 0, status: "open", updatedAt: time };
       const added = [];
       for (const change of changes) {
@@ -211,6 +224,7 @@ export function createWatch({ db, push = null, now = () => Date.now(), fetchImpl
         known: known || [],
         knownResetAt: fresh ? resetAt : Number(state.knownResetAt) || 0,
         itemCount: items ? items.length : null,
+        lastFreeChangeAt,
         error: ""
       });
       if (added.length) {
