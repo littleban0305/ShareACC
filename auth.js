@@ -36,11 +36,7 @@ const steamCallback = (() => {
 let authMode = "login";
 let firebaseAuth = null;
 let firebaseDb = null;
-let favoriteAuth = null;
-let favoriteDb = null;
-let favoriteAuthReady = Promise.resolve();
 let firebaseReady = false;
-let anonymousSignInPromise = null;
 const checkedProfileUids = new Set();
 let profileSetupUser = null;
 
@@ -404,20 +400,15 @@ function favoriteDocumentId(product) {
   return encodeURIComponent(productKey);
 }
 
-function ensureFavoriteUser() {
-  if (!favoriteAuth) return Promise.reject(new Error("firebase_auth_unavailable"));
-  if (!anonymousSignInPromise) {
-    anonymousSignInPromise = favoriteAuthReady.then(() => {
-      if (favoriteAuth.currentUser) return favoriteAuth.currentUser;
-      return favoriteAuth.signInAnonymously().then((credential) => credential.user);
-    })
-      .finally(() => { anonymousSignInPromise = null; });
-  }
-  return anonymousSignInPromise;
+// v2.3.2：收藏改用登入的帳號（原本用另一個匿名帳號，換瀏覽器就不見，匿名登入沒開時也存不進去）
+function favoriteUser() {
+  const user = firebaseAuth?.currentUser;
+  return user && !user.isAnonymous ? user : null;
 }
 
 function installFavoriteFeatures() {
-  if (!favoriteDb || !favoriteAuth) return;
+  const favoriteDb = firebaseDb;
+  if (!favoriteDb || !firebaseAuth) return;
   favoriteDb.collection("productFavoriteCounts").onSnapshot((snapshot) => {
     const counts = {};
     snapshot.forEach((document) => {
@@ -428,13 +419,15 @@ function installFavoriteFeatures() {
   });
 
   window.eloGetProductFavorite = async (product) => {
-    const user = await ensureFavoriteUser();
+    const user = favoriteUser();
+    if (!user) return false;
     const reference = favoriteDb.doc(`productFavorites/${favoriteDocumentId(product)}/voters/${user.uid}`);
     return (await reference.get()).exists;
   };
 
   window.eloToggleProductFavorite = async (product, shouldFavorite) => {
-    const user = await ensureFavoriteUser();
+    const user = favoriteUser();
+    if (!user) throw new Error("login_required");
     const productId = favoriteDocumentId(product);
     const countReference = favoriteDb.doc(`productFavoriteCounts/${productId}`);
     const voteReference = favoriteDb.doc(`productFavorites/${productId}/voters/${user.uid}`);
@@ -503,21 +496,6 @@ async function initializeFirebase() {
     try {
       await loadFirebaseScript(`https://www.gstatic.com/firebasejs/${version}/firebase-firestore-compat.js`);
       firebaseDb = firebase.firestore();
-      const favoriteApp = firebase.apps.find((app) => app.name === "ELOSKIN2_FAVORITES")
-        || firebase.initializeApp(firebaseConfig, "ELOSKIN2_FAVORITES");
-      favoriteAuth = favoriteApp.auth();
-      favoriteDb = favoriteApp.firestore();
-      favoriteAuthReady = favoriteAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
-        .catch(() => {})
-        .then(() => new Promise((resolve) => {
-          const unsubscribe = favoriteAuth.onAuthStateChanged(() => {
-            unsubscribe();
-            resolve();
-          }, () => {
-            unsubscribe();
-            resolve();
-          });
-        }));
     } catch (error) {
       console.warn("Firestore unavailable:", error);
     }

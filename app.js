@@ -239,6 +239,7 @@ function visibleProducts(filterState = state) {
 
 function renderProducts() {
   const visible = visibleProducts();
+  visible.forEach(checkFavoriteStatus);
   productGrid.innerHTML = visible.map((product) => productCardMarkup(product)).join("");
   $("#product-total").textContent = visible.length;
   $("#empty-state").hidden = visible.length > 0 || !catalogLoaded;
@@ -397,10 +398,14 @@ function renderHomeProducts() {
 
 function checkFavoriteStatus(product) {
   if (typeof window.eloGetProductFavorite !== "function") return;
+  const uid = window.eloAuthUser?.uid;
+  if (!uid) return;
   const key = productFavoriteKey(product);
   if (favoriteStatusChecks.has(key)) return;
   favoriteStatusChecks.add(key);
   window.eloGetProductFavorite(product).then((isFavorite) => {
+    // 查詢途中換了帳號就不算數
+    if (window.eloAuthUser?.uid !== uid) return;
     const changed = isFavorite !== state.favorites.has(key);
     if (isFavorite) state.favorites.add(key);
     else state.favorites.delete(key);
@@ -409,6 +414,17 @@ function checkFavoriteStatus(product) {
     renderHomeProducts();
     renderProfileFavorites();
   }).catch(() => favoriteStatusChecks.delete(key));
+}
+
+// 登入、登出或換帳號時，收藏狀態重新從這個帳號讀
+let favoriteOwner = null;
+function resetFavoritesForUser() {
+  const uid = window.eloAuthUser?.uid || null;
+  if (uid === favoriteOwner) return;
+  favoriteOwner = uid;
+  state.favorites.clear();
+  favoriteStatusChecks.clear();
+  if (uid) products.forEach(checkFavoriteStatus);
 }
 
 const PREVIEW_COUNT = 5;
@@ -575,6 +591,7 @@ window.addEventListener("hashchange", () => {
   else navigateTo(destination);
 });
 window.addEventListener("eloauthchange", (event) => {
+  resetFavoritesForUser();
   renderProfileFavorites();
   document.body.classList.toggle("is-signed-in", Boolean(event.detail?.user));
   const isAdmin = Boolean(event.detail?.isAdmin);
@@ -1012,6 +1029,11 @@ document.addEventListener("click", (event) => {
   if (favorite) {
     const product = products.find((item) => item.id === favorite.dataset.favorite);
     if (!product) return;
+    if (!window.eloAuthUser) {
+      showToast(t("messages.favoriteLogin"));
+      $("#profile-login").click();
+      return;
+    }
     const key = productFavoriteKey(product);
     const shouldFavorite = !state.favorites.has(key);
     if (shouldFavorite) state.favorites.add(key);
@@ -1037,7 +1059,7 @@ document.addEventListener("click", (event) => {
         renderProducts();
         renderHomeProducts();
         renderProfileFavorites();
-        showToast(t("home.marketUnavailable"));
+        showToast(t("messages.favoriteError"));
       });
     }
     return;

@@ -262,7 +262,7 @@
     $("#bills-not-tenant").hidden = !signedIn || !myRentalLoaded || Boolean(myRental);
     $("#bills-content").hidden = !signedIn || !myRental;
     $("#bills-my-id").textContent = currentUser?.uid || "";
-    const profileStatus = $("#profile-bills-status");
+    const profileStatus = $("#profile-bills-status") || { textContent: "" };
     if (!signedIn) return;
     if (!myRentalLoaded) {
       profileStatus.textContent = "";

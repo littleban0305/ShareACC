@@ -1027,10 +1027,12 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.3.1"
+    copyright: "© 2026 ShareACC v2.3.2"
   },
   messages: {
     favoriteAdded: "已加入收藏",
+    favoriteLogin: "登入後才能收藏",
+    favoriteError: "收藏沒有成功，請稍後再試。",
     favoriteRemoved: "已從收藏移除",
     cartAdded: "已加入購物車"
   }
