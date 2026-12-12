@@ -531,17 +531,21 @@ function updateMarketIndicator() {
 }
 
 function navigateTo(page, shouldScroll = true) {
-  const validPages = ["home", "shop", "rules", "plan", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", ...(window.eloIsAdmin ? ["admin"] : [])];
+  const validPages = ["home", "shop", "rules", "plan", "apply", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", ...(window.eloIsAdmin ? ["admin"] : [])];
   // 帶參數的網址（例如 #page?x=1）只看問號前面
   const name = String(page || "").split("?")[0];
-  const destination = validPages.includes(name) ? name : "home";
+  let destination = validPages.includes(name) ? name : "home";
+  // v2.6：不是租戶（或還沒登入、還在讀）打開租借的三頁，一律改看「申請租借」頁；是租戶就不用看申請頁
+  const rentalPages = ["rules", "bills", "plan"];
+  const tenant = window.eloBills?.isTenant?.();
+  if (rentalPages.includes(destination) && tenant !== true) destination = "apply";
+  else if (destination === "apply" && tenant === true) destination = "rules";
   document.querySelectorAll("[data-page-view]").forEach((view) => {
     const active = view.dataset.pageView === destination;
     view.hidden = !active;
     view.classList.toggle("active", active);
   });
   // 導覽列的「租借」包含規則、帳單、方案三頁（data-page-group），上面的分頁列只在這三頁出現
-  const rentalPages = ["rules", "bills", "plan"];
   $("#rental-tabs").hidden = !rentalPages.includes(destination);
   document.querySelectorAll("[data-page-link]").forEach((link) => {
     const group = (link.dataset.pageGroup || link.dataset.pageLink).split(" ");
@@ -584,6 +588,13 @@ document.querySelectorAll("[data-page]").forEach((button) => {
     history.pushState(null, "", "#profile");
     navigateTo(button.dataset.page);
   });
+});
+// v2.6：登入、登出、變成租戶時，正在看租借頁或申請頁的話重新決定要顯示哪一頁
+window.addEventListener("elorentalstatus", () => {
+  const active = document.querySelector("[data-page-view]:not([hidden])")?.dataset.pageView || "";
+  if (!["rules", "bills", "plan", "apply"].includes(active)) return;
+  const wanted = location.hash.slice(1).split("?")[0];
+  navigateTo(["rules", "bills", "plan", "apply"].includes(wanted) ? wanted : active, false);
 });
 window.addEventListener("hashchange", () => {
   const destination = location.hash.slice(1);

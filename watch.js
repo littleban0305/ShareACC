@@ -4,7 +4,8 @@
 //   violations/{id}：小助理抓到的變動，自動記一筆違規，記在那位租戶名下（同一個變動只記一次）
 //   siteSettings/accountWatch、accountWatch/state：v2.0 以前全站一組的舊資料。
 //     這裡和小助理誰先跑到，就把它搬到當時唯一在租的那位租戶名下（legacyIds = true，違規 id 照舊）
-// 管理頁「租戶」→ 點某位租戶：填 SteamID64、看正確設定和現在的差別、「設為正確設定」、處理違規（填金額、已收款、撤銷）。
+// v2.6：SteamID64 不用在這裡填了，改成在租戶卡片「修改」指派租借帳號（rental-accounts.js 會同步寫進 watchSettings）。
+// 管理頁「租戶」→ 點某位租戶：看指派的帳號、看正確設定和現在的差別、「設為正確設定」、處理違規（填金額、已收款、撤銷）。
 // 租戶的帳單頁：看自己的違規紀錄（撤銷的不顯示）。
 (() => {
   const text = window.eloText;
@@ -154,9 +155,10 @@
     if (!box || !canAdmin()) return;
     pickCurrent();
     const uid = currentUid();
-    const input = $("#watch-steamid");
-    if (document.activeElement !== input) input.value = settings?.steamId || "";
     const hasId = /^\d{17}$/.test(settings?.steamId || "");
+    const rentalNow = (window.eloBills?.adminRentals?.() || []).find((entry) => entry.uid === uid);
+    const accountLabel = window.eloAccounts?.label?.(rentalNow?.accountId || "") || "";
+    $("#watch-account").textContent = accountLabel ? text("watch.accountLine", { account: accountLabel }) : text("watch.noAccount");
     $("#watch-check").disabled = !hasId;
 
     // 上次檢查
@@ -332,30 +334,6 @@
     }
   });
 
-  $("#watch-save-id")?.addEventListener("click", async () => {
-    if (!canAdmin()) return;
-    const uid = currentUid();
-    if (!uid) return;
-    const steamId = $("#watch-steamid").value.trim();
-    if (steamId && !/^\d{17}$/.test(steamId)) {
-      setStatus("watch.idInvalid", "error");
-      return;
-    }
-    const now = Date.now();
-    const data = { steamId, checkRequestedAt: now, updatedAt: now };
-    // 換帳號就把舊的正確設定清掉
-    if (steamId !== (settings?.steamId || "")) {
-      data.baseline = firebase.firestore.FieldValue.delete();
-      data.legacyIds = firebase.firestore.FieldValue.delete();
-    }
-    try {
-      await settingsRef(uid).set(data, { merge: true });
-      setStatus(steamId ? "watch.idSaved" : "watch.idCleared", "success");
-    } catch (error) {
-      setStatus("watch.saveError", "error", { message: error.message });
-    }
-  });
-
   $("#watch-check")?.addEventListener("click", async () => {
     const uid = currentUid();
     if (!canAdmin() || !uid || !settings?.steamId) return;
@@ -479,6 +457,7 @@
   });
   // 管理頁「租戶」切換租戶時重畫這位租戶的帳號監控和違規紀錄
   window.addEventListener("elotenantview", renderAdmin);
+  window.addEventListener("eloaccountsdata", renderAdmin);
 
   window.eloWatch = { violations: () => violations };
 })();

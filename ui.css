@@ -170,7 +170,6 @@ body.filter-modal-open { overflow: hidden; }
 /* ===== 方案頁 ===== */
 .plan-layout[hidden],
 #plan-guest[hidden],
-#plan-not-tenant[hidden] { display: none !important; }
 .plan-layout {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

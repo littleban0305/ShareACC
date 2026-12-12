@@ -3,6 +3,7 @@
 //   點進租戶：帳單與設定、訂單與賣回、儲值申請、違規紀錄、點數紀錄
 //   「其他使用者」：不是租戶的人的訂單／儲值，和還沒指定租戶的違規
 // 各區塊還是由原本的 orders.js、wallet.js、bills.js、watch.js 畫，
+// v2.6：卡片顯示租戶自己的頭像和名稱（userProfiles），不用另外取名；待處理數量包含租借申請。
 // 這裡只決定現在看哪一位（window.eloTenants.matches），切換時發 elotenantview 讓它們重畫。
 (() => {
   const text = window.eloText;
@@ -14,7 +15,7 @@
   let listeners = [];
   let view = { kind: "list", uid: "" };
   let wallets = new Map();
-  let profiles = new Map();
+  let profiles = new Map(); // uid → { name, photo }
   let ledger = [];
   let stopLedger = null;
   let renderQueued = false;
@@ -78,6 +79,30 @@
     return node;
   }
 
+  // 租戶名稱：使用者自己的名稱，讀不到才用租戶資料裡的舊名稱
+  function nameOf(uid) {
+    const rental = rentals().find((entry) => entry.uid === uid);
+    return profiles.get(uid)?.name || rental?.name || `…${shortId(uid)}`;
+  }
+
+  // 頭像：有登入帳號的頭像就顯示圖，沒有（或載入失敗）就顯示名稱第一個字
+  function avatar(uid) {
+    const box = element("span", "tenant-avatar");
+    const initial = element("span", "tenant-avatar-initial", Array.from(nameOf(uid).replace(/^…/, ""))[0] || "?");
+    box.append(initial);
+    const photo = profiles.get(uid)?.photo || "";
+    if (photo) {
+      const image = element("img", "");
+      image.alt = "";
+      image.loading = "lazy";
+      image.referrerPolicy = "no-referrer";
+      image.addEventListener("error", () => image.remove());
+      image.src = photo;
+      box.append(image);
+    }
+    return box;
+  }
+
   function balanceText(uid) {
     return text("tenants.balance", { points: (wallets.get(uid) ?? 0).toLocaleString() });
   }
@@ -96,7 +121,9 @@
     card.type = "button";
     card.dataset.tenant = rental.uid;
     const head = element("span", "tenant-card-head");
-    head.append(element("strong", "", rental.name || `…${shortId(rental.uid)}`), badge(pendingCount((uid) => uid === rental.uid)));
+    const person = element("span", "tenant-person");
+    person.append(avatar(rental.uid), element("strong", "", nameOf(rental.uid)));
+    head.append(person, badge(pendingCount((uid) => uid === rental.uid)));
     const info = element("span", "tenant-card-info");
     info.append(billTag(rental));
     if (window.eloBills?.planOf?.(rental, window.eloBills.currentMonth()) === "vip") info.append(element("span", "order-status tenant-vip-tag", text("plan.tagVip")));
@@ -122,13 +149,13 @@
     if (!canAdmin()) return;
     const uids = tenantUids();
     const sorted = [...rentals()].sort((a, b) => (Boolean(a.endMonth) - Boolean(b.endMonth))
-      || String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant"));
+      || nameOf(a.uid).localeCompare(nameOf(b.uid), "zh-Hant"));
     const cards = sorted.map(tenantCard);
     if (hasOthers(uids)) cards.push(othersCard(uids));
     $("#tenant-grid").replaceChildren(...cards);
     $("#tenant-empty").hidden = sorted.length > 0;
 
-    const total = pendingCount(() => true);
+    const total = pendingCount(() => true) + (window.eloAccounts?.applicationCount?.() || 0);
     const tabBadge = $("#admin-tenants-badge");
     tabBadge.textContent = total;
     tabBadge.hidden = total === 0;
@@ -137,7 +164,7 @@
   function renderDetailHead() {
     if (view.kind === "tenant") {
       const rental = rentals().find((entry) => entry.uid === view.uid);
-      $("#tenant-title").textContent = rental?.name || `…${shortId(view.uid)}`;
+      $("#tenant-title").replaceChildren(avatar(view.uid), element("span", "", rental ? nameOf(view.uid) : `…${shortId(view.uid)}`));
       $("#tenant-balance").textContent = balanceText(view.uid);
     } else if (view.kind === "others") {
       $("#tenant-title").textContent = text("tenants.othersTitle");
@@ -196,6 +223,7 @@
     const uids = tenantUids();
     const choices = [...profiles.entries()]
       .filter(([uid]) => !uids.has(uid))
+      .map(([uid, profile]) => [uid, profile.name])
       .sort((a, b) => String(a[1]).localeCompare(String(b[1]), "zh-Hant"));
     const placeholder = element("option", "", text(choices.length ? "tenants.pickPlaceholder" : "tenants.pickNone"));
     placeholder.value = "";
@@ -206,13 +234,6 @@
     });
     select.replaceChildren(placeholder, ...options);
   }
-
-  $("#rental-pick").addEventListener("change", (event) => {
-    const uid = event.target.value;
-    if (!uid) return;
-    $("#rental-uid").value = uid;
-    $("#rental-name").value = String(profiles.get(uid) || "").slice(0, 30);
-  });
 
   // ---------- 事件 ----------
 
@@ -254,6 +275,7 @@
     if (uid) window.setTimeout(() => setView({ kind: "tenant", uid }), 300);
   });
   window.addEventListener("eloadmindata", queueRender);
+  window.addEventListener("eloaccountsdata", queueRender);
   window.addEventListener("elosellbackupdated", queueRender);
   window.addEventListener("elopagechange", (event) => {
     if (event.detail?.page === "admin") queueRender();
@@ -281,9 +303,15 @@
     // 新增租戶時挑人用；Firestore 規則還沒發布 v2.0 版之前讀不到，就只能貼 ID
     listeners.push(db().collection("userProfiles").onSnapshot((snapshot) => {
       const next = new Map();
-      snapshot.forEach((document) => next.set(document.id, String(document.data().displayName || "").slice(0, 30)));
+      snapshot.forEach((document) => {
+        const data = document.data();
+        const photo = String(data.photoURL || "");
+        next.set(document.id, { name: String(data.displayName || "").slice(0, 30), photo: /^https:\/\//.test(photo) ? photo : "" });
+      });
       profiles = next;
       renderPicker();
+      queueRender();
+      window.dispatchEvent(new Event("elotenantprofiles"));
     }, (error) => {
       console.warn("User profiles unavailable:", error);
       profiles = new Map();
@@ -301,5 +329,5 @@
   });
   window.addEventListener("elofirebaseready", () => { if (isAdmin) startListeners(); });
 
-  window.eloTenants = { matches, current: () => (view.kind === "tenant" ? view.uid : "") };
+  window.eloTenants = { matches, current: () => (view.kind === "tenant" ? view.uid : ""), nameOf, avatar };
 })();

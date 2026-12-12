@@ -135,6 +135,7 @@ async function ensureUserProfile(user) {
     window.eloUserProfile = data;
     window.dispatchEvent(new Event("eloprofilechange"));
     fillProfileForm(user, true);
+    syncProfilePhoto(user, data);
     if (data.displayName && data.displayName !== user.displayName) {
       await user.updateProfile({ displayName: data.displayName });
       updateAccount(user);
@@ -142,6 +143,19 @@ async function ensureUserProfile(user) {
   } catch (error) {
     showProfileSetup(user, authText("profile.setupReadError", { message: error.message }));
   }
+}
+
+// v2.6：登入帳號的頭像（例如 Google 頭像）同步到 userProfiles.photoURL，管理頁租戶卡片才看得到
+function profilePhoto(user) {
+  const url = String(user?.photoURL || "");
+  return /^https:\/\//.test(url) && url.length <= 2048 ? url : "";
+}
+
+function syncProfilePhoto(user, data) {
+  const photoURL = profilePhoto(user);
+  if (!photoURL || data?.photoURL === photoURL) return;
+  firebaseDb.collection("userProfiles").doc(user.uid).set({ photoURL }, { merge: true })
+    .catch((error) => console.warn("Profile photo sync failed:", error));
 }
 
 function isValidSteamTradeUrl(value) {
@@ -184,7 +198,8 @@ profileSetupForm.addEventListener("submit", async (event) => {
   profileSetupStatus.dataset.kind = "info";
   try {
     await user.updateProfile({ displayName });
-    await firebaseDb.collection("userProfiles").doc(user.uid).set({ displayName, tradeUrl });
+    const photoURL = profilePhoto(user);
+    await firebaseDb.collection("userProfiles").doc(user.uid).set(photoURL ? { displayName, tradeUrl, photoURL } : { displayName, tradeUrl });
     window.eloUserProfile = { displayName, tradeUrl };
     window.dispatchEvent(new Event("eloprofilechange"));
     fillProfileForm(user, true);
@@ -243,7 +258,7 @@ profileEditForm.addEventListener("submit", async (event) => {
   submit.disabled = true;
   setProfileEditStatus(authText("profile.profileSaving"), "info");
   try {
-    await firebaseDb.collection("userProfiles").doc(user.uid).set({ displayName, tradeUrl });
+    await firebaseDb.collection("userProfiles").doc(user.uid).set({ displayName, tradeUrl }, { merge: true });
     await user.updateProfile({ displayName });
     window.eloUserProfile = { displayName, tradeUrl };
     window.dispatchEvent(new Event("eloprofilechange"));

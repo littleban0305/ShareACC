@@ -1,8 +1,7 @@
 /* ShareACC 月租帳單（v1.3） */
 
 .bills-layout[hidden],
-#bills-guest[hidden],
-#bills-not-tenant[hidden] {
+#bills-guest[hidden] {
   display: none !important;
 }
 
@@ -32,23 +31,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bills-id-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
 
-.bills-id-row code {
-  padding: 6px 10px;
-  color: #e9eff1;
-  font-size: 13px;
-  word-break: break-all;
-  background: #151f25;
-  border-radius: 8px;
-  user-select: all;
-}
 
 /* 卡片左邊的顏色 */
 .bill-card.bill-due,

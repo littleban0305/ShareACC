@@ -11,30 +11,32 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css?v=64">
-    <link rel="stylesheet" href="admin.css?v=14">
+    <link rel="stylesheet" href="admin.css?v=15">
     <link rel="stylesheet" href="profile.css?v=14">
     <link rel="stylesheet" href="orders.css?v=5">
     <link rel="stylesheet" href="wallet.css?v=2">
-    <link rel="stylesheet" href="bills.css?v=4">
+    <link rel="stylesheet" href="bills.css?v=5">
     <link rel="stylesheet" href="shop.css?v=11">
     <link rel="stylesheet" href="rules.css?v=2">
     <link rel="stylesheet" href="mobile.css?v=4">
-    <link rel="stylesheet" href="ui.css?v=3">
-    <script src="content.js?v=80" defer></script>
+    <link rel="stylesheet" href="ui.css?v=4">
+    <script src="content.js?v=81" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
-    <script src="app.js?v=65" defer></script>
-    <script src="auth.js?v=31" defer></script>
+    <script src="app.js?v=66" defer></script>
+    <script src="auth.js?v=32" defer></script>
     <script src="admin.js?v=23" defer></script>
     <script src="orders.js?v=16" defer></script>
     <script src="sellback.js?v=3" defer></script>
     <script src="wallet.js?v=6" defer></script>
-    <script src="bills.js?v=6" defer></script>
+    <script src="bills.js?v=7" defer></script>
     <script src="rules.js?v=3" defer></script>
-    <script src="watch.js?v=5" defer></script>
-    <script src="tenants.js?v=4" defer></script>
+    <script src="watch.js?v=6" defer></script>
+    <script src="tenants.js?v=5" defer></script>
     <script src="rules-admin.js?v=2" defer></script>
+    <script src="rental-accounts.js?v=1" defer></script>
+    <script src="rental-apply.js?v=1" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -45,7 +47,7 @@
       <nav class="main-nav" id="main-nav" data-copy-aria="nav.mainNavAria">
         <a class="nav-link nav-icon-link active" href="#home" data-page-link="home" data-copy-aria="nav.home" data-copy-title="nav.home"><svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M220-180h150v-250h220v250h150v-390L480-765 220-570v390Zm-60 60v-480l320-240 320 240v480H530v-250H430v250H160Zm320-353Z" fill="currentColor"/></svg></a>
         <a class="nav-link nav-icon-link" href="#shop" data-page-link="shop" data-copy-aria="nav.shop" data-copy-title="nav.shop"><svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M840-519v339q0 24-18 42t-42 18H179q-24 0-42-18t-18-42v-339q-28-24-37-59t2-70l43-135q8-27 28-42t46-15h553q28 0 49 15.5t29 41.5l44 135q11 35 1.5 70T840-519Zm-270-31q29 0 49-19t16-46l-25-165H510v165q0 26 17 45.5t43 19.5Zm-187 0q28 0 47.5-19t19.5-46v-165H350l-25 165q-4 26 14 45.5t44 19.5Zm-182 0q24 0 41.5-16.5T263-607l26-173H189l-46 146q-10 31 8 57.5t50 26.5Zm557 0q32 0 50.5-26t8.5-58l-46-146H671l26 173q3 24 20.5 40.5T758-550ZM179-180h601v-311q1 1-6.5 1H758q-25 0-47.5-10.5T666-533q-16 20-40 31.5T573-490q-30 0-51.5-8.5T480-527q-15 18-38 27.5t-52 9.5q-31 0-55-11t-41-32q-24 21-47 32t-46 11h-13.5q-6.5 0-8.5-1v311Zm601 0H179h601Z" fill="currentColor"/></svg></a>
-        <a class="nav-link nav-icon-link" href="#rules" data-page-link="rules" data-page-group="rules bills plan" data-copy-aria="nav.rental" data-copy-title="nav.rental"><svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M232-432q-20-20-20-48t20-48q20-20 48-20t48 20q20 20 20 48t-20 48q-20 20-48 20t-48-20Zm48 192q-100 0-170-70T40-480q0-100 70-170t170-70q72 0 126 34t85 103h356l113 113-167 153-88-64-88 64-75-60h-51q-25 60-78.5 98.5T280-240Zm0-60q58 0 107-38.5t63-98.5h114l54 45 88-63 82 62 85-79-51-51H450q-12-56-60-96.5T280-660q-75 0-127.5 52.5T100-480q0 75 52.5 127.5T280-300Z" fill="currentColor"/></svg></a>
+        <a class="nav-link nav-icon-link" href="#rules" data-page-link="rules" data-page-group="rules bills plan apply" data-copy-aria="nav.rental" data-copy-title="nav.rental"><svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M232-432q-20-20-20-48t20-48q20-20 48-20t48 20q20 20 20 48t-20 48q-20 20-48 20t-48-20Zm48 192q-100 0-170-70T40-480q0-100 70-170t170-70q72 0 126 34t85 103h356l113 113-167 153-88-64-88 64-75-60h-51q-25 60-78.5 98.5T280-240Zm0-60q58 0 107-38.5t63-98.5h114l54 45 88-63 82 62 85-79-51-51H450q-12-56-60-96.5T280-660q-75 0-127.5 52.5T100-480q0 75 52.5 127.5T280-300Z" fill="currentColor"/></svg></a>
         <a class="nav-link nav-icon-link" id="admin-nav-link" href="#admin" data-page-link="admin" data-copy-aria="nav.admin" data-copy-title="nav.admin" hidden><svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M734.88-289Q753-308 753-333.88q0-25.88-18.12-44t-44-18.12Q665-396 646-377.88q-19 18.12-19 44T646-289q19 19 44.88 19 25.88 0 44-19ZM689.5-145q33.5 0 60.5-14t46-40q-26-14-51.96-21t-54-7q-28.04 0-54.54 7T584-199q19 26 45.5 40t60 14ZM480-80q-138-32-229-156.5T160-522v-239l320-120 320 120v270q-14-7-30-12.5t-30-7.5v-208l-260-96-260 96v197q0 76 24.5 140T307-269.5q38 48.5 84 80.5t89 46q6 12 18 27t20 23q-9 5-19 7.5T480-80Zm212.5 0Q615-80 560-135.5T505-267q0-78.43 54.99-133.72Q614.98-456 693-456q77 0 132.5 55.28Q881-345.43 881-267q0 76-55.5 131.5T692.5-80ZM480-479Z" fill="currentColor"/></svg></a>
         <span class="nav-active-indicator" aria-hidden="true"></span>
       </nav>
@@ -346,10 +348,6 @@
           <p data-copy="bills.loginRequired"></p>
           <button class="admin-primary-button" id="bills-login" type="button" data-copy="nav.account"></button>
         </div>
-        <div class="account-guest" id="bills-not-tenant" hidden>
-          <p data-copy="bills.notTenant"></p>
-          <div class="bills-id-row"><code id="bills-my-id"></code><button class="admin-ghost-button" id="bills-copy-id" type="button" data-copy="bills.copyId"></button></div>
-        </div>
         <div class="bills-layout" id="bills-content" hidden>
           <section class="account-card bills-summary-card" id="bills-summary-card">
             <span class="wallet-label" data-copy="bills.dueNow"></span>
@@ -383,13 +381,21 @@
         <div class="rules-list" id="rules-list"></div>
       </section>
 
+      <section class="page-view section-wrap apply-page" id="page-apply" data-page-view="apply" hidden>
+        <div class="page-heading"><div><h1 data-copy="apply.title"></h1></div></div>
+        <section class="account-card plan-block apply-card">
+          <p id="apply-text"></p>
+          <button class="admin-primary-button" id="apply-button" type="button"></button>
+          <p class="account-status" id="apply-status" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+
       <section class="page-view section-wrap plan-page" id="page-plan" data-page-view="plan" hidden>
         <div class="page-heading"><div><h1 data-copy="plan.title"></h1></div></div>
         <div class="account-guest" id="plan-guest">
           <p data-copy="plan.loginRequired"></p>
           <button class="admin-primary-button" id="plan-login" type="button" data-copy="nav.account"></button>
         </div>
-        <div class="account-guest" id="plan-not-tenant" hidden><p data-copy="plan.notTenant"></p></div>
         <div class="plan-layout" id="plan-content" hidden>
           <section class="account-card plan-current">
             <span class="wallet-label" data-copy="plan.current"></span>
@@ -506,6 +512,10 @@
         </div>
         <section class="admin-card admin-tenants-panel" id="admin-tenants-panel" role="tabpanel" aria-labelledby="admin-tab-tenants" hidden>
           <div id="tenant-home">
+            <section class="tenant-block" id="application-block" hidden>
+              <h2 data-copy="applications.title"></h2>
+              <div class="order-list" id="application-list"></div>
+            </section>
             <section class="tenant-block">
               <div class="tenant-list-head">
                 <h2 data-copy="tenants.listTitle"></h2>
@@ -514,17 +524,35 @@
               <div class="tenant-grid" id="tenant-grid"></div>
               <p class="admin-empty" id="tenant-empty" data-copy="tenants.empty" hidden></p>
             </section>
+            <section class="tenant-block rental-accounts-block">
+              <h2 data-copy="accounts.title"></h2>
+              <div class="order-list" id="account-list"></div>
+              <p class="admin-empty" id="account-empty" data-copy="accounts.empty" hidden></p>
+              <form class="admin-rental-form account-form" id="account-form" novalidate>
+                <h3 id="account-form-title" data-copy="accounts.addTitle"></h3>
+                <div class="admin-rental-fields">
+                  <label class="admin-field"><span class="admin-field-label" data-copy="accounts.fieldName"></span><input id="account-name" type="text" maxlength="40" autocomplete="off"></label>
+                  <label class="admin-field"><span class="admin-field-label" data-copy="accounts.fieldId"></span><input id="account-steamid" type="text" inputmode="numeric" maxlength="17" autocomplete="off" spellcheck="false"></label>
+                  <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="accounts.fieldNote"></span><input id="account-note" type="text" maxlength="100" autocomplete="off"></label>
+                </div>
+                <p class="account-sub" data-copy="accounts.noPassword"></p>
+                <div class="account-form-footer">
+                  <p class="account-status" id="account-form-status" role="status" aria-live="polite"></p>
+                  <button class="admin-ghost-button" id="account-form-cancel" type="button" data-copy="tenants.cancel" hidden></button>
+                  <button class="admin-primary-button" id="account-form-submit" type="submit" data-copy="accounts.save"></button>
+                </div>
+              </form>
+            </section>
           </div>
           <form class="admin-rental-form" id="admin-rental-form" novalidate hidden>
-            <h2 data-copy="bills.adminAddTitle"></h2>
+            <h2 id="rental-form-title" data-copy="bills.adminAddTitle"></h2>
             <div class="admin-rental-fields">
               <label class="admin-field admin-field-wide" id="rental-pick-field"><span class="admin-field-label" data-copy="tenants.pickUser"></span><select class="admin-select" id="rental-pick"></select></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldUid"></span><input id="rental-uid" type="text" maxlength="128" autocomplete="off" spellcheck="false"></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldName"></span><input id="rental-name" type="text" maxlength="30" autocomplete="off"></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldStart"></span><input id="rental-start" type="month"></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldFirstBill"></span><input id="rental-first-bill" type="month"></label>
-              <label class="admin-field"><span class="admin-field-label" data-copy="bills.fieldRent"></span><input id="rental-rent" type="number" min="0" step="1" inputmode="numeric" value="100"></label>
+              <p class="admin-field-wide rental-form-user" id="rental-user" hidden></p>
+              <label class="admin-field" id="rental-plan-field"><span class="admin-field-label" data-copy="tenants.pickPlan"></span><select class="admin-select" id="rental-plan"></select></label>
+              <label class="admin-field"><span class="admin-field-label" data-copy="tenants.pickAccount"></span><select class="admin-select" id="rental-account"></select></label>
             </div>
+            <p class="account-sub rental-form-note" id="rental-form-note"></p>
             <div class="account-form-footer">
               <p class="account-status" id="rental-status" role="status" aria-live="polite"></p>
               <button class="admin-ghost-button" id="rental-cancel" type="button" data-copy="tenants.cancel"></button>
@@ -575,8 +603,7 @@
             <section class="tenant-block admin-watch" id="admin-watch">
               <h3 data-copy="watch.title"></h3>
               <div class="admin-watch-id">
-                <label class="admin-field"><span class="admin-field-label" data-copy="watch.steamIdLabel"></span><input id="watch-steamid" type="text" inputmode="numeric" maxlength="17" autocomplete="off" spellcheck="false"></label>
-                <button class="admin-ghost-button" id="watch-save-id" type="button" data-copy="watch.saveId"></button>
+                <span class="watch-account" id="watch-account"></span>
                 <button class="admin-ghost-button" id="watch-check" type="button" data-copy="watch.checkNow"></button>
               </div>
               <p class="account-status" id="watch-status" role="status" aria-live="polite"></p>

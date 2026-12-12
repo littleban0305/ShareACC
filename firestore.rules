@@ -318,8 +318,11 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
       allow create, update: if request.auth != null
         && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(["displayName", "tradeUrl"])
+        && request.resource.data.keys().hasOnly(["displayName", "tradeUrl", "photoURL"])
         && request.resource.data.keys().hasAll(["displayName", "tradeUrl"])
+        && (!("photoURL" in request.resource.data) || (request.resource.data.photoURL is string
+          && request.resource.data.photoURL.size() <= 2048
+          && (request.resource.data.photoURL == "" || request.resource.data.photoURL.matches("^https://.*"))))
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() > 0
         && request.resource.data.displayName.size() <= 30
@@ -383,7 +386,7 @@ service cloud.firestore {
     }
 
     function validRental(data, userId) {
-      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "createdAt", "updatedAt"])
         && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
         && data.uid == userId
         && data.name is string && data.name.size() > 0 && data.name.size() <= 30
@@ -393,6 +396,7 @@ service cloud.firestore {
         && data.rent is int && data.rent >= 0 && data.rent <= 100000
         && data.sentNotices is list && data.sentNotices.size() <= 60
         && (!("planHistory" in data) || (data.planHistory is list && data.planHistory.size() <= 24))
+        && (!("accountId" in data) || (data.accountId is string && data.accountId.size() <= 64))
         && data.createdAt is int && data.updatedAt is int;
     }
 
@@ -413,6 +417,31 @@ service cloud.firestore {
         && request.resource.data.requestedAt is int;
       allow update: if false;
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+    }
+
+    // v2.6 申請租借：不是租戶的人按「申請租借」自己建一筆、可以撤回；管理員同意（建租戶、指派帳號）或拒絕後刪掉
+    match /rentalApplications/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create: if request.auth != null && request.auth.uid == userId
+        && !exists(/databases/$(database)/documents/rentals/$(userId))
+        && request.resource.data.keys().hasOnly(["uid", "appliedAt"])
+        && request.resource.data.keys().hasAll(["uid", "appliedAt"])
+        && request.resource.data.uid == userId
+        && request.resource.data.appliedAt is int;
+      allow update: if false;
+      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+    }
+
+    // v2.6 租借帳號名冊：只有管理員能看能改。只記 Steam 名稱、SteamID64、備註，絕對不放密碼或 Steam Guard 驗證碼
+    match /rentalAccounts/{accountId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["steamName", "steamId", "note", "createdAt", "updatedAt"])
+        && request.resource.data.keys().hasAll(["steamName", "steamId", "note", "createdAt", "updatedAt"])
+        && request.resource.data.steamName is string && request.resource.data.steamName.size() > 0 && request.resource.data.steamName.size() <= 40
+        && request.resource.data.steamId is string && request.resource.data.steamId.matches("^[0-9]{17}$")
+        && request.resource.data.note is string && request.resource.data.note.size() <= 100
+        && request.resource.data.createdAt is int && request.resource.data.updatedAt is int;
     }
 
     // v2.4 租借 → 方案 → 修改方案：租戶申請改成 VIP／標準，管理員同意或拒絕後刪掉

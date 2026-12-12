@@ -12,6 +12,8 @@
 // v2.4 VIP 方案：月租 NT200，每月繳費送 100 點（準時再 +30），可隨時自己改名稱和頭像。
 //   租戶在「方案」申請 → planRequests/{uid}；管理員在租戶頁按「同意」→ rentals/{uid}.planHistory 加一筆
 //   { month: 下個月, plan }，從那個月起帳單用新月租。planHistory 保留每次換方案的月份，所以舊帳單照舊價錢算。
+// v2.6 不是租戶的人看不到規則／帳單／方案（改看「申請租借」頁，rental-apply.js），isTenant() 給 app.js 判斷。
+//   新增租戶只要選使用者、方案、租借帳號：開始月＝這個月、第一期帳單＝下個月、月租照方案，名稱和頭像讀使用者自己的資料。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
@@ -233,7 +235,6 @@
   function renderPlan() {
     const signedIn = Boolean(currentUser);
     $("#plan-guest").hidden = signedIn;
-    $("#plan-not-tenant").hidden = !signedIn || !myRentalLoaded || Boolean(myRental);
     $("#plan-content").hidden = !signedIn || !myRental;
     if (!signedIn || !myRental) return;
     const current = monthOf(todayYmd());
@@ -338,9 +339,7 @@
     renderPlan();
     const signedIn = Boolean(currentUser);
     $("#bills-guest").hidden = signedIn;
-    $("#bills-not-tenant").hidden = !signedIn || !myRentalLoaded || Boolean(myRental);
     $("#bills-content").hidden = !signedIn || !myRental;
-    $("#bills-my-id").textContent = currentUser?.uid || "";
     const profileStatus = $("#profile-bills-status") || { textContent: "" };
     if (!signedIn) return;
     if (!myRentalLoaded) {
@@ -378,14 +377,6 @@
   }
 
   $("#bills-login").addEventListener("click", () => $("#profile-shortcut")?.click());
-  $("#bills-copy-id").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(currentUser?.uid || "");
-      toast(text("bills.copied"));
-    } catch {
-      toast(text("bills.copyFailed"));
-    }
-  });
 
   // ---------- 管理員：租戶清單 ----------
 
@@ -399,27 +390,41 @@
 
   function resetRentalForm() {
     rentalForm.reset();
-    const current = monthOf(todayYmd());
-    $("#rental-start").value = current;
-    $("#rental-first-bill").value = addMonths(current, 1);
-    $("#rental-rent").value = String(DEFAULT_RENT);
-    $("#rental-uid").readOnly = false;
+    delete rentalForm.dataset.uid;
+    $("#rental-form-title").textContent = text("bills.adminAddTitle");
     $("#rental-pick-field").hidden = false;
+    $("#rental-plan-field").hidden = false;
+    $("#rental-user").hidden = true;
+    $("#rental-plan").replaceChildren(...PLANS.map((plan) => {
+      const option = element("option", "", planOption(plan));
+      option.value = plan;
+      return option;
+    }));
+    window.eloAccounts?.fillSelect?.($("#rental-account"));
+    const current = monthOf(todayYmd());
+    $("#rental-form-note").textContent = text("tenants.formNote", { start: monthLabel(current), first: monthLabel(addMonths(current, 1)) });
   }
 
-  // v2.0：新增／修改租戶的表單平常收起來，按「新增租戶」或租戶卡片上的「修改」才打開
+  // 方案下拉選單的字：「標準方案（NT100／月）」
+  function planOption(plan) {
+    return text("tenants.planOption", { name: planName(plan), rent: plan === "vip" ? VIP_RENT : DEFAULT_RENT });
+  }
+
+  // v2.0：表單平常收起來，按「新增租戶」或租戶卡片上的「修改」才打開。
+  // v2.6：新增＝選使用者、方案、租借帳號；修改＝只換租借帳號（方案由租戶申請、管理員同意）
   function openForm(rental) {
     resetRentalForm();
     setRentalStatus("", "");
     if (rental) {
-      $("#rental-uid").value = rental.uid;
-      $("#rental-uid").readOnly = true;
+      const name = window.eloTenants?.nameOf?.(rental.uid) || rental.name || "";
+      rentalForm.dataset.uid = rental.uid;
+      $("#rental-form-title").textContent = text("bills.editTitle", { name });
       $("#rental-pick-field").hidden = true;
-      $("#rental-name").value = rental.name || "";
-      $("#rental-start").value = rental.startMonth;
-      $("#rental-first-bill").value = firstBillMonth(rental);
-      $("#rental-rent").value = String(rentOf(rental));
-      setRentalStatus("bills.editing", "info", { name: rental.name });
+      $("#rental-plan-field").hidden = true;
+      $("#rental-user").hidden = false;
+      $("#rental-user").textContent = name;
+      window.eloAccounts?.fillSelect?.($("#rental-account"), rental.uid, rental.accountId || "");
+      $("#rental-form-note").textContent = "";
     }
     rentalForm.hidden = false;
     window.dispatchEvent(new Event("elorentalformopen"));
@@ -434,37 +439,52 @@
 
   $("#rental-cancel").addEventListener("click", closeForm);
 
-  $("#rental-start").addEventListener("change", () => {
-    if (MONTH_PATTERN.test($("#rental-start").value)) $("#rental-first-bill").value = addMonths($("#rental-start").value, 1);
-  });
+  // 新增租戶（「新增租戶」表單和同意租借申請都走這裡）：開始月＝這個月、第一期帳單＝下個月
+  async function createRental(uid, plan, accountId) {
+    if (!canAdmin()) throw new Error(text("bills.saveError", { message: "" }));
+    if (adminRentals.some((rental) => rental.uid === uid)) throw new Error(text("tenants.errorExists"));
+    if (!PLANS.includes(plan)) throw new Error(text("tenants.errorPlan"));
+    if (!window.eloAccounts?.isFree?.(accountId, uid)) throw new Error(text("tenants.errorAccountTaken"));
+    const current = monthOf(todayYmd());
+    const now = Date.now();
+    const name = String(window.eloTenants?.nameOf?.(uid) || "").slice(0, 30) || `…${shortId(uid)}`;
+    const data = {
+      uid, name, startMonth: current, firstBillMonth: addMonths(current, 1), endMonth: "", rent: DEFAULT_RENT,
+      accountId, sentNotices: [], createdAt: now, updatedAt: now
+    };
+    if (plan === "vip") data.planHistory = [{ month: current, plan: "vip" }];
+    await db().collection("rentals").doc(uid).set(data);
+    await window.eloAccounts.sync(uid, accountId);
+    window.dispatchEvent(new CustomEvent("elorentalsaved", { detail: { uid } }));
+    return name;
+  }
 
   rentalForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!canAdmin()) return;
-    const uid = $("#rental-uid").value.trim();
-    const name = $("#rental-name").value.trim();
-    const startMonth = $("#rental-start").value;
-    const firstBill = $("#rental-first-bill").value;
-    const rent = Number($("#rental-rent").value);
-    if (!/^[A-Za-z0-9]{10,128}$/.test(uid)) return setRentalStatus("bills.errorUid", "error");
-    if (!name) return setRentalStatus("bills.errorName", "error");
-    if (!MONTH_PATTERN.test(startMonth) || !MONTH_PATTERN.test(firstBill) || firstBill <= startMonth) return setRentalStatus("bills.errorMonth", "error");
-    if (!Number.isInteger(rent) || rent < 0 || rent > 100000) return setRentalStatus("bills.errorRent", "error");
+    const editing = rentalForm.dataset.uid || "";
+    const uid = editing || $("#rental-pick").value;
+    const plan = $("#rental-plan").value;
+    const accountId = $("#rental-account").value;
+    if (!uid) return setRentalStatus("tenants.errorPick", "error");
+    if (!accountId) return setRentalStatus("tenants.errorAccount", "error");
+    if (!window.eloAccounts?.isFree?.(accountId, uid)) return setRentalStatus("tenants.errorAccountTaken", "error");
     const submit = $("#rental-submit");
     submit.disabled = true;
     setRentalStatus("bills.saving", "info");
     try {
-      const reference = db().collection("rentals").doc(uid);
-      const existing = adminRentals.find((rental) => rental.uid === uid);
-      const now = Date.now();
-      if (existing) {
-        await reference.update({ name: name.slice(0, 30), startMonth, firstBillMonth: firstBill, rent, updatedAt: now });
+      let name = "";
+      if (editing) {
+        await db().collection("rentals").doc(uid).update({ accountId, updatedAt: Date.now() });
+        await window.eloAccounts.sync(uid, accountId);
+        name = window.eloTenants?.nameOf?.(uid) || "";
       } else {
-        await reference.set({ uid, name: name.slice(0, 30), startMonth, firstBillMonth: firstBill, endMonth: "", rent, sentNotices: [], createdAt: now, updatedAt: now });
+        name = await createRental(uid, plan, accountId);
+        // 這個人原本有租借申請的話一起清掉
+        await db().collection("rentalApplications").doc(uid).delete().catch(() => {});
       }
       closeForm();
-      toast(text(existing ? "bills.updated" : "bills.added", { name }));
-      window.dispatchEvent(new CustomEvent("elorentalsaved", { detail: { uid } }));
+      toast(text(editing ? "bills.updated" : "bills.added", { name }));
     } catch (error) {
       setRentalStatus("bills.saveError", "error", { message: error.message });
     } finally {
@@ -481,7 +501,7 @@
     card.dataset.uid = rental.uid;
 
     const head = element("div", "order-head");
-    head.append(element("strong", "order-number", rental.name || shortId(rental.uid)));
+    head.append(element("strong", "order-number", window.eloTenants?.nameOf?.(rental.uid) || rental.name || shortId(rental.uid)));
     if (unpaid.length) head.append(element("span", `order-status bill-status-${worst}`, text(worst === "overdue" ? "bills.tagOverdue" : "bills.tagUnpaid", { count: unpaid.length })));
     else head.append(element("span", `order-status bill-status-${ended ? "ended" : "paid"}`, text(ended ? "bills.tagEnded" : "bills.tagClear")));
     head.append(element("span", "order-time", `ID …${shortId(rental.uid)}`));
@@ -490,6 +510,8 @@
     const plan = planOf(rental, current);
     const nextPlan = planOf(rental, addMonths(current, 1));
     const info = [text("bills.infoStart", { month: monthLabel(rental.startMonth) }), `${planName(plan)} ${text("bills.infoRent", { rent: rentFor(rental, current) })}`];
+    const account = window.eloAccounts?.label?.(rental.accountId || "");
+    info.push(account ? text("bills.infoAccount", { account }) : text("bills.infoNoAccount"));
     if (nextPlan !== plan && !ended) info.push(text("plan.switching", { month: monthLabel(addMonths(current, 1)), name: planName(nextPlan) }));
     const planRequest = adminPlanRequests.get(rental.uid);
     if (planRequest && !ended) info.push(text("plan.adminChangeRequested", { date: dateLabel(todayYmd(Number(planRequest.requestedAt) || Date.now())), name: planName(planRequest.plan) }));
@@ -644,7 +666,13 @@
         return;
       }
       if (rentalAction === "resume") {
-        await rentalReference.update({ endMonth: "", updatedAt: Date.now() });
+        // 原本的帳號已經給別人了就先拿掉，請管理員按「修改」重新指派
+        const taken = rental.accountId && !window.eloAccounts?.isFree?.(rental.accountId, rental.uid);
+        await rentalReference.update(taken ? { endMonth: "", accountId: "", updatedAt: Date.now() } : { endMonth: "", updatedAt: Date.now() });
+        if (taken) {
+          await window.eloAccounts.sync(rental.uid, "");
+          toast(text("bills.resumeNoAccount"));
+        }
         return;
       }
       if (rentalAction === "remove") {
@@ -831,12 +859,14 @@
     myPlanRequest = null;
     adminPlanRequests = new Map();
     renderMine();
+    announceStatus();
     if (!currentUser || !db()) return;
     const uid = currentUser.uid;
     listeners.push(db().collection("rentals").doc(uid).onSnapshot((snapshot) => {
       myRental = snapshot.exists ? { uid, ...snapshot.data() } : null;
       myRentalLoaded = true;
       renderMine();
+      announceStatus();
     }, (error) => console.warn("Rental unavailable:", error)));
     listeners.push(db().collection("bills").where("uid", "==", uid).onSnapshot((snapshot) => {
       const next = [];
@@ -891,6 +921,21 @@
     }
   }
 
+  // v2.6：是不是租戶。沒登入＝false，登入了還在讀＝null。變了就通知 app.js 換頁（租借 ↔ 申請租借）
+  function isTenant() {
+    if (!currentUser) return false;
+    if (!myRentalLoaded) return null;
+    return Boolean(myRental);
+  }
+
+  let lastStatus;
+  function announceStatus() {
+    const status = isTenant();
+    if (status === lastStatus) return;
+    lastStatus = status;
+    window.dispatchEvent(new CustomEvent("elorentalstatus", { detail: { tenant: status } }));
+  }
+
   window.addEventListener("eloauthchange", (event) => {
     const detail = event.detail || {};
     const nextUser = detail.user || null;
@@ -909,6 +954,13 @@
     if (page === "admin") renderAdmin();
   });
   window.addEventListener("elotenantview", renderAdmin);
+  // 租借帳號名冊變了：重畫租戶卡片上的帳號，打開中的表單更新可選的帳號
+  window.addEventListener("elotenantprofiles", renderAdmin);
+  window.addEventListener("eloaccountsdata", () => {
+    renderAdmin();
+    const select = $("#rental-account");
+    if (!rentalForm.hidden && document.activeElement !== select) window.eloAccounts?.fillSelect?.(select, rentalForm.dataset.uid || "", select.value);
+  });
   // 跨日、從背景切回來時重算逾期天數，管理員順便補發通知
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
@@ -928,7 +980,11 @@
     planOf,
     planName,
     currentMonth: () => monthOf(todayYmd()),
-    openForm: () => { if (canAdmin()) openForm(null); }
+    openForm: () => { if (canAdmin()) openForm(null); },
+    adminRentalsLoaded: () => adminRentalsLoaded,
+    createRental,
+    planOption,
+    isTenant
   };
   renderMine();
 })();
