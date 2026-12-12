@@ -8,6 +8,7 @@
 //   逾期天數和滯納金都在打開網頁時用台灣日期現算。
 // 帳單通知：管理員打開網站時，自動幫還沒收到通知的租戶發通知（出帳、逾期、逾期超過 14 天）。
 // 點數獎勵（合約第三條）：寬限期內按「已收款」自動送 30 點；首次租借 50 點由管理員在租戶卡片按一次。
+// v2.2 租借 →「方案」：顯示目前方案；取消訂閱＝租戶寫一筆 cancelRequests/{uid}，管理員在租戶頁看到後按「結束租借」。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
@@ -34,6 +35,8 @@
   let adminRentalsLoaded = false;
   let adminBillsLoaded = false;
   let adminRewards = new Map();
+  let myCancel = null;
+  let adminCancels = new Map();
   let noticesRunning = false;
   const confirmTimers = new WeakMap();
 
@@ -197,7 +200,63 @@
 
   // ---------- 租戶：帳單頁、個人頁小卡 ----------
 
+  // ---------- 租借 → 方案（目前方案、修改方案、取消訂閱） ----------
+
+  function renderPlan() {
+    const signedIn = Boolean(currentUser);
+    $("#plan-guest").hidden = signedIn;
+    $("#plan-not-tenant").hidden = !signedIn || !myRentalLoaded || Boolean(myRental);
+    $("#plan-content").hidden = !signedIn || !myRental;
+    if (!signedIn || !myRental) return;
+    $("#plan-name").textContent = text("plan.monthly", { rent: rentOf(myRental) });
+    $("#plan-sub").textContent = text("plan.since", { month: monthLabel(myRental.startMonth) });
+    const ended = MONTH_PATTERN.test(myRental.endMonth || "");
+    const button = $("#plan-cancel");
+    if (button.classList.contains("is-confirming")) return;
+    if (ended) {
+      $("#plan-cancel-text").textContent = text("plan.ended", { month: monthLabel(myRental.endMonth) });
+      button.hidden = true;
+      return;
+    }
+    button.hidden = false;
+    if (myCancel) {
+      $("#plan-cancel-text").textContent = text("plan.requested", { date: dateLabel(todayYmd(Number(myCancel.requestedAt) || Date.now())) });
+      button.textContent = text("plan.withdraw");
+      button.dataset.action = "withdraw";
+    } else {
+      $("#plan-cancel-text").textContent = text("plan.cancelInfo");
+      button.textContent = text("plan.cancel");
+      button.dataset.action = "cancel";
+    }
+  }
+
+  $("#plan-login").addEventListener("click", () => $("#profile-shortcut")?.click());
+  $("#plan-cancel").addEventListener("click", async () => {
+    const button = $("#plan-cancel");
+    if (!currentUser || !db() || !myRental) return;
+    const action = button.dataset.action;
+    const reset = text(action === "withdraw" ? "plan.withdraw" : "plan.cancel");
+    if (action === "cancel" && !armConfirm(button, reset)) return;
+    button.classList.remove("is-confirming");
+    button.disabled = true;
+    const status = $("#plan-cancel-status");
+    status.textContent = "";
+    try {
+      const reference = db().collection("cancelRequests").doc(currentUser.uid);
+      if (action === "cancel") await reference.set({ uid: currentUser.uid, requestedAt: Date.now() });
+      else await reference.delete();
+      toast(text(action === "cancel" ? "plan.cancelSent" : "plan.withdrawn"));
+    } catch (error) {
+      status.dataset.kind = "error";
+      status.textContent = text("plan.cancelError", { message: error.message });
+    } finally {
+      button.disabled = false;
+      renderPlan();
+    }
+  });
+
   function renderMine() {
+    renderPlan();
     const signedIn = Boolean(currentUser);
     $("#bills-guest").hidden = signedIn;
     $("#bills-not-tenant").hidden = !signedIn || !myRentalLoaded || Boolean(myRental);
@@ -352,6 +411,8 @@
     const info = [text("bills.infoStart", { month: monthLabel(rental.startMonth) }), text("bills.infoRent", { rent: rentOf(rental) })];
     if (current === rental.startMonth) info.push(text("bills.infoTrial"));
     if (ended) info.push(text("bills.infoEnded", { month: monthLabel(rental.endMonth) }));
+    const cancel = adminCancels.get(rental.uid);
+    if (cancel && !ended) info.push(text("plan.adminRequested", { date: dateLabel(todayYmd(Number(cancel.requestedAt) || Date.now())) }));
     const welcome = adminRewards.get(`${rental.uid}_welcome`);
     if (welcome) info.push(text("bills.infoWelcome", { points: Number(welcome.amount) || 0 }));
     card.append(element("div", "order-buyer", info.join(" · ")));
@@ -486,6 +547,7 @@
     try {
       if (rentalAction === "end") {
         await rentalReference.update({ endMonth: monthOf(todayYmd()), updatedAt: Date.now() });
+        if (adminCancels.has(rental.uid)) await db().collection("cancelRequests").doc(rental.uid).delete().catch(() => {});
         return;
       }
       if (rentalAction === "resume") {
@@ -629,6 +691,8 @@
 
   function startListeners() {
     stopListeners();
+    myCancel = null;
+    adminCancels = new Map();
     renderMine();
     if (!currentUser || !db()) return;
     const uid = currentUser.uid;
@@ -643,7 +707,17 @@
       myBills = next;
       renderMine();
     }, (error) => console.warn("Bills unavailable:", error)));
+    listeners.push(db().collection("cancelRequests").doc(uid).onSnapshot((snapshot) => {
+      myCancel = snapshot.exists ? snapshot.data() : null;
+      renderPlan();
+    }, (error) => console.warn("Cancel request unavailable:", error)));
     if (canAdmin()) {
+      listeners.push(db().collection("cancelRequests").onSnapshot((snapshot) => {
+        const next = new Map();
+        snapshot.forEach((document) => next.set(document.id, document.data()));
+        adminCancels = next;
+        adminChanged();
+      }, (error) => console.warn("Cancel requests unavailable:", error)));
       resetRentalForm();
       listeners.push(db().collection("rentals").onSnapshot((snapshot) => {
         const next = [];
@@ -684,7 +758,7 @@
   window.addEventListener("elofirebaseready", () => { if (currentUser) startListeners(); });
   window.addEventListener("elopagechange", (event) => {
     const page = event.detail?.page;
-    if (page === "bills" || page === "profile") renderMine();
+    if (page === "bills" || page === "profile" || page === "plan") renderMine();
     if (page === "admin") renderAdmin();
   });
   window.addEventListener("elotenantview", renderAdmin);
@@ -702,6 +776,7 @@
     lateDaysFor,
     adminRentals: () => adminRentals,
     adminSummary,
+    cancelRequested: (uid) => adminCancels.has(uid),
     openForm: () => { if (canAdmin()) openForm(null); }
   };
   renderMine();

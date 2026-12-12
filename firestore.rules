@@ -401,6 +401,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // v2.2 租借 → 方案 → 取消訂閱：租戶自己申請／撤回，管理員看得到、結束租借時刪掉
+    match /cancelRequests/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create: if request.auth != null && request.auth.uid == userId
+        && exists(/databases/$(database)/documents/rentals/$(userId))
+        && request.resource.data.keys().hasOnly(["uid", "requestedAt"])
+        && request.resource.data.keys().hasAll(["uid", "requestedAt"])
+        && request.resource.data.uid == userId
+        && request.resource.data.requestedAt is int;
+      allow update: if false;
+      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+    }
+
     match /bills/{billId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create: if isAdmin()

@@ -97,51 +97,52 @@ const SHOP_FILTER_KEYS = {
   "shop-stickers-filter": "stickers",
   "shop-charms-filter": "charms"
 };
-const state = { ...structuredClone(SHOP_GAME_FILTERS), tags: [], search: "", sort: "featured", openFilter: "", cart: new Map(), favorites: new Set() };
+const state = { ...structuredClone(SHOP_GAME_FILTERS), tags: [], search: "", sort: "featured", cart: new Map(), favorites: new Set() };
 const favoriteCounts = new Map();
 const favoriteStatusChecks = new Set();
 let homeMarketMode = "popular";
 const steamConfig = window.ELOSKIN2_STEAM_CONFIG || {};
 const $ = (selector) => document.querySelector(selector);
 const productGrid = $("#product-grid");
-const shopFilters = $("#shop-filters");
+const shopFilters = $("#filter-modal-body");
+const filterModal = $("#filter-modal");
+let filterDraft = null;
 const cartModal = $("#cart-modal");
 let toastTimer;
 
-function dropdownFilterMarkup({ id, label, selected, options, multiple = true, emptyLabel, openFilter, note = "" }) {
-  const selectedLabels = options.filter(({ value }) => selected.includes(value)).map((option) => option.label);
-  const summary = selectedLabels.length
-    ? `${selectedLabels.slice(0, 2).join("、")}${selectedLabels.length > 2 ? ` +${selectedLabels.length - 2}` : ""}`
-    : emptyLabel;
-  const expanded = openFilter === id;
+// 商店篩選視窗：每一組選項都直接攤開，改的是草稿，按「確定」才套用
+function filterGroupMarkup({ id, label, selected, options, multiple = true, note = "" }) {
   const optionsMarkup = options.map(({ value, label: optionLabel }) => `
-    <label class="trade-filter-option">
-      <input type="${multiple ? "checkbox" : "radio"}" ${multiple ? "" : `name="${id}"`} value="${escapeHtml(value)}" data-filter-value="${escapeHtml(value)}"${selected.includes(value) ? " checked" : ""}>
-      <span class="trade-filter-check" aria-hidden="true"></span>
+    <label class="filter-chip">
+      <input type="${multiple ? "checkbox" : "radio"}" name="${id}" value="${escapeHtml(value)}" data-filter-value="${escapeHtml(value)}"${selected.includes(value) ? " checked" : ""}>
       <span>${escapeHtml(optionLabel)}</span>
     </label>`).join("");
   return `
-    <div class="trade-filter${expanded ? " is-open" : ""}" data-shop-filter="${id}">
-      <button class="trade-filter-toggle" type="button" data-shop-filter-toggle="${id}" aria-expanded="${expanded}" aria-controls="${id}-options">
-        <span class="trade-filter-label">${escapeHtml(label)}</span>
-        <span class="trade-filter-summary">${escapeHtml(summary)}</span>
-        <span class="trade-filter-chevron" aria-hidden="true"></span>
-      </button>
-      <div class="trade-filter-panel" id="${id}-options" aria-hidden="${!expanded}"${expanded ? "" : " inert"}>
-        <div class="trade-filter-panel-inner">
-          <div class="trade-filter-options" role="${multiple ? "group" : "radiogroup"}" aria-label="${escapeHtml(label)}">
-            ${optionsMarkup || `<p class="trade-filter-note">${escapeHtml(note)}</p>`}
-          </div>
-        </div>
-      </div>
-    </div>`;
+    <fieldset class="filter-group" data-shop-filter="${id}">
+      <legend>${escapeHtml(label)}</legend>
+      <div class="filter-chips">${optionsMarkup || `<p class="filter-note">${escapeHtml(note)}</p>`}</div>
+    </fieldset>`;
 }
 
 function availableTags() {
   return [...new Set(products.flatMap((product) => product.tags || []))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
 }
 
-function renderFilters() {
+function emptyFilters() {
+  return { ...structuredClone(SHOP_GAME_FILTERS), tags: [], sort: "featured" };
+}
+
+function pickFilters(source) {
+  return { ...structuredClone(Object.fromEntries(Object.keys(SHOP_GAME_FILTERS).map((key) => [key, source[key]]))), tags: [...source.tags], sort: source.sort };
+}
+
+function activeFilterCount(source) {
+  return Object.keys(SHOP_GAME_FILTERS).reduce((sum, key) => sum + source[key].length, 0) + source.tags.length + (source.sort !== "featured" ? 1 : 0);
+}
+
+function renderFilterModal() {
+  if (!filterDraft) return;
+  const draft = filterDraft;
   const sortOptions = [
     { value: "featured", label: copy.shop.sortRecommended },
     { value: "price-ascending", label: copy.shop.sortPriceLow },
@@ -150,22 +151,20 @@ function renderFilters() {
     { value: "name-ascending", label: copy.shop.sortName }
   ];
   const yesNo = [{ value: "yes", label: copy.trade.has }, { value: "no", label: copy.trade.hasNot }];
-  const filter = (id, label, key, options, extra = {}) => dropdownFilterMarkup({
-    id, label, selected: state[key], options, emptyLabel: copy.trade.any, openFilter: state.openFilter, ...extra
-  });
+  const group = (id, label, key, options, extra = {}) => filterGroupMarkup({ id, label, selected: draft[key], options, ...extra });
   const typeKeys = ["weapon", "rifle", "sniper", "pistol", "knife", "gloves", "case", "item"];
-  state.tags = state.tags.filter((tag) => availableTags().includes(tag));
-  const parts = [
-    filter("shop-type-filter", copy.shop.filterType, "categories",
-      typeKeys.map((key) => ({ value: copy.categories[key], label: copy.categories[key] })), { emptyLabel: copy.trade.allTypes }),
-    filter("shop-wear-filter", copy.trade.wear, "wear", [
+  shopFilters.innerHTML = [
+    filterGroupMarkup({ id: "shop-sort-filter", label: copy.shop.sortLabel, selected: [draft.sort], multiple: false, options: sortOptions }),
+    group("shop-type-filter", copy.shop.filterType, "categories",
+      typeKeys.map((key) => ({ value: copy.categories[key], label: copy.categories[key] }))),
+    group("shop-wear-filter", copy.trade.wear, "wear", [
       { value: "factory-new", label: copy.trade.wearFactoryNew },
       { value: "minimal-wear", label: copy.trade.wearMinimal },
       { value: "field-tested", label: copy.trade.wearFieldTested },
       { value: "well-worn", label: copy.trade.wearWellWorn },
       { value: "battle-scarred", label: copy.trade.wearBattleScarred }
-    ], { emptyLabel: copy.trade.allWear }),
-    filter("shop-rarity-filter", copy.trade.rarity, "rarity", [
+    ]),
+    group("shop-rarity-filter", copy.trade.rarity, "rarity", [
       { value: "consumer", label: copy.trade.rarityConsumer },
       { value: "industrial", label: copy.trade.rarityIndustrial },
       { value: "mil-spec", label: copy.trade.rarityMilSpec },
@@ -173,17 +172,39 @@ function renderFilters() {
       { value: "classified", label: copy.trade.rarityClassified },
       { value: "covert", label: copy.trade.rarityCovert },
       { value: "extraordinary", label: copy.trade.rarityExtraordinary }
-    ], { emptyLabel: copy.trade.allRarity }),
-    filter("shop-stattrak-filter", copy.trade.stattrak, "stattrak", yesNo),
-    filter("shop-stickers-filter", copy.trade.stickers, "stickers", yesNo),
-    filter("shop-charms-filter", copy.trade.charms, "charms", yesNo),
-    dropdownFilterMarkup({ id: "shop-tag-filter", label: copy.shop.filterTags, selected: state.tags,
-      options: availableTags().map((tag) => ({ value: tag, label: tag })), emptyLabel: copy.shop.anyTag, openFilter: state.openFilter, note: copy.shop.noTags }),
-    dropdownFilterMarkup({ id: "shop-sort-filter", label: copy.shop.sortLabel, selected: [state.sort], multiple: false,
-      options: sortOptions, emptyLabel: copy.shop.sortRecommended, openFilter: state.openFilter }),
-    `<button class="trade-reset-filters shop-reset-filters" type="button" data-shop-reset>${escapeHtml(copy.trade.resetFilters)}</button>`
-  ];
-  shopFilters.innerHTML = parts.join("");
+    ]),
+    group("shop-stattrak-filter", copy.trade.stattrak, "stattrak", yesNo),
+    group("shop-stickers-filter", copy.trade.stickers, "stickers", yesNo),
+    group("shop-charms-filter", copy.trade.charms, "charms", yesNo),
+    group("shop-tag-filter", copy.shop.filterTags, "tags", availableTags().map((tag) => ({ value: tag, label: tag })), { note: copy.shop.noTags })
+  ].join("");
+}
+
+// 篩選按鈕上的數字＝目前套用了幾個條件
+function renderFilters() {
+  state.tags = state.tags.filter((tag) => availableTags().includes(tag));
+  const count = activeFilterCount(state);
+  const badge = $("#shop-filter-count");
+  badge.textContent = String(count);
+  badge.hidden = count === 0;
+  $("#shop-filter-open").classList.toggle("has-filters", count > 0);
+  renderFilterModal();
+}
+
+function openFilterModal() {
+  filterDraft = pickFilters(state);
+  renderFilterModal();
+  filterModal.hidden = false;
+  document.body.classList.add("filter-modal-open");
+  window.setTimeout(() => $("#filter-modal-apply").focus({ preventScroll: true }), 50);
+}
+
+function closeFilterModal() {
+  if (filterModal.hidden) return;
+  filterModal.hidden = true;
+  filterDraft = null;
+  document.body.classList.remove("filter-modal-open");
+  $("#shop-filter-open").focus({ preventScroll: true });
 }
 
 function matchesGameFilters(filterState, product) {
@@ -494,7 +515,7 @@ function updateMarketIndicator() {
 }
 
 function navigateTo(page, shouldScroll = true) {
-  const validPages = ["home", "shop", "rules", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", ...(window.eloIsAdmin ? ["admin"] : [])];
+  const validPages = ["home", "shop", "rules", "plan", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", ...(window.eloIsAdmin ? ["admin"] : [])];
   // 帶參數的網址（例如 #page?x=1）只看問號前面
   const name = String(page || "").split("?")[0];
   const destination = validPages.includes(name) ? name : "home";
@@ -503,8 +524,12 @@ function navigateTo(page, shouldScroll = true) {
     view.hidden = !active;
     view.classList.toggle("active", active);
   });
+  // 導覽列的「租借」包含規則、帳單、方案三頁（data-page-group），上面的分頁列只在這三頁出現
+  const rentalPages = ["rules", "bills", "plan"];
+  $("#rental-tabs").hidden = !rentalPages.includes(destination);
   document.querySelectorAll("[data-page-link]").forEach((link) => {
-    const active = link.dataset.pageLink === destination;
+    const group = (link.dataset.pageGroup || link.dataset.pageLink).split(" ");
+    const active = group.includes(destination);
     link.classList.toggle("active", active);
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -564,57 +589,42 @@ window.addEventListener("resize", () => {
   updateMarketIndicator();
 });
 
-function setShopFilterOpen(filterId) {
-  state.openFilter = filterId;
-  shopFilters.querySelectorAll("[data-shop-filter]").forEach((filter) => {
-    const open = filter.dataset.shopFilter === filterId;
-    filter.classList.toggle("is-open", open);
-    filter.querySelector("[data-shop-filter-toggle]").setAttribute("aria-expanded", String(open));
-    const panel = filter.querySelector(".trade-filter-panel");
-    panel.setAttribute("aria-hidden", String(!open));
-    panel.inert = !open;
-  });
-}
-
-shopFilters.addEventListener("click", (event) => {
-  if (event.target.closest("[data-shop-reset]")) {
-    Object.assign(state, structuredClone(SHOP_GAME_FILTERS), { tags: [], sort: "featured", openFilter: "" });
-    renderFilters();
-    renderProducts();
-    return;
-  }
-  const toggle = event.target.closest("[data-shop-filter-toggle]");
-  if (!toggle) return;
-  const filterId = toggle.dataset.shopFilterToggle;
-  setShopFilterOpen(state.openFilter === filterId ? "" : filterId);
+$("#shop-filter-open").addEventListener("click", openFilterModal);
+$("#filter-modal-close").addEventListener("click", closeFilterModal);
+filterModal.addEventListener("click", (event) => {
+  if (event.target === filterModal) closeFilterModal();
+});
+$("#filter-modal-reset").addEventListener("click", () => {
+  filterDraft = emptyFilters();
+  renderFilterModal();
+});
+$("#filter-modal-apply").addEventListener("click", () => {
+  Object.assign(state, pickFilters(filterDraft));
+  closeFilterModal();
+  renderFilters();
+  renderProducts();
+  productGrid.classList.remove("is-entering");
+  void productGrid.offsetWidth;
+  productGrid.classList.add("is-entering");
+  window.setTimeout(() => productGrid.classList.remove("is-entering"), 700);
 });
 
 shopFilters.addEventListener("change", (event) => {
   const input = event.target.closest("[data-filter-value]");
-  if (!input) return;
+  if (!input || !filterDraft) return;
   const filterId = input.closest("[data-shop-filter]").dataset.shopFilter;
   const value = input.value;
-  if (filterId === "shop-sort-filter") state.sort = value;
-  else {
-    const key = SHOP_FILTER_KEYS[filterId];
-    if (!key) return;
-    state[key] = input.checked ? [...new Set([...state[key], value])] : state[key].filter((item) => item !== value);
+  if (filterId === "shop-sort-filter") {
+    filterDraft.sort = value;
+    return;
   }
-  renderFilters();
-  setShopFilterOpen(input.type === "radio" ? "" : filterId);
-  if (input.type !== "radio") {
-    [...shopFilters.querySelectorAll(`#${filterId}-options input`)].find((item) => item.value === value)?.focus({ preventScroll: true });
-  }
-  renderProducts();
-});
-
-document.addEventListener("click", (event) => {
-  if (!state.openFilter || event.target.closest("#shop-filters")) return;
-  setShopFilterOpen("");
+  const key = SHOP_FILTER_KEYS[filterId];
+  if (!key) return;
+  filterDraft[key] = input.checked ? [...new Set([...filterDraft[key], value])] : filterDraft[key].filter((item) => item !== value);
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && state.openFilter) setShopFilterOpen("");
+  if (event.key === "Escape" && !filterModal.hidden) closeFilterModal();
 });
 
 $("#search").addEventListener("input", (event) => {

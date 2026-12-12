@@ -1,0 +1,304 @@
+/* ---------- v2.2：篩選視窗、圖示導覽列、租借分頁、方案頁、手機首頁、互動動畫（最後載入） ---------- */
+
+/* ===== 圖示導覽列 ===== */
+.nav-icon-link svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 721px) {
+  .main-nav { gap: clamp(10px, 2vw, 22px) !important; }
+  .main-nav .nav-icon-link {
+    min-width: 44px;
+    justify-content: center;
+    padding: 0 8px;
+    border-radius: 10px;
+    transition: color .2s ease, background-color .2s ease;
+  }
+  .main-nav .nav-icon-link:hover { background: rgba(80, 219, 197, .08); }
+}
+
+@media (max-width: 720px) {
+  .main-nav .nav-icon-link svg { width: 26px; height: 26px; }
+}
+
+/* ===== 商店：篩選按鈕 ===== */
+.shop-page .page-heading { flex-wrap: wrap; gap: 10px; }
+
+.shop-filter-open {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 0 14px;
+  color: #c6d0d4;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  background: #111920;
+  border: 1px solid #2b3942;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color .2s ease, border-color .2s ease, background-color .2s ease, transform .15s ease;
+}
+.shop-filter-open svg { width: 20px; height: 20px; }
+.shop-filter-open:hover { color: #e5ecee; border-color: #50dbc5; }
+.shop-filter-open.has-filters { color: #50dbc5; border-color: #50dbc5; }
+.shop-filter-count {
+  min-width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 6px;
+  color: #07120f;
+  font-size: 12px;
+  font-weight: 700;
+  background: #50dbc5;
+  border-radius: 999px;
+}
+.shop-filter-count[hidden] { display: none; }
+
+/* ===== 商店：篩選視窗 ===== */
+.filter-modal-backdrop[hidden] { display: none !important; }
+.filter-modal {
+  width: min(520px, 100%) !important;
+  max-height: min(720px, 90vh) !important;
+}
+.filter-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 2px 12px;
+}
+.filter-group {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 0 4px;
+  border: 0;
+  border-bottom: 1px solid #22303a;
+}
+.filter-group:last-child { border-bottom: 0; }
+.filter-group legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 0;
+  color: #8fa0a8;
+  font-size: 13px;
+  font-weight: 600;
+}
+.filter-group legend + * { clear: both; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-chip { position: relative; display: inline-flex; cursor: pointer; }
+.filter-chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.filter-chip span {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  color: #c6d0d4;
+  font-size: 14px;
+  background: #18232b;
+  border: 1px solid #33444e !important;
+  border-radius: 999px;
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, transform .15s ease;
+}
+.filter-chip:hover span { border-color: #4f6c76 !important; }
+.filter-chip input:checked + span { color: #07120f; font-weight: 600; background: #50dbc5; border-color: #50dbc5 !important; }
+.filter-chip input:focus-visible + span { outline: 2px solid #50dbc5; outline-offset: 2px; }
+.filter-chip:active span { transform: scale(.96); }
+.filter-note { margin: 0; color: #708088; font-size: 13px; }
+.filter-modal-foot {
+  display: flex;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #2b3840;
+}
+.filter-modal-foot button { flex: 1 1 0; min-height: 44px; }
+body.filter-modal-open { overflow: hidden; }
+
+@media (max-width: 720px) {
+  .shop-page .page-heading { flex-direction: row !important; align-items: center !important; }
+  .shop-page .page-heading > .shop-title-row { flex: 0 0 100%; }
+  .shop-page .page-heading .search-box { flex: 1 1 0 !important; width: auto !important; min-width: 0; height: 44px !important; }
+  .shop-filter-open { height: 44px; }
+  .filter-modal-backdrop { align-items: end !important; padding: 0 !important; }
+  .filter-modal {
+    width: 100% !important;
+    max-height: 86vh !important;
+    padding: 18px 16px calc(14px + env(safe-area-inset-bottom)) !important;
+    border-radius: 16px 16px 0 0 !important;
+  }
+}
+
+/* ===== 租借：規則／帳單／方案分頁 ===== */
+.rental-tabs[hidden] { display: none !important; }
+.rental-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 22px;
+  margin-bottom: 4px;
+}
+.rental-tab {
+  min-width: 76px;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0 16px;
+  color: #9fb0b6;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  background: #111920;
+  border: 1px solid #22303a;
+  border-radius: 10px;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.rental-tab:hover { color: #e5ecee; border-color: #3a4f58; }
+.rental-tab.active { color: #07120f; background: #50dbc5; border-color: #50dbc5; }
+
+@media (max-width: 720px) {
+  .rental-tabs { margin-top: 14px; }
+  .rental-tab { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+}
+
+/* ===== 方案頁 ===== */
+.plan-layout[hidden],
+#plan-guest[hidden],
+#plan-not-tenant[hidden] { display: none !important; }
+.plan-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.plan-current { display: flex; flex-direction: column; gap: 6px; }
+.plan-block { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.plan-block h2 { margin: 0; font-size: 17px; }
+.plan-block p { margin: 0; color: #9fb0b6; font-size: 14px; line-height: 1.6; }
+.plan-block p:empty { display: none; }
+.plan-block button { min-height: 40px; }
+.plan-block button:disabled { opacity: .5; cursor: not-allowed; }
+.plan-cancel.is-confirming { color: #ff8f8f; border-color: #ff8f8f; }
+
+@media (max-width: 720px) {
+  .plan-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .plan-block button { width: 100%; min-height: 44px; }
+}
+
+/* ===== 手機首頁：橫幅和進入商店放同一排 ===== */
+@media (max-width: 720px) {
+  .hero {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    padding: 24px 20px 8px !important;
+  }
+  .hero-copy { display: contents !important; }
+  .hero-copy h1,
+  .hero-copy p { grid-column: 1 / -1; }
+  .hero-actions {
+    grid-column: 1;
+    grid-row: 3;
+    margin: 0 !important;
+  }
+  .hero-actions .primary-button { width: 100%; justify-content: center; }
+  .hero-banner {
+    grid-column: 2;
+    grid-row: 3;
+    order: 0 !important;
+    width: 100% !important;
+    height: clamp(90px, 28vw, 130px) !important;
+    margin: 0 !important;
+  }
+}
+
+/* ===== 互動動畫 ===== */
+@keyframes ui-page-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ui-modal-in {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes ui-pop-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 換頁時內容淡入 */
+.page-view:not([hidden]),
+.rental-tabs:not([hidden]) { animation: ui-page-in .32s cubic-bezier(.22, 1, .36, 1) both; }
+
+/* 彈出視窗：背景淡入，視窗浮上來 */
+.modal-backdrop:not([hidden]) { animation: ui-fade-in .2s ease both; }
+.modal-backdrop:not([hidden]) > .cart-modal,
+.modal-backdrop:not([hidden]) > [role="dialog"] { animation: ui-modal-in .28s cubic-bezier(.22, 1, .36, 1) both; }
+@media (max-width: 720px) {
+  .filter-modal-backdrop:not([hidden]) > .filter-modal { animation: ui-sheet-in .3s cubic-bezier(.22, 1, .36, 1) both; }
+}
+
+/* 套用篩選後，商品卡片依序出現 */
+.product-grid.is-entering > * { animation: ui-pop-in .3s ease both; }
+.product-grid.is-entering > *:nth-child(2) { animation-delay: .03s; }
+.product-grid.is-entering > *:nth-child(3) { animation-delay: .06s; }
+.product-grid.is-entering > *:nth-child(4) { animation-delay: .09s; }
+.product-grid.is-entering > *:nth-child(5) { animation-delay: .12s; }
+.product-grid.is-entering > *:nth-child(n+6) { animation-delay: .15s; }
+
+/* 按下按鈕時輕輕縮一下 */
+button,
+.primary-button,
+.secondary-button,
+.nav-link,
+.rental-tab {
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled),
+.primary-button,
+.secondary-button {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: .18s;
+  transition-timing-function: ease;
+}
+button:not(:disabled):active,
+.primary-button:active,
+.secondary-button:active { transform: scale(.97); }
+.main-nav .nav-link:active svg,
+.rental-tab:active { transform: scale(.92); }
+.main-nav .nav-link svg { transition: transform .15s ease; }
+
+/* 開關、輸入框聚焦 */
+input,
+select,
+textarea { transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-view:not([hidden]),
+  .rental-tabs:not([hidden]),
+  .modal-backdrop:not([hidden]),
+  .modal-backdrop:not([hidden]) > .cart-modal,
+  .modal-backdrop:not([hidden]) > [role="dialog"],
+  .filter-modal-backdrop:not([hidden]) > .filter-modal,
+  .product-grid.is-entering > * { animation: none !important; }
+  button:not(:disabled):active,
+  .primary-button:active,
+  .secondary-button:active,
+  .main-nav .nav-link:active svg,
+  .rental-tab:active,
+  .filter-chip:active span { transform: none !important; }
+}

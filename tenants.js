@@ -54,13 +54,14 @@
     return false;
   }
 
-  // 待處理：待確認訂單、待處理賣回、待審儲值、新違規
+  // 待處理：待確認訂單、待處理賣回、待審儲值、新違規、申請取消租借
   function pendingCount(test) {
     const orders = (window.eloOrders?.adminOrders?.() || []).filter((order) => order.status === "pending" && test(order.uid || ""));
     const sells = (window.eloSellBack?.all?.() || []).filter((sell) => sell.status === "pending" && test(sell.uid || ""));
     const topups = (window.eloWallet?.adminTopups?.() || []).filter((topup) => topup.status === "pending" && test(topup.uid || ""));
     const violations = (window.eloWatch?.violations?.() || []).filter((item) => item.status === "open" && test(item.uid || ""));
-    return orders.length + sells.length + topups.length + violations.length;
+    const cancels = rentals().filter((rental) => !rental.endMonth && window.eloBills?.cancelRequested?.(rental.uid) && test(rental.uid));
+    return orders.length + sells.length + topups.length + violations.length + cancels.length;
   }
 
   function hasOthers(uids) {
@@ -96,7 +97,9 @@
     const head = element("span", "tenant-card-head");
     head.append(element("strong", "", rental.name || `…${shortId(rental.uid)}`), badge(pendingCount((uid) => uid === rental.uid)));
     const info = element("span", "tenant-card-info");
-    info.append(billTag(rental), element("span", "tenant-card-points", balanceText(rental.uid)));
+    info.append(billTag(rental));
+    if (!rental.endMonth && window.eloBills?.cancelRequested?.(rental.uid)) info.append(element("span", "order-status bill-status-late", text("plan.tagRequested")));
+    info.append(element("span", "tenant-card-points", balanceText(rental.uid)));
     card.append(head, info);
     return card;
   }
