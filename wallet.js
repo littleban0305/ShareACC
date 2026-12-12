@@ -160,6 +160,10 @@
         other.classList.toggle("active", active);
         other.setAttribute("aria-pressed", String(active));
       });
+      const skin = button.dataset.topupMethod === "skin";
+      $("#topup-form").hidden = skin;
+      $("#skin-topup").hidden = !skin;
+      if (skin) window.eloSellBack?.renderWallet();
     });
   });
 

@@ -266,3 +266,21 @@
   .wallet-ledger-row { grid-template-columns: minmax(0, 1fr) auto; }
   .wallet-ledger-time { grid-column: 1; grid-row: 2; }
 }
+
+/* CS2 皮膚儲值（v1.8）：列出可賣回的物品，列的樣式沿用 orders.css 的 .sellback-row */
+.skin-topup {
+  display: grid;
+  gap: 10px;
+}
+
+.skin-topup-intro {
+  margin: 0;
+  color: #9aa8ae;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.skin-topup-list {
+  display: grid;
+  gap: 6px;
+}

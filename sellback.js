@@ -4,6 +4,7 @@
 // 流程：租戶按賣回 → 網站小助理送交易報價向租借帳號要回那件物品 → 對方接受後才退點；拒絕或逾時不退。
 // CS2 交易保護：物品收到滿 7 天才能賣回，按鈕會顯示還要等幾天。
 // 退點、送報價都由小助理（helper/bot-core.mjs）處理，這支只負責顯示和建立申請。
+// v1.8：儲值頁的「CS2 皮膚儲值」列出同樣的物品，用同一筆 sellBacks 紀錄，和訂單卡片上的賣回按鈕不會重複。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
@@ -137,6 +138,38 @@
     box.append(element("span", "order-group-label", text(mode === "admin" ? "sellBack.adminTitle" : "sellBack.title", { rate })), ...visible);
     return box;
   }
+
+  // ---------- 儲值頁：CS2 皮膚儲值 ----------
+
+  function renderWallet() {
+    const list = $("#skin-topup-list");
+    if (!list) return;
+    const intro = $("#skin-topup-intro");
+    if (intro) intro.textContent = text("sellBack.walletIntro", { rate });
+    const orders = (window.eloOrders?.userOrders?.() || [])
+      .filter((order) => order.type === "purchase" && order.status === "completed")
+      .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    const rows = [];
+    if (currentUser && rateLoaded) {
+      orders.forEach((order) => {
+        (order.items || []).forEach((item, itemIndex) => {
+          if (!sellable(item)) return;
+          const quantity = Math.min(100, Number(item.quantity) || 1);
+          for (let unit = 0; unit < quantity; unit += 1) {
+            if (findSell(sellId(order.id, itemIndex, unit))?.status === "completed") continue;
+            rows.push(unitRow(order, item, itemIndex, unit, "user"));
+          }
+        });
+      });
+    }
+    list.replaceChildren(...rows.filter(Boolean));
+    list.hidden = rows.length === 0;
+    const empty = $("#skin-topup-empty");
+    if (empty) empty.hidden = rows.length > 0 || !rateLoaded;
+  }
+
+  window.addEventListener("eloordersupdated", renderWallet);
+  window.addEventListener("elosellbackupdated", renderWallet);
 
   function armConfirm(target) {
     if (target.classList.contains("is-confirming")) {
@@ -286,5 +319,5 @@
     if (currentUser) startListeners();
   });
 
-  window.eloSellBack = { section };
+  window.eloSellBack = { section, renderWallet };
 })();

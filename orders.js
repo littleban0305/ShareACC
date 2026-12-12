@@ -725,6 +725,6 @@
     if (event.detail?.page === "notifications") renderNotifications();
   });
 
-  window.eloOrders = { submitPurchase, notify, openOrdersCharge };
+  window.eloOrders = { submitPurchase, notify, openOrdersCharge, userOrders: () => userOrders };
   renderNotifications();
 })();

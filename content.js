@@ -761,7 +761,9 @@ window.ELOSKIN2_TEXT = {
     adminRateLabel: "賣回退當初點數價格的",
     adminRateSave: "儲存",
     adminRateInvalid: "請輸入 0 到 100 的整數",
-    adminRateSaved: "已儲存：之後的賣回退 {rate}%"
+    adminRateSaved: "已儲存：之後的賣回退 {rate}%",
+    walletIntro: "把在商店用點數買的物品賣回換點數：網站小助理會送交易報價向租借帳號要回物品，接受後退當初點數價格的 {rate}%。",
+    walletEmpty: "目前沒有可以賣回的物品。在商店用點數買的物品收到後會出現在這裡，滿 7 天才能賣回。"
   },
   wallet: {
     title: "儲值",
@@ -776,7 +778,7 @@ window.ELOSKIN2_TEXT = {
     methodAdmin: "管理員驗證",
     methodAdminDesc: "寫下付現的日期和金額，管理員確認收到後入帳",
     methodSkin: "CS2 皮膚儲值",
-    comingSoon: "即將推出",
+    methodSkinDesc: "賣回在商店買的物品，換回點數",
     messageLabel: "說明",
     messagePlaceholder: "例如：12/11 午休當面付現 100 元",
     twdLabel: "台幣 NT$（選填）",
@@ -963,7 +965,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v1.7"
+    copyright: "© 2026 ShareACC v1.8"
   },
   messages: {
     favoriteAdded: "已加入收藏",

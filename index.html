@@ -14,12 +14,12 @@
     <link rel="stylesheet" href="admin.css?v=10">
     <link rel="stylesheet" href="profile.css?v=13">
     <link rel="stylesheet" href="orders.css?v=5">
-    <link rel="stylesheet" href="wallet.css?v=1">
+    <link rel="stylesheet" href="wallet.css?v=2">
     <link rel="stylesheet" href="bills.css?v=1">
     <link rel="stylesheet" href="shop.css?v=10">
     <link rel="stylesheet" href="rules.css?v=1">
     <link rel="stylesheet" href="mobile.css?v=2">
-    <script src="content.js?v=67" defer></script>
+    <script src="content.js?v=68" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -27,9 +27,9 @@
     <script src="app.js?v=60" defer></script>
     <script src="auth.js?v=29" defer></script>
     <script src="admin.js?v=20" defer></script>
-    <script src="orders.js?v=14" defer></script>
-    <script src="sellback.js?v=1" defer></script>
-    <script src="wallet.js?v=4" defer></script>
+    <script src="orders.js?v=15" defer></script>
+    <script src="sellback.js?v=2" defer></script>
+    <script src="wallet.js?v=5" defer></script>
     <script src="bills.js?v=2" defer></script>
     <script src="rules.js?v=1" defer></script>
   </head>
@@ -342,9 +342,9 @@
                 <strong data-copy="wallet.methodAdmin"></strong>
                 <span data-copy="wallet.methodAdminDesc"></span>
               </button>
-              <button class="topup-method" type="button" data-topup-method="skin" aria-pressed="false" disabled>
+              <button class="topup-method" type="button" data-topup-method="skin" aria-pressed="false">
                 <strong data-copy="wallet.methodSkin"></strong>
-                <span data-copy="wallet.comingSoon"></span>
+                <span data-copy="wallet.methodSkinDesc"></span>
               </button>
             </div>
             <form class="topup-form" id="topup-form" novalidate>
@@ -366,6 +366,11 @@
                 <button class="admin-primary-button" id="topup-submit" type="submit" data-copy="wallet.submit"></button>
               </div>
             </form>
+            <div class="skin-topup" id="skin-topup" hidden>
+              <p class="skin-topup-intro" id="skin-topup-intro"></p>
+              <div class="skin-topup-list" id="skin-topup-list" hidden></div>
+              <p class="admin-empty" id="skin-topup-empty" data-copy="sellBack.walletEmpty" hidden></p>
+            </div>
           </section>
           <section class="account-favorites">
             <div class="account-section-heading"><h2 data-copy="wallet.requestsTitle"></h2></div>
