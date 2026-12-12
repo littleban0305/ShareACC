@@ -188,7 +188,7 @@ test("同名物品可以用別件補，獨一無二的不行", () => {
   assert.deepEqual(pickAssets({ items: [{ listingId: "ak", quantity: 1 }] }, unique, [{ assetid: "999", marketHashName: "AK" }]).missing, ["AK"]);
 });
 
-test("購買訂單自動送出報價，接受後完成、扣 EC、扣庫存", async () => {
+test("購買訂單自動送出報價，接受後完成、扣點數、扣庫存", async () => {
   const context = setup();
   context.fake.put("orders", "order1", purchase([{ listingId: "ak", name: "AK 紅線", price: 500, quantity: 1 }, { listingId: "case", name: "千瓦武器箱", price: 50, quantity: 2 }]));
   await start(context);
@@ -219,7 +219,7 @@ test("購買訂單自動送出報價，接受後完成、扣 EC、扣庫存", as
   assert.equal(context.fake.get("wallets", "u1").balance, 400);
 });
 
-test("拒絕報價 → 訂單取消、不扣 EC", async () => {
+test("拒絕報價 → 訂單取消、不扣點數", async () => {
   const context = setup();
   context.fake.put("orders", "order2", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
   await start(context);
@@ -232,7 +232,7 @@ test("拒絕報價 → 訂單取消、不扣 EC", async () => {
   assert.equal(context.fake.get("wallets", "u1").balance, 1000);
 });
 
-test("自訂商品、價格變了 → 交給管理員；EC 不夠 → 取消", async () => {
+test("自訂商品、價格變了 → 交給管理員；點數不夠 → 取消", async () => {
   const context = setup({ balance: 20 });
   context.fake.put("orders", "custom", purchase([{ listingId: "custom", name: "自訂商品", price: 10, quantity: 1 }]));
   context.fake.put("orders", "price", purchase([{ listingId: "case", name: "千瓦武器箱", price: 1, quantity: 1 }]));
@@ -243,7 +243,7 @@ test("自訂商品、價格變了 → 交給管理員；EC 不夠 → 取消", a
   assert.equal(context.fake.get("orders", "custom").status, "pending");
   assert.equal(context.fake.get("orders", "price").bot.state, "manual");
   assert.equal(context.fake.get("orders", "poor").status, "cancelled");
-  assert.match(context.fake.get("orders", "poor").bot.message, /EC 不夠/);
+  assert.match(context.fake.get("orders", "poor").bot.message, /點數不夠/);
 });
 
 test("交易訂單要等管理員交給機器人，會跟買家要物品", async () => {
@@ -316,7 +316,7 @@ test("補貨報價：管理員送來的收下，其他拒絕", () => {
   assert.equal(bot.decideIncoming({ partner: "76561198000000555", giving: 0, receiving: 1 }), "decline");
 });
 
-test("禮品券訂單：自動送出、不扣 EC；被拒絕會把券還回去", async () => {
+test("禮品券訂單：自動送出、不扣點數；被拒絕會把券還回去", async () => {
   const context = setup();
   context.fake.put("coupons", "GIFT-AK", { code: "GIFT-AK", type: "gift", listingId: "case" });
   context.fake.put("userCoupons", "u1_GIFT-AK", { uid: "u1", code: "GIFT-AK", type: "gift", used: true, orderId: "g1" });

@@ -1,8 +1,42 @@
-# ShareACC 庫存中繼站
+# ShareACC 網站小助理
 
-放在家裡的舊手機上跑。網站按「立即讀取」或庫存超過 6 小時沒更新時，這支程式會用手機的網路去跟 Steam 讀庫存，再寫回網站。
+放在家裡的舊手機上跑，一支程式做兩件事：
+
+1. **讀 Steam 庫存**：網站按「立即讀取」、庫存超過 6 小時沒更新、管理頁上架時，小助理用手機的網路去跟 Steam 讀庫存，再寫回網站。
+2. **交易機器人（選用）**：有 `bot-config.json` 才會開，自動送 Steam 交易報價出貨，設定方式在第五節。
+
+小助理每分鐘回報一次在線狀態。網站頁尾、設定頁的 Steam 庫存卡片、管理頁都會顯示：綠點 **網站小助理 online**，超過 3 分鐘沒回報就變紅點 **網站小助理 offline**。
 
 Steam 會擋雲端主機（Cloudflare、GitHub），但不會擋家用 Wi-Fi 或行動網路，所以要用手機跑。手機只需要連網，不用開任何連接埠，也不用 Cloudflare Tunnel。
+
+## 從舊的「中繼站」換過來（之前有裝過的才要看）
+
+舊版的 `relay` 資料夾在 v1.4 改名成 `helper`，原本的 `relay.mjs`、`bot.mjs` 合併成一支 `helper.mjs`。舊手機上照這樣搬：
+
+1. 在 Termux 按 `Ctrl + C` 停掉正在跑的中繼站。
+2. 依序貼上（會把舊資料夾裡的金鑰、機器人設定搬到新資料夾，沒有的檔案會跳過）：
+
+```bash
+cd ~/ShareACC
+git pull
+mkdir -p helper
+for f in serviceAccount.json bot-config.json bot.maFile; do [ -f relay/$f ] && mv relay/$f helper/; done
+[ -d relay/bot-data ] && mv relay/bot-data helper/
+cd helper
+npm install
+./start.sh
+```
+
+3. 有設定開機自動啟動的話，把舊的開機腳本換掉：
+
+```bash
+rm -f ~/.termux/boot/start-relay.sh
+mkdir -p ~/.termux/boot
+printf '#!/data/data/com.termux/files/usr/bin/bash\n~/ShareACC/helper/start.sh > ~/helper.log 2>&1\n' > ~/.termux/boot/start-helper.sh
+chmod +x ~/.termux/boot/start-helper.sh
+```
+
+4. 確認 `~/ShareACC/relay` 裡已經沒有重要檔案後，可以刪掉：`rm -rf ~/ShareACC/relay`
 
 ## 一、手機安裝 Termux（只做一次）
 
@@ -15,7 +49,7 @@ pkg update -y && pkg upgrade -y
 pkg install -y nodejs git
 termux-setup-storage
 git clone https://github.com/littleban0305/ShareACC.git
-cd ShareACC/relay
+cd ShareACC/helper
 npm install
 ```
 
@@ -25,11 +59,11 @@ npm install
 
 1. 電腦打開 Firebase Console → 你的專案 → 左上齒輪「專案設定」→「服務帳戶」分頁。
 2. 按「產生新的私密金鑰」，會下載一個 `.json` 檔。
-3. 把這個檔案傳到中繼站手機的「下載」資料夾（用 LINE 傳給自己、USB 或 Google 雲端硬碟都可以）。
+3. 把這個檔案傳到小助理手機的「下載」資料夾（用 LINE 傳給自己、USB 或 Google 雲端硬碟都可以）。
 4. 在 Termux 執行（檔名換成你下載的名字）：
 
 ```bash
-cp ~/storage/downloads/你的檔名.json ~/ShareACC/relay/serviceAccount.json
+cp ~/storage/downloads/你的檔名.json ~/ShareACC/helper/serviceAccount.json
 ```
 
 這個金鑰等於整個資料庫的管理員權限：**不要傳給別人、不要上傳到 GitHub**（專案的 `.gitignore` 已經排除它了）。
@@ -37,11 +71,11 @@ cp ~/storage/downloads/你的檔名.json ~/ShareACC/relay/serviceAccount.json
 ## 三、啟動
 
 ```bash
-cd ~/ShareACC/relay
+cd ~/ShareACC/helper
 ./start.sh
 ```
 
-看到「庫存中繼站啟動」就成功了，網站個人頁面的 Steam 庫存卡片會顯示「中繼站在線」。程式當掉或斷網時，`start.sh` 會自己重開；每次重開也會順便更新到 GitHub 上的最新版本。
+看到「網站小助理啟動」和「讀庫存功能就緒」就成功了，網站頁尾會出現綠點「網站小助理 online」。程式當掉或斷網時，`start.sh` 會自己重開；每次重開也會順便更新到 GitHub 上的最新版本。
 
 ## 四、讓它一直開著
 
@@ -53,20 +87,20 @@ cd ~/ShareACC/relay
 
 ```bash
 mkdir -p ~/.termux/boot
-printf '#!/data/data/com.termux/files/usr/bin/bash\n~/ShareACC/relay/start.sh > ~/relay.log 2>&1\n' > ~/.termux/boot/start-relay.sh
-chmod +x ~/.termux/boot/start-relay.sh
+printf '#!/data/data/com.termux/files/usr/bin/bash\n~/ShareACC/helper/start.sh > ~/helper.log 2>&1\n' > ~/.termux/boot/start-helper.sh
+chmod +x ~/.termux/boot/start-helper.sh
 ```
 
 裝完 Termux:Boot 後要先手動打開它一次，之後手機重開機就會自動跑。
 
-## 五、Steam 交易機器人（選用）
+## 五、交易機器人（選用）
 
 裝好之後，網站的訂單就能自動出貨：
 
-- **購買訂單**（只用 EC 付款、商品是從 Steam 庫存上架的）：買家一下單，機器人就自動送出 Steam 交易報價。
-- **交易訂單**（買家也要給物品）：管理員在管理頁看過價錢沒問題，按「交給機器人」才會送。
-- 買家在 Steam 按接受 → 訂單自動完成、扣 EC、扣庫存、寫錢包紀錄、通知買家；拒絕或 24 小時沒接受 → 訂單自動取消，不扣 EC。
-- 自訂商品、機器人庫存找不到的物品、Steam 出錯：訂單會標成「需要手動處理」並通知管理員，修好後可以按「重新交給機器人」。
+- **購買訂單**（只用點數付款、商品是從 Steam 庫存上架的）：買家一下單，機器人就自動送出 Steam 交易報價。
+- **交易訂單**（買家也要給物品）：管理員在管理頁看過價錢沒問題，按「交給小助理出貨」才會送。
+- 買家在 Steam 按接受 → 訂單自動完成、扣點數、扣庫存、寫錢包紀錄、通知買家；拒絕或 24 小時沒接受 → 訂單自動取消，不扣點數。
+- 自訂商品、機器人庫存找不到的物品、Steam 出錯：訂單會標成「需要手動處理」並通知管理員，修好後可以按「重新交給小助理」。
 
 ### 兩種模式
 
@@ -77,7 +111,7 @@ chmod +x ~/.termux/boot/start-relay.sh
 | 送報價 | 機器人自己確認 | 機器人送出後，你要在手機 Steam App →「確認」按一下，管理頁也會收到通知 |
 | 設定 | 下面第 1～4 步全部 | 跳過第 1、2 步，`bot-config.json` 只填 `accountName`、`password`，刪掉 `maFile` 那行 |
 
-半自動第一次啟動要在 Termux 手動跑 `node bot.mjs`，它會問 Steam App 上的驗證碼，輸入一次之後就會記住登入狀態（存在 `bot-data/`，大約半年後才要再輸入）。半自動預設**不會**拒絕別人送給你的報價，因為那是你的主帳號；機器人只會送已經上架的物品。
+半自動第一次啟動要在 Termux 手動跑 `node helper.mjs`，它會問 Steam App 上的驗證碼，輸入一次之後就會記住登入狀態（存在 `bot-data/`，大約半年後才要再輸入）。半自動預設**不會**拒絕別人送給你的報價，因為那是你的主帳號；機器人只會送已經上架的物品。
 
 ### 1. 準備機器人帳號
 
@@ -99,13 +133,13 @@ chmod +x ~/.termux/boot/start-relay.sh
 
 綁好驗證器的前 7 天，Steam 會暫留這個帳號的交易，機器人會回報「機器人帳號的交易會被暫留」，等 7 天過了就好。
 
-### 3. 放到中繼站手機
+### 3. 放到小助理手機
 
 1. 把 `.maFile` 傳到手機的「下載」資料夾（跟服務帳戶金鑰一樣的方法）。
 2. 在 Termux 執行（檔名換成你的）：
 
 ```bash
-cd ~/ShareACC/relay
+cd ~/ShareACC/helper
 cp ~/storage/downloads/一串數字.maFile bot.maFile
 cp bot-config.example.json bot-config.json
 nano bot-config.json
@@ -118,7 +152,7 @@ nano bot-config.json
 | `accountName` | 機器人帳號的登入名稱（不是暱稱） |
 | `password` | 機器人帳號的密碼 |
 | `maFile` | 保持 `bot.maFile` |
-| `autoPurchase` | `true` 購買訂單自動出貨；`false` 全部都要管理員按「交給機器人」 |
+| `autoPurchase` | `true` 購買訂單自動出貨；`false` 全部都要管理員按「交給小助理出貨」 |
 | `offerTimeoutMinutes` | 報價多久沒接受就收回，預設 1440（24 小時） |
 | `ownerSteamIds` | 你自己主帳號的 SteamID64，例如 `["7656119xxxxxxxxxx"]`。從這些帳號送給機器人的物品（機器人不用給東西）會自動收下，方便補貨 |
 | `declineUnknownOffers` | `true` 其他人送來的報價一律拒絕 |
@@ -128,13 +162,13 @@ nano bot-config.json
 ### 4. 第一次啟動
 
 ```bash
-cd ~/ShareACC/relay
+cd ~/ShareACC/helper
 git pull
 npm install
-node bot.mjs
+node helper.mjs
 ```
 
-看到「已登入 Steam」和「交易功能就緒」就成功了，按 `Ctrl + C` 停掉，之後用 `./start.sh` 啟動（有 `bot-config.json` 時會同時開中繼站和機器人）。管理頁「訂單」分頁右上角會顯示「交易機器人在線」。
+看到「已登入 Steam」和「交易功能就緒」就成功了，按 `Ctrl + C` 停掉，之後用 `./start.sh` 啟動（有 `bot-config.json` 就會連交易功能一起開）。管理頁「訂單」分頁右上角會顯示「網站小助理 online（購買訂單自動出貨）」。
 
 ### 5. 網站這邊要做的
 
@@ -145,14 +179,14 @@ node bot.mjs
 
 - 機器人處理中的訂單不能按「完成出貨」，避免重複出貨；按「取消訂單」會自動收回報價。
 - 買家的 Steam 如果會被暫留交易（通常是手機驗證器沒開滿 7 天），機器人會直接取消訂單並說明原因。
-- CS2 有交易保護：交易後 7 天內，任一方都能在 Steam 把交易撤銷，物品會各自退回，但網站這邊的訂單和 EC 不會自動退。遇到的話請手動處理。
+- CS2 有交易保護：交易後 7 天內，任一方都能在 Steam 把交易撤銷，物品會各自退回，但網站這邊的訂單和點數不會自動退。遇到的話請手動處理。
 - 機器人從交易訂單收到的物品，7 天內不能再交易，這段時間上架頁也不會出現它們。
 
 ## 常見問題
 
-- **網站一直顯示「中繼站離線」**：確認 Termux 裡程式還在跑、手機有網路。中繼站每分鐘回報一次在線狀態，超過 3 分鐘沒回報就會顯示離線。
+- **網站一直顯示紅點「網站小助理 offline」**：確認 Termux 裡程式還在跑、手機有網路。小助理每分鐘回報一次在線狀態，超過 3 分鐘沒回報就會顯示 offline。另外要確認 Firestore 規則已經發布最新版（v1.4 改了在線狀態的位置）。
 - **「Steam 庫存不是公開的」**：Steam → 個人檔案 → 編輯個人檔案 → 隱私設定，把「庫存」改成公開。
-- **「Steam 暫時限流」**：Steam 嫌讀太多次，中繼站會等 90 秒後自己重試，不用管它。
+- **「Steam 暫時限流」**：Steam 嫌讀太多次，小助理會等 90 秒後自己重試，不用管它。
 - **耗電/記憶體**：閒置時幾乎不吃電，記憶體大約 100 MB（開交易機器人再多約 100 MB），舊手機就夠用。
 - **機器人說「Steam 要求電子郵件驗證碼」**：代表這個帳號沒有用 SDA 綁驗證器，回到第五節第 2 步。
 - **機器人說「maFile 打不開，可能有加密」**：在 SDA 的「Manage Encryption」把密碼留空移除加密，再重新複製 maFile。

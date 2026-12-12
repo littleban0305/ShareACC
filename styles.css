@@ -6300,3 +6300,42 @@ body :is(h2, h3, h4, h5, h6) * {
     border-radius: 20px 20px 14px 14px;
   }
 }
+
+/* 首頁「立即交易」按鈕先隱藏（交易頁暫停） */
+.hero-actions .hero-trade-button[hidden] { display: none; }
+
+/* 網站小助理在線狀態：綠點 online、紅點 offline */
+.relay-badge,
+#admin-relay-status,
+.helper-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.relay-badge::before,
+#admin-relay-status::before,
+.helper-status::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.helper-status {
+  margin-left: auto;
+  padding: 3px 10px;
+  color: #ff8f8f;
+  background: rgba(255, 143, 143, .12);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.helper-status[data-online="true"] {
+  color: #50dbc5;
+  background: rgba(80, 219, 197, .12);
+}
+
+.helper-status[hidden] { display: none; }

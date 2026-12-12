@@ -578,7 +578,7 @@ export default {
     if (requestUrl.pathname.startsWith("/auth/steam/")) {
       return handleSteamAuth(request, requestUrl, env);
     }
-    // 讀庫存已經改由家裡手機的中繼站（relay/relay.mjs）處理，這支 Worker 只剩 Steam 登入
+    // 讀庫存已經改由舊手機上的網站小助理（helper/helper.mjs）處理，這支 Worker 只剩 Steam 登入
     return jsonResponse({ error: "not_found" }, 404, corsHeaders);
   }
 };

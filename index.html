@@ -10,9 +10,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=60">
-    <link rel="stylesheet" href="admin.css?v=9">
-    <link rel="stylesheet" href="profile.css?v=11">
+    <link rel="stylesheet" href="styles.css?v=61">
+    <link rel="stylesheet" href="admin.css?v=10">
+    <link rel="stylesheet" href="profile.css?v=12">
     <link rel="stylesheet" href="orders.css?v=3">
     <link rel="stylesheet" href="coupons.css?v=1">
     <link rel="stylesheet" href="wallet.css?v=1">
@@ -20,18 +20,17 @@
     <link rel="stylesheet" href="shop.css?v=9">
     <link rel="stylesheet" href="rules.css?v=1">
     <link rel="stylesheet" href="mobile.css?v=1">
-    <script src="content.js?v=61" defer></script>
-    <script src="item-details.js?v=3" defer></script>
+    <script src="content.js?v=62" defer></script>
+    <script src="item-details.js?v=4" defer></script>
     <script src="inventory-import.js?v=5" defer></script>
-    <script src="prices.js?v=6" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=5" defer></script>
-    <script src="app.js?v=57" defer></script>
+    <script src="app.js?v=58" defer></script>
     <script src="auth.js?v=29" defer></script>
-    <script src="admin.js?v=18" defer></script>
-    <script src="orders.js?v=11" defer></script>
+    <script src="admin.js?v=19" defer></script>
+    <script src="orders.js?v=12" defer></script>
     <script src="wallet.js?v=4" defer></script>
-    <script src="coupons.js?v=2" defer></script>
+    <script src="coupons.js?v=3" defer></script>
     <script src="bills.js?v=1" defer></script>
     <script src="rules.js?v=1" defer></script>
   </head>
@@ -47,7 +46,7 @@
       <nav class="main-nav" id="main-nav" data-copy-aria="nav.mainNavAria">
         <a class="nav-link active" href="#home" data-page-link="home" data-copy="nav.home"></a>
         <a class="nav-link" href="#shop" data-page-link="shop" data-copy="nav.shop"></a>
-        <a class="nav-link" href="#trade" data-page-link="trade" data-copy="nav.trade"></a>
+        <a class="nav-link" href="#trade" data-page-link="trade" data-copy="nav.trade" hidden></a>
         <a class="nav-link" href="#rules" data-page-link="rules" data-copy="nav.rules"></a>
         <a class="nav-link" id="admin-nav-link" href="#admin" data-page-link="admin" data-copy="nav.admin" hidden></a>
         <a class="nav-link nav-link-mobile nav-link-member" href="#wallet" data-page-link="wallet" data-copy="nav.wallet"></a>
@@ -84,7 +83,7 @@
             <p data-copy="home.heroDescription"></p>
             <div class="hero-actions">
               <a class="primary-button" href="#shop"><span data-copy="home.shopCta"></span></a>
-              <a class="secondary-button hero-trade-button" href="#trade" data-copy="home.tradeCta"></a>
+              <a class="secondary-button hero-trade-button" href="#trade" data-copy="home.tradeCta" hidden></a>
             </div>
           </div>
         </section>
@@ -148,7 +147,6 @@
               </div>
               <p class="account-status trade-inv-status" id="trade-inv-status"></p>
               <a class="admin-ghost-button trade-inv-goto" id="trade-inv-goto" href="#settings" data-copy="inventory.gotoProfile" hidden></a>
-              <p class="trade-price-hint" id="trade-price-hint" hidden></p>
               <input class="trade-inv-search" id="trade-inv-search" type="search" data-copy-placeholder="trade.inventorySearch" data-copy-aria="trade.inventorySearch" hidden>
               <div class="trade-inventory-grid trade-own-grid" id="trade-own-grid"></div>
             </section>
@@ -225,7 +223,6 @@
             <div class="account-section-heading"><h2 data-copy="profile.settingsTitle"></h2></div>
             <ul class="profile-status-list">
               <li><span data-copy="profile.statusTradeUrl"></span><strong id="status-trade-url"></strong></li>
-              <li><span data-copy="profile.statusPriceKey"></span><strong id="status-price-key"></strong></li>
               <li><span data-copy="profile.statusInventory"></span><strong id="status-inventory"></strong></li>
             </ul>
             <a class="admin-primary-button profile-status-goto" href="#settings" data-copy="profile.gotoSettings"></a>
@@ -297,22 +294,6 @@
               </div>
             </form>
           </section>
-          <section class="account-card account-price-key" id="price-key-card" hidden>
-            <h2 data-copy="priceKey.title"></h2>
-            <ol class="price-key-steps">
-              <li><span data-copy="priceKey.step1"></span> <a href="https://www.steamanalyst.com/developers" target="_blank" rel="noopener" data-copy="priceKey.step1Link"></a></li>
-              <li data-copy="priceKey.step2"></li>
-            </ol>
-            <form class="account-form" id="price-key-form" novalidate>
-              <label class="admin-field"><span class="admin-field-label" data-copy="priceKey.label"></span><input id="price-key-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-copy-placeholder="priceKey.placeholder"></label>
-              <div class="account-form-footer">
-                <p class="account-status" id="price-key-status" role="status" aria-live="polite"></p>
-                <button class="admin-ghost-button" id="price-key-reveal" type="button" data-copy="priceKey.reveal" hidden></button>
-                <button class="admin-primary-button" id="price-key-submit" type="submit" data-copy="profile.saveChanges"></button>
-              </div>
-            </form>
-            <p class="price-key-usage" id="price-key-usage"></p>
-          </section>
           <section class="account-card account-inventory" id="inventory-card" hidden>
             <div class="account-section-heading"><h2 data-copy="inventory.cardTitle"></h2><span id="inventory-count"></span></div>
             <p class="account-status inventory-status" id="inventory-status" role="status" aria-live="polite"></p>
@@ -374,8 +355,6 @@
             <div class="library-toolbar">
               <input class="trade-inv-search" id="library-search" type="search" data-copy-placeholder="library.search" data-copy-aria="library.search">
               <select id="library-sort" data-copy-aria="library.sortAria">
-                <option value="price-desc" data-copy="library.sortPriceDesc"></option>
-                <option value="price-asc" data-copy="library.sortPriceAsc"></option>
                 <option value="float-asc" data-copy="library.sortFloatAsc"></option>
                 <option value="name" data-copy="library.sortName"></option>
               </select>
@@ -741,6 +720,7 @@
 
     <footer class="site-footer">
       <div class="footer-main"><a class="brand footer-brand" href="#home" data-copy-aria="brand.homeAria"><img class="brand-logo" src="assets/logo/logo.png" alt=""><span><span data-copy="brand.namePrefix"></span><span class="brand-number" data-copy="brand.nameNumber"></span></span></a></div>
+      <span class="helper-status" id="helper-status" role="status" data-online="false" hidden></span>
     </footer>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -808,28 +788,13 @@
         </form>
       </section>
     </div>
-    <div class="modal-backdrop login-modal-backdrop" id="price-key-modal" hidden>
-      <section class="login-modal profile-setup-modal" role="dialog" aria-modal="true" aria-labelledby="price-key-modal-title">
-        <header class="login-modal-header"><h2 id="price-key-modal-title" data-copy="priceKey.modalTitle"></h2></header>
-        <ol class="price-key-steps">
-          <li><span data-copy="priceKey.step1"></span> <a href="https://www.steamanalyst.com/developers" target="_blank" rel="noopener" data-copy="priceKey.step1Link"></a></li>
-          <li data-copy="priceKey.step2"></li>
-        </ol>
-        <form id="price-key-modal-form" novalidate>
-          <label class="auth-field"><span data-copy="priceKey.label"></span><input id="price-key-modal-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-copy-placeholder="priceKey.placeholder"></label>
-          <p class="profile-setup-status" id="price-key-modal-status" role="status" aria-live="polite"></p>
-          <button class="auth-submit" id="price-key-modal-submit" type="submit" data-copy="profile.saveChanges"></button>
-          <button class="admin-ghost-button price-key-later" id="price-key-modal-later" type="button" data-copy="priceKey.later"></button>
-        </form>
-      </section>
-    </div>
     <div class="modal-backdrop login-modal-backdrop" id="inventory-modal" hidden>
       <section class="login-modal profile-setup-modal" role="dialog" aria-modal="true" aria-labelledby="inventory-modal-title">
         <header class="login-modal-header"><h2 id="inventory-modal-title" data-copy="inventory.modalTitle"></h2></header>
         <p class="profile-setup-description" id="inventory-modal-text"></p>
         <div class="inventory-modal-actions">
           <button class="auth-submit" id="inventory-modal-run" type="button"></button>
-          <button class="admin-ghost-button price-key-later" id="inventory-modal-later" type="button" data-copy="priceKey.later"></button>
+          <button class="admin-ghost-button modal-later" id="inventory-modal-later" type="button" data-copy="inventory.modalLater"></button>
         </div>
       </section>
     </div>

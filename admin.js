@@ -396,8 +396,6 @@
       const next = [];
       snapshot.forEach((document) => next.push({ id: document.id, ...document.data() }));
       listings = next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-      const listingNames = listings.map((listing) => listing.steam?.marketHashName).filter(Boolean);
-      if (listingNames.length) window.eloPrices?.request(listingNames);
       listingsLoaded = true;
       listingsError = "";
       refreshTagSuggestions();
@@ -483,12 +481,10 @@
     title.textContent = listing.name;
     title.title = listing.name;
     const details = document.createElement("span");
-    const listingMarketTwd = listing.steam?.marketHashName ? window.eloPrices?.twd(listing.steam.marketHashName) : null;
     details.textContent = [
       gameLabel(listing.game),
       categoryLabel(listing.category, listing.game),
-      listing.source === "steam" ? text("admin.sourceSteam") : text("admin.sourceCustom"),
-      listingMarketTwd !== null && listingMarketTwd !== undefined ? text("admin.marketPrice", { twd: listingMarketTwd.toLocaleString() }) : ""
+      listing.source === "steam" ? text("admin.sourceSteam") : text("admin.sourceCustom")
     ].filter(Boolean).join(" · ");
     const state = document.createElement("span");
     state.className = "admin-row-state";
@@ -947,7 +943,6 @@
       }
     }
     steamItems = [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
-    window.eloPrices?.load();
     steamLoadState = "loaded";
     renderSteamGrid();
   }
@@ -957,7 +952,7 @@
     if (open) steamPaste.open = true;
   }
 
-  // ---------- 用家裡手機的中繼站讀 Steam 庫存（relay/relay.mjs） ----------
+  // ---------- 用舊手機上的網站小助理讀 Steam 庫存（helper/helper.mjs） ----------
 
   const RELAY_ONLINE_MS = 3 * 60 * 1000;
   const adminRelay = { lastSeen: 0, status: "", stopStatus: null, stopRequest: null, savedAt: 0 };
@@ -1007,7 +1002,7 @@
   function watchAdminRelay() {
     if (!db() || !canEdit()) return;
     if (!adminRelay.stopStatus) {
-      adminRelay.stopStatus = db().collection("relayStatus").doc("inventory").onSnapshot((snapshot) => {
+      adminRelay.stopStatus = db().collection("helperStatus").doc("main").onSnapshot((snapshot) => {
         adminRelay.lastSeen = Number(snapshot.data()?.lastSeen) || 0;
         showRelayStatus();
       }, () => {});
@@ -1050,7 +1045,7 @@
     }, { merge: true });
   }
 
-  // 先顯示中繼站上次讀到的庫存，再請中繼站重讀；中繼站離線就改用書籤或貼上
+  // 先顯示小助理上次讀到的庫存，再請小助理重讀；小助理離線就改用書籤或貼上
   async function loadSteamInventory({ force = false } = {}) {
     if (!inventorySteamId) {
       steamLoadState = "error";
@@ -1068,10 +1063,10 @@
     } catch (error) {
       console.warn("Admin inventory cache unavailable:", error);
     }
-    // relayStatus 監聽可能還沒回來，等一下再判斷在不在線
+    // 在線狀態的監聽可能還沒回來，先讀一次再判斷在不在線
     if (!adminRelay.lastSeen) {
       try {
-        const snapshot = await db().collection("relayStatus").doc("inventory").get();
+        const snapshot = await db().collection("helperStatus").doc("main").get();
         adminRelay.lastSeen = Number(snapshot.data()?.lastSeen) || 0;
       } catch {
         adminRelay.lastSeen = 0;
@@ -1155,21 +1150,11 @@
     const listed = listedMarketNames();
     const matching = steamItems.filter((item) => !term
       || `${item.name} ${item.marketHashName} ${item.type}`.toLocaleLowerCase("zh-Hant").includes(term));
-    window.eloPrices?.request(matching.map((item) => item.marketHashName));
-    // 只顯示已經查到 SteamAnalyst 市價的物品
-    const visible = matching.filter((item) => window.eloPrices?.twd(item.marketHashName) != null);
-    const waiting = matching.filter((item) => window.eloPrices?.twd(item.marketHashName) == null && !window.eloPrices?.missing(item.marketHashName)).length;
-    const missing = matching.filter((item) => window.eloPrices?.missing(item.marketHashName)).length;
-    const priceStatus = window.eloPrices?.status();
-    steamStatus.textContent = [
-      text("admin.steamLoaded", { count: visible.length }),
-      priceStatus && !priceStatus.hasKey ? text("priceKey.tradeNeedKey") : "",
-      waiting && priceStatus?.hasKey ? text("priceKey.adminWaiting", { count: waiting }) : "",
-      missing ? text("priceKey.tradeMissing", { count: missing }) : ""
-    ].filter(Boolean).join(" · ");
+    const visible = matching;
+    steamStatus.textContent = text("admin.steamLoaded", { count: visible.length });
     const fragment = document.createDocumentFragment();
     for (const item of visible) {
-      // 卡片外面只放縮圖、名稱、市價；滑鼠移上去（手機點一下）出現「選擇上架」和「查看詳細資訊」
+      // 卡片外面只放縮圖、名稱、數量；滑鼠移上去（手機點一下）出現「選擇上架」和「查看詳細資訊」
       const card = document.createElement("div");
       card.className = "admin-steam-item has-card-actions";
       card.dataset.card = "";
@@ -1180,13 +1165,6 @@
       name.textContent = item.name;
       name.title = item.name;
       card.append(art, name);
-      const marketTwd = window.eloPrices?.twd(item.marketHashName);
-      if (marketTwd !== null && marketTwd !== undefined) {
-        const price = document.createElement("span");
-        price.className = "admin-steam-price";
-        price.textContent = text("admin.marketPrice", { twd: marketTwd.toLocaleString() });
-        card.append(price);
-      }
       if (item.count > 1) {
         const count = document.createElement("span");
         count.textContent = text("admin.steamCount", { count: item.count });
@@ -1227,14 +1205,12 @@
     const detailButton = event.target.closest("[data-steam-detail]");
     if (detailButton) {
       const entry = steamItems.find((candidate) => candidate.key === detailButton.dataset.steamDetail);
-      const twd = entry ? window.eloPrices?.twd(entry.marketHashName) : null;
       if (entry) window.eloApp?.openItemModal({
         name: entry.name,
         type: [entry.type, entry.count > 1 ? text("admin.steamCount", { count: entry.count }) : ""].filter(Boolean).join(" · "),
         iconUrl: entry.iconUrl,
         details: entry.details,
-        marketHashName: entry.marketHashName,
-        priceText: twd !== null && twd !== undefined ? text("admin.marketPrice", { twd: twd.toLocaleString() }) : ""
+        marketHashName: entry.marketHashName
       });
       return;
     }
@@ -1251,8 +1227,7 @@
     createFields.category.value = detectCategoryKey(item.name, item.type);
     createFields.description.value = item.type;
     createFields.stock.value = String(item.count);
-    const marketTwd = window.eloPrices?.twd(item.marketHashName);
-    createFields.twd.value = marketTwd === null || marketTwd === undefined ? "" : String(marketTwd);
+    createFields.twd.value = "";
     createFields.twd.dispatchEvent(new Event("input", { bubbles: true }));
     setCreateStatus("");
     updateCreatePreview();
@@ -1444,11 +1419,6 @@
 
   window.addEventListener("elofirebaseready", () => { if (isAdmin) refreshAll(); });
   window.addEventListener("faqchange", () => { if (isAdmin) loadFaqFromSite(); });
-  window.addEventListener("elopricesloaded", () => {
-    if (!isAdmin) return;
-    renderSteamGrid();
-    queueProductRender();
-  });
 
   window.addEventListener("beforeunload", (event) => {
     if (!isAdmin || pendingCount() === 0) return;

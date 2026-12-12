@@ -1,22 +1,22 @@
-// ELOSKIN2 Steam 交易機器人：訂單邏輯（不直接碰 Steam，方便測試）
-// bot.mjs 負責登入 Steam，再把「送報價、讀庫存、取消報價」這些動作傳進來。
+// ShareACC 網站小助理（交易功能）：訂單邏輯（不直接碰 Steam，方便測試）
+// trade-bot.mjs 負責登入 Steam，再把「送報價、讀庫存、取消報價」這些動作傳進來。
 //
 // 流程：
-//   1. 購買訂單（只用 EC 付款、商品都是從 Steam 庫存上架的）→ 機器人自己接單、送出交易報價
-//   2. 交易訂單（買家也要給物品）→ 管理員在管理頁按「交給機器人」後才送
-//   3. 買家在 Steam 接受 → 機器人把訂單改成已完成、扣 EC、扣庫存、寫錢包紀錄、通知
-//   4. 拒絕／逾時／取消 → 訂單取消，不扣 EC
+//   1. 購買訂單（只用點數付款、商品都是從 Steam 庫存上架的）→ 機器人自己接單、送出交易報價
+//   2. 交易訂單（買家也要給物品）→ 管理員在管理頁按「交給小助理」後才送
+//   3. 買家在 Steam 接受 → 機器人把訂單改成已完成、扣點數、扣庫存、寫錢包紀錄、通知
+//   4. 拒絕／逾時／取消 → 訂單取消，不扣點數
 // 做不到的（自訂商品、機器人庫存找不到物品、Steam 出錯）會標成「需要手動處理」，交給管理員。
 
 export const ACTIVE_STATES = ["sending", "confirming", "sent", "escrow"];
 
 const FAIL_MESSAGES = {
-  declined: "你在 Steam 拒絕了交易報價，訂單已取消，沒有扣 EC",
-  canceled: "交易報價被取消了，訂單已取消，沒有扣 EC",
-  expired: "交易報價太久沒有接受，已自動收回，訂單已取消，沒有扣 EC",
-  invalid: "有物品已經不在庫存裡，交易報價失效，訂單已取消，沒有扣 EC",
-  countered: "交易報價被還價了，機器人不接受還價，訂單已取消，沒有扣 EC",
-  canceled_2fa: "交易報價沒有通過 Steam 驗證，訂單已取消，沒有扣 EC"
+  declined: "你在 Steam 拒絕了交易報價，訂單已取消，沒有扣點數",
+  canceled: "交易報價被取消了，訂單已取消，沒有扣點數",
+  expired: "交易報價太久沒有接受，已自動收回，訂單已取消，沒有扣點數",
+  invalid: "有物品已經不在庫存裡，交易報價失效，訂單已取消，沒有扣點數",
+  countered: "交易報價被還價了，機器人不接受還價，訂單已取消，沒有扣點數",
+  canceled_2fa: "交易報價沒有通過 Steam 驗證，訂單已取消，沒有扣點數"
 };
 
 const TRADE_URL = /^https:\/\/steamcommunity\.com\/tradeoffer\/new\/?\?/;
@@ -193,7 +193,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     return order.status === "processing" && order.botRequested === true;
   }
 
-  // 其他進行中的報價已經佔用的物品和 EC
+  // 其他進行中的報價已經佔用的物品和點數
   function reservations(exceptId) {
     const assets = new Set();
     let charge = 0;
@@ -268,7 +268,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       const charge = orderCharge(order);
       const available = balance - reservations(id).charge;
       if (available < charge) {
-        return { order, problem: { cancel: order.status === "pending", message: `EC 不夠喔，需要 ${charge.toLocaleString()} EC，可用 ${Math.max(0, available).toLocaleString()} EC` } };
+        return { order, problem: { cancel: order.status === "pending", message: `點數不夠喔，需要 ${charge.toLocaleString()} 點，可用 ${Math.max(0, available).toLocaleString()} 點` } };
       }
       tx.update(reference, { status: "processing", botRequested: true, bot: { state: "sending", message: "", updatedAt: time }, updatedAt: time });
       return { order, listings };
@@ -299,7 +299,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
 
     let result;
     try {
-      result = await steam.sendOffer({ tradeUrl: order.tradeUrl, give, receive, message: `ELOSKIN2 ${typeLabel(order.type)}訂單 #${shortId(id)}` });
+      result = await steam.sendOffer({ tradeUrl: order.tradeUrl, give, receive, message: `ShareACC ${typeLabel(order.type)}訂單 #${shortId(id)}` });
     } catch (error) {
       if (error.userFault) await cancelOrder(id, order, "failed", error.message);
       else await markManual(id, order, `送出交易報價失敗：${error.message}`);
@@ -382,7 +382,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     open.delete(id);
     log(`訂單 ${shortId(id)} 完成`);
     await notify(order.uid, "訂單已完成", `你的${typeLabel(order.type)}訂單 #${shortId(id)} 已經在 Steam 交易完成`, id);
-    if (done.short) await notify("admin", "買家 EC 變成負的", `${typeLabel(order.type)}訂單 #${shortId(id)} 交易完成時買家 EC 不夠，餘額已經變成負的`, id);
+    if (done.short) await notify("admin", "買家點數變成負的", `${typeLabel(order.type)}訂單 #${shortId(id)} 交易完成時買家點數不夠，餘額已經變成負的`, id);
     await requestInventoryRefresh("admin", steam.steamId());
     await requestInventoryRefresh(order.uid, partnerSteamId(order.tradeUrl));
   }

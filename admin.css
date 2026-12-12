@@ -862,12 +862,6 @@
 
 .admin-create-preview p:empty { display: none; }
 
-.admin-steam-item .admin-steam-price {
-  color: #50dbc5;
-  font-size: 11px;
-  font-weight: 700;
-}
-
 #admin-relay-status {
   padding: 3px 10px;
   color: #ff8f8f;

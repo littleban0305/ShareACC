@@ -48,7 +48,7 @@
     return /^https:\/\//.test(String(url || "")) ? String(url) : "";
   }
 
-  // 能折多少（機器人 relay/bot-core.mjs 用一樣的算法檢查）
+  // 能折多少（網站小助理 helper/bot-core.mjs 用一樣的算法檢查）
   function discountFor(coupon, subtotal) {
     if (!coupon || coupon.type !== "discount" || subtotal < (Number(coupon.minSubtotal) || 0)) return 0;
     const percent = Number(coupon.percent) || 0;

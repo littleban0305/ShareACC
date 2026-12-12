@@ -1,15 +1,12 @@
-// ELOSKIN2 庫存讀取中繼站
-// 放在家用網路（Wi-Fi 或行動網路）的舊手機上用 Termux 跑。
-// 網站把「我要讀庫存」寫進 Firestore 的 inventoryRequests，這支程式收到後用手機的網路去跟 Steam 要庫存，
-// 再把結果寫回 userInventories。Steam 會擋雲端主機，但不會擋一般家用網路，所以要用手機跑。
-//
-// 啟動：node relay.mjs（同資料夾要有 serviceAccount.json，取得方式見 README.md）
+// ShareACC 網站小助理：讀 Steam 庫存的部分
+// 網站把「我要讀庫存」寫進 Firestore 的 inventoryRequests，小助理收到後用手機的網路去跟 Steam 要庫存，
+// 再把結果寫回 userInventories（管理頁上架用的寫到 adminInventory）。Steam 會擋雲端主機，但不會擋一般家用網路，所以要用手機跑。
+// 由 helper.mjs 啟動，這支只放功能。
 
-import { readFileSync, existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import itemDetails from "../item-details.js";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import os from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ICON_BASE = "https://community.cloudflare.steamstatic.com/economy/image/";
@@ -103,14 +100,9 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function log(...args) {
-  const time = new Date().toLocaleString("zh-TW", { hour12: false });
-  console.log(`[${time}]`, ...args);
-}
-
 // ---------- 排隊處理請求 ----------
 
-export function createRelay({ db, fetchImpl = fetch, now = () => Date.now(), wait = sleep }) {
+export function createRelay({ db, fetchImpl = fetch, now = () => Date.now(), wait = sleep, log = console.log }) {
   const queue = [];
   const queued = new Set();
   let running = false;
@@ -194,47 +186,16 @@ export function createRelay({ db, fetchImpl = fetch, now = () => Date.now(), wai
   return { enqueue, handle, stats: () => ({ handled, queued: queue.length }) };
 }
 
-// ---------- 主程式 ----------
-
-async function main() {
-  const keyPath = process.env.ELOSKIN_SERVICE_ACCOUNT || join(HERE, "serviceAccount.json");
-  if (!existsSync(keyPath)) {
-    console.error(`找不到 ${keyPath}\n請照 README.md 從 Firebase Console 下載服務帳戶金鑰，改名成 serviceAccount.json 放在這個資料夾。`);
-    process.exit(1);
-  }
-  const { initializeApp, cert } = await import("firebase-admin/app");
-  const { getFirestore } = await import("firebase-admin/firestore");
-  const serviceAccount = JSON.parse(readFileSync(keyPath, "utf8"));
-  initializeApp({ credential: cert(serviceAccount) });
-  const db = getFirestore();
-  const relay = createRelay({ db });
-  const relayName = process.env.ELOSKIN_RELAY_NAME || os.hostname() || "phone";
-
-  log(`庫存中繼站啟動（${relayName}），專案 ${serviceAccount.project_id}`);
-
+// 開始監聽「我要讀庫存」的請求
+export function startInventory({ db, log, onWatchError }) {
+  const relay = createRelay({ db, log });
   db.collection("inventoryRequests").where("status", "==", "pending").onSnapshot((snapshot) => {
     snapshot.docChanges().forEach((change) => {
       if (change.type !== "removed") relay.enqueue(change.doc.id);
     });
   }, (error) => {
-    log("監聽失敗，30 秒後重新啟動：", error.message);
-    setTimeout(() => process.exit(1), 30000);
+    log("監聽讀庫存請求失敗：", error.message);
+    onWatchError?.();
   });
-
-  const beat = async () => {
-    try {
-      await db.collection("relayStatus").doc("inventory").set({ name: relayName, lastSeen: Date.now(), ...relay.stats() });
-    } catch (error) {
-      log("回報在線狀態失敗：", error.message);
-    }
-  };
-  beat();
-  setInterval(beat, HEARTBEAT_MS);
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main().catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
+  return relay;
 }

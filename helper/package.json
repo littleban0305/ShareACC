@@ -1,11 +1,10 @@
 {
-  "name": "eloskin2-inventory-relay",
+  "name": "shareacc-helper",
   "private": true,
   "type": "module",
-  "description": "在家用網路的舊手機上跑：幫 ELOSKIN2 讀 Steam 庫存，也可以當 Steam 交易機器人",
+  "description": "ShareACC 網站小助理：在家用網路的舊手機上跑，幫網站讀 Steam 庫存，也可以當 Steam 交易機器人",
   "scripts": {
-    "start": "node relay.mjs",
-    "bot": "node bot.mjs",
+    "start": "node helper.mjs",
     "test": "node --test bot-core.test.mjs"
   },
   "dependencies": {

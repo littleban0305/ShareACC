@@ -804,7 +804,7 @@ function updateMarketIndicator() {
 }
 
 function navigateTo(page, shouldScroll = true) {
-  const validPages = ["home", "shop", "trade", "rules", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", "redeem", ...(window.eloIsAdmin ? ["admin"] : [])];
+  const validPages = ["home", "shop", "rules", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", "redeem", ...(window.eloIsAdmin ? ["admin"] : [])];
   // 「#redeem?code=XXX」這種帶參數的網址，只看問號前面
   const name = String(page || "").split("?")[0];
   const destination = validPages.includes(name) ? name : "home";
@@ -1317,11 +1317,10 @@ function updateInventoryModal() {
   const modal = $("#inventory-modal");
   const uid = window.eloAuthUser?.uid || "";
   const steamId = ownInventory.steamId;
-  const blockingModal = !$("#profile-setup-modal").hidden || !$("#login-modal").hidden || !$("#price-key-modal").hidden;
+  const blockingModal = !$("#profile-setup-modal").hidden || !$("#login-modal").hidden;
   const needed = Boolean(uid) && Boolean(steamId)
     && inventoryReadyFor === `${uid}:${steamId}`
-    && !ownInventory.items.length
-    && Boolean(window.eloPrices?.status().hasKey);
+    && !ownInventory.items.length;
   if (!needed || inventoryPromptDismissed || blockingModal) {
     modal.hidden = true;
     return;
@@ -1358,7 +1357,7 @@ $("#inventory-modal-later").addEventListener("click", () => {
   $("#inventory-modal").hidden = true;
 });
 
-// ---------- 自動讀取：交給家裡手機上的中繼站（relay/relay.mjs） ----------
+// ---------- 自動讀取：交給舊手機上的網站小助理（helper/helper.mjs） ----------
 
 const RELAY_ONLINE_MS = 3 * 60 * 1000;
 const AUTO_REFRESH_MS = 6 * 60 * 60 * 1000;
@@ -1368,12 +1367,23 @@ function relayOnline() {
   return Date.now() - relayState.lastSeen < RELAY_ONLINE_MS;
 }
 
+// 頁尾的網站小助理在線狀態：綠點 online、紅點 offline（收到第一次狀態後才顯示）
+function renderHelperStatus() {
+  const badge = $("#helper-status");
+  if (!badge) return;
+  const online = relayOnline();
+  badge.hidden = false;
+  badge.dataset.online = String(online);
+  badge.textContent = t(online ? "inventory.relayOnline" : "inventory.relayOffline");
+}
+
 function watchRelay() {
   const db = window.eloFirebaseDb;
   if (!db) return;
   if (!relayState.stopRelay) {
-    relayState.stopRelay = db.collection("relayStatus").doc("inventory").onSnapshot((snapshot) => {
+    relayState.stopRelay = db.collection("helperStatus").doc("main").onSnapshot((snapshot) => {
       relayState.lastSeen = Number(snapshot.data()?.lastSeen) || 0;
+      renderHelperStatus();
       renderInventoryCard();
       maybeAutoRequest();
     }, () => {});
@@ -1422,7 +1432,7 @@ async function requestAutoInventory() {
   renderInventoryCard();
 }
 
-// 中繼站在線、庫存超過 6 小時沒更新，就自動請它重讀（每次打開網站最多一次）
+// 小助理在線、庫存超過 6 小時沒更新，就自動請它重讀（每次打開網站最多一次）
 function maybeAutoRequest() {
   const uid = window.eloAuthUser?.uid || "";
   const key = `${uid}:${ownInventory.steamId}`;
@@ -1459,7 +1469,7 @@ function renderInventoryCard() {
   const runButton = $("#inventory-auto-run");
   runButton.disabled = !online || busy;
   runButton.textContent = t(busy ? "inventory.autoRunning" : "inventory.autoRun");
-  // 中繼站離線時，把其他讀法直接展開
+  // 小助理離線時，把其他讀法直接展開
   const other = $("#inventory-other");
   if (!online && !other.dataset.touched) other.open = true;
   if (online && !other.dataset.touched) other.open = false;
@@ -1544,17 +1554,10 @@ $("#inv-load").addEventListener("click", () => {
   }
 });
 
-function ownItemEc(item) {
-  return window.eloPrices?.ec(item.marketHashName) ?? null;
-}
-
 function renderOwnInventory() {
   renderInventoryCard();
   const signedIn = Boolean(window.eloAuthUser);
   const hasItems = ownInventory.items.length > 0;
-  if (hasItems && window.eloPrices) {
-    window.eloPrices.request([...tradeState.offer.map((item) => item.marketHashName), ...ownInventory.items.map((item) => item.marketHashName)]);
-  }
   $("#trade-inv-search").hidden = !hasItems;
   $("#trade-own-count").textContent = hasItems ? t("trade.inventoryCount", { count: ownInventory.items.length }) : "";
   const tradeStatus = $("#trade-inv-status");
@@ -1564,31 +1567,11 @@ function renderOwnInventory() {
   else tradeStatus.textContent = t("trade.inventoryLoaded", { count: ownInventory.items.length, time: inventoryTime(ownInventory.savedAt) });
   $("#trade-inv-goto").hidden = !signedIn || hasItems;
 
-  // 只顯示已經查到 SteamAnalyst 市價的物品
-  const prices = window.eloPrices;
-  const priceStatus = prices?.status();
-  const priced = ownInventory.items.filter((item) => ownItemEc(item) !== null);
-  const waiting = ownInventory.items.filter((item) => ownItemEc(item) === null && !prices?.missing(item.marketHashName)).length;
-  const missing = ownInventory.items.filter((item) => prices?.missing(item.marketHashName)).length;
-  const hint = $("#trade-price-hint");
-  if (!signedIn || !hasItems) {
-    hint.hidden = true;
-  } else if (!priceStatus?.hasKey && priceStatus?.keyReady) {
-    hint.hidden = false;
-    hint.innerHTML = `${escapeHtml(t("priceKey.tradeNeedKey"))} <button class="admin-ghost-button" type="button" data-open-price-key>${escapeHtml(t("priceKey.tradeSetKey"))}</button>`;
-  } else {
-    const lines = [];
-    if (waiting && priceStatus?.hasKey) lines.push(t("priceKey.tradeWaiting", { count: waiting }));
-    if (missing) lines.push(t("priceKey.tradeMissing", { count: missing }));
-    hint.hidden = !lines.length;
-    hint.textContent = lines.join(" · ");
-  }
-
   const term = $("#trade-inv-search").value.trim().toLocaleLowerCase("zh-Hant");
   const selected = new Set(tradeState.offer.map((item) => item.assetId).filter(Boolean));
-  const visible = priced.filter((item) => !term || `${item.name} ${item.type}`.toLocaleLowerCase("zh-Hant").includes(term));
+  const visible = ownInventory.items.filter((item) => !term || `${item.name} ${item.type}`.toLocaleLowerCase("zh-Hant").includes(term));
   $("#trade-own-grid").innerHTML = hasItems && !visible.length
-    ? (priced.length ? `<p class="trade-filter-note">${escapeHtml(t("trade.inventoryEmpty"))}</p>` : "")
+    ? `<p class="trade-filter-note">${escapeHtml(t("trade.inventoryEmpty"))}</p>`
     : visible.map((item) => `
       <article class="product-card has-card-actions trade-own-card${selected.has(item.assetId) ? " is-selected" : ""}" data-card>
         <div class="product-visual">
@@ -1596,9 +1579,6 @@ function renderOwnInventory() {
         </div>
         <div class="product-info">
           <h3 title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</h3>
-          <div class="product-bottom">
-            <div class="product-price"><span class="currency-symbol">${escapeHtml(t("product.currency"))}</span>${ownItemEc(item).toLocaleString()}</div>
-          </div>
         </div>
         <div class="card-actions">
           <button class="card-action is-primary" type="button" data-own-asset="${escapeHtml(item.assetId)}" aria-label="${escapeHtml(t("trade.inventoryAdd", { name: item.name }))}"${selected.has(item.assetId) ? " disabled" : ""}>${escapeHtml(t(selected.has(item.assetId) ? "cardActions.selected" : "cardActions.addOffer"))}</button>
@@ -1612,44 +1592,27 @@ $("#trade-inv-search").addEventListener("input", renderOwnInventory);
 
 // ---------- 個人頁：我的物品庫 ----------
 
-function libraryPriceLabel(item) {
-  const prices = window.eloPrices;
-  const ec = ownItemEc(item);
-  if (ec !== null) return { text: t("trade.priceEstimate", { ec: ec.toLocaleString() }), priced: true };
-  if (!prices?.status().hasKey) return { text: t("library.priceNoKey"), priced: false };
-  if (prices.missing(item.marketHashName)) return { text: t("library.priceMissing"), priced: false };
-  return { text: t("library.priceQueued"), priced: false };
-}
-
 function renderLibrary() {
   if (!window.eloAuthUser) return;
   const items = ownInventory.items;
   $("#library-count").textContent = String(items.length);
-  const priced = items.filter((item) => ownItemEc(item) !== null);
-  const totalEc = priced.reduce((sum, item) => sum + ownItemEc(item), 0);
-  const totalTwd = priced.reduce((sum, item) => sum + (window.eloPrices?.twd(item.marketHashName) || 0), 0);
-  $("#library-total").textContent = priced.length
-    ? t("library.total", { count: priced.length, ec: totalEc.toLocaleString(), twd: Math.round(totalTwd).toLocaleString() })
-    : (items.length ? t("library.totalNone") : "");
+  $("#library-total").textContent = items.length ? t("library.total", { count: items.length }) : "";
   const term = $("#library-search").value.trim().toLocaleLowerCase("zh-Hant");
   const searchText = (item) => [item.name, item.type, item.marketHashName, window.eloItemDetails.summary(item.details), ...window.eloItemDetails.extras(item.details)].join(" ").toLocaleLowerCase("zh-Hant");
   const visible = items.filter((item) => !term || searchText(item).includes(term));
   const sort = $("#library-sort").value;
-  const ecOf = (item) => ownItemEc(item) ?? -1;
   const floatOf = (item) => (Number.isFinite(item.details?.f) ? item.details.f : 2);
   visible.sort((a, b) => {
-    if (sort === "price-asc") return (ecOf(a) < 0) - (ecOf(b) < 0) || ecOf(a) - ecOf(b);
     if (sort === "float-asc") return floatOf(a) - floatOf(b);
-    if (sort === "name") return a.name.localeCompare(b.name, "zh-Hant");
-    return ecOf(b) - ecOf(a);
+    return a.name.localeCompare(b.name, "zh-Hant");
   });
   const empty = $("#library-empty");
   empty.hidden = visible.length > 0;
   empty.textContent = items.length ? t("library.noMatch") : t("library.empty");
   $("#library-grid").innerHTML = visible.map(libraryCardMarkup).join("");
 
-  // 個人頁的預覽：價格最高的前 5 件
-  const top = [...items].sort((a, b) => ecOf(b) - ecOf(a)).slice(0, PREVIEW_COUNT);
+  // 個人頁的預覽：依名稱排的前 5 件
+  const top = [...items].sort((a, b) => a.name.localeCompare(b.name, "zh-Hant")).slice(0, PREVIEW_COUNT);
   $("#preview-library-count").textContent = String(items.length);
   $("#preview-library-total").textContent = $("#library-total").textContent;
   $("#preview-library-grid").innerHTML = top.map(libraryCardMarkup).join("");
@@ -1659,12 +1622,10 @@ function renderLibrary() {
 }
 
 function libraryCardMarkup(item) {
-  const price = libraryPriceLabel(item);
   const color = /^[0-9a-f]{6}$/.test(item.details?.rc || "") ? item.details.rc : "";
   return `<button class="library-item" type="button" data-library-open="${escapeHtml(item.assetId)}" aria-label="${escapeHtml(t("itemModal.openAria", { name: item.name }))}"${color ? ` style="--rarity:#${color}"` : ""}>
       <span class="library-art">${item.iconUrl ? `<img src="${escapeHtml(item.iconUrl)}" alt="" loading="lazy">` : ""}</span>
       <strong title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong>
-      <em class="library-price${price.priced ? "" : " is-muted"}">${escapeHtml(price.text)}</em>
     </button>`;
 }
 
@@ -1677,8 +1638,6 @@ function renderProfileStatus() {
     element.dataset.done = String(done);
   };
   setStatus("#status-trade-url", Boolean(window.eloUserProfile?.tradeUrl), t(window.eloUserProfile?.tradeUrl ? "profile.statusDone" : "profile.statusMissing"));
-  const hasKey = Boolean(window.eloPrices?.status().hasKey);
-  setStatus("#status-price-key", hasKey, t(hasKey ? "profile.statusDone" : "profile.statusMissing"));
   const count = ownInventory.items.length;
   setStatus("#status-inventory", count > 0, count
     ? t("profile.statusInventoryLoaded", { count, time: inventoryTime(ownInventory.savedAt) })
@@ -1715,13 +1674,12 @@ $("#trade-own-grid").addEventListener("click", (event) => {
 
 function addOwnItemToOffer(assetId) {
   const item = ownInventory.items.find((entry) => entry.assetId === assetId);
-  if (!item || ownItemEc(item) === null || tradeState.offer.some((entry) => entry.assetId === item.assetId)) return;
+  if (!item || tradeState.offer.some((entry) => entry.assetId === item.assetId)) return;
   if (tradeState.offer.length >= 20) {
     showToast(t("trade.offerLimit"));
     return;
   }
-  const marketEc = window.eloPrices?.ec(item.marketHashName) ?? null;
-  tradeState.offer.push({ id: `asset-${item.assetId}`, name: item.name, value: marketEc || 0, autoValue: true, assetId: item.assetId, marketHashName: item.marketHashName, iconUrl: item.iconUrl, details: item.details || {} });
+  tradeState.offer.push({ id: `asset-${item.assetId}`, name: item.name, value: 0, assetId: item.assetId, marketHashName: item.marketHashName, iconUrl: item.iconUrl, details: item.details || {} });
   renderTrade();
   return true;
 }
@@ -1734,134 +1692,11 @@ $("#inventory-other").addEventListener("click", (event) => {
   if (event.target.closest("summary")) $("#inventory-other").dataset.touched = "1";
 });
 window.addEventListener("eloprofilechange", restoreOwnInventory);
-window.addEventListener("elopricesloaded", () => {
-  for (const item of tradeState.offer) {
-    if (item.autoValue) item.value = window.eloPrices.ec(item.marketHashName) || item.value || 0;
-  }
-  renderTrade();
-  renderPriceKeyCard();
-});
-
-// ---------- 個人頁：SteamAnalyst 金鑰 ----------
-
-function setPriceKeyStatus(message, kind = "") {
-  $("#price-key-status").textContent = message;
-  $("#price-key-status").dataset.kind = kind;
-}
-
-let priceKeyRevealed = false;
-
-function renderPriceKeyCard() {
-  const card = $("#price-key-card");
-  const signedIn = Boolean(window.eloAuthUser);
-  card.hidden = !signedIn || !window.eloPrices;
-  if (card.hidden) return;
-  const status = window.eloPrices.status();
-  const reveal = $("#price-key-reveal");
-  reveal.hidden = !status.hasKey;
-  reveal.textContent = t(priceKeyRevealed ? "priceKey.hide" : "priceKey.reveal");
-  const lines = [];
-  if (status.hasKey) {
-    lines.push(t("priceKey.current", { key: priceKeyRevealed ? window.eloPrices.fullKey() : status.maskedKey }));
-    if (status.syncState) lines.push(t(status.syncState === "cloud" ? "priceKey.syncCloud" : "priceKey.syncLocal"));
-    lines.push(t("priceKey.usage", {
-      used: status.usedToday,
-      limit: status.dailyLimit,
-      minute: status.usedThisMinute,
-      minuteLimit: status.minuteLimit,
-      queued: status.queued
-    }));
-    const resume = status.resumeAt ? new Date(status.resumeAt).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "";
-    if (status.blockedReason === "key") lines.push(t("priceKey.blockedKey", { code: status.lastError }));
-    else if (status.blockedReason === "network") lines.push(t("priceKey.blockedNetwork"));
-    else if (status.blockedReason === "minute") lines.push(t("priceKey.blockedMinute"));
-    else if (status.blockedReason === "daily" || status.usedToday >= status.dailyLimit) lines.push(t("priceKey.blockedDaily", { time: resume }));
-  } else lines.push(t("priceKey.none"));
-  $("#price-key-usage").textContent = lines.join("\n");
-  renderProfileStatus();
-  updatePriceKeyModal();
-}
-
-async function savePriceKeyFrom(input, setStatus) {
-  const value = input.value.trim();
-  if (!/^sa_[A-Za-z0-9_-]{8,190}$/.test(value)) {
-    setStatus(t("priceKey.formatError"), "error");
-    return false;
-  }
-  setStatus(t("priceKey.saving"));
-  try {
-    const result = await window.eloPrices.saveKey(value);
-    input.value = "";
-    setStatus(t(result?.synced === false ? "priceKey.savedLocal" : "priceKey.saved"), "success");
-    if (ownInventory.items.length) renderOwnInventory();
-    return true;
-  } catch (error) {
-    setStatus(error.message === "format" ? t("priceKey.formatError") : t("priceKey.saveError", { message: error.message }), "error");
-    return false;
-  } finally {
-    renderPriceKeyCard();
-  }
-}
-
-$("#price-key-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  savePriceKeyFrom($("#price-key-input"), setPriceKeyStatus);
-});
-
-$("#price-key-reveal").addEventListener("click", () => {
-  priceKeyRevealed = !priceKeyRevealed;
-  renderPriceKeyCard();
-});
-
-// ---------- 沒有金鑰就要求設定 ----------
-
-let priceKeyPromptDismissed = false;
-
-function setPriceKeyModalStatus(message, kind = "") {
-  $("#price-key-modal-status").textContent = message;
-  $("#price-key-modal-status").dataset.kind = kind;
-}
-
-function updatePriceKeyModal(force = false) {
-  const status = window.eloPrices?.status();
-  const modal = $("#price-key-modal");
-  const otherModalOpen = !$("#profile-setup-modal").hidden || !$("#login-modal").hidden;
-  const needed = Boolean(window.eloAuthUser) && status?.keyReady && !status.hasKey;
-  if (!needed) {
-    modal.hidden = true;
-    return;
-  }
-  if (force) priceKeyPromptDismissed = false;
-  modal.hidden = priceKeyPromptDismissed || otherModalOpen;
-}
-
-$("#price-key-modal-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const ok = await savePriceKeyFrom($("#price-key-modal-input"), setPriceKeyModalStatus);
-  if (ok) {
-    $("#price-key-modal").hidden = true;
-    showToast(t("priceKey.saved"));
-  }
-});
-
-$("#price-key-modal-later").addEventListener("click", () => {
-  priceKeyPromptDismissed = true;
-  $("#price-key-modal").hidden = true;
-});
-
-document.addEventListener("click", (event) => {
-  if (!event.target.closest("[data-open-price-key]")) return;
-  updatePriceKeyModal(true);
-  $("#price-key-modal-input").focus();
-});
-
-window.addEventListener("eloauthchange", renderPriceKeyCard);
+// 小助理超過 3 分鐘沒回報就算離線，定時重畫在線狀態
 window.setInterval(() => {
-  if (!$("#page-settings").hidden) renderPriceKeyCard();
-  else updatePriceKeyModal();
-  updateInventoryModal();
-}, 2000);
-renderPriceKeyCard();
+  renderInventoryCard();
+  if (!$("#helper-status").hidden) renderHelperStatus();
+}, 30 * 1000);
 
 $("#trade-submit").addEventListener("click", () => {
   if (!tradeState.offer.length || !tradeState.receive.length) {
@@ -2109,29 +1944,21 @@ function closeItemModal() {
   itemModalReturnFocus?.focus?.();
 }
 
-function inventoryPriceMarkup(item) {
-  const price = libraryPriceLabel(item);
-  if (!price.priced) return `<span class="is-muted">${escapeHtml(price.text)}</span>`;
-  const twd = window.eloPrices?.twd(item.marketHashName);
-  return `${escapeHtml(price.text)}${Number.isFinite(twd) ? ` <small>NT$ ${escapeHtml(twd.toLocaleString())}</small>` : ""}`;
-}
-
 // 自己庫存裡的物品（物品庫、交易頁）
 function openInventoryItemModal(assetId, context = "") {
   const item = ownInventory.items.find((entry) => entry.assetId === assetId) || tradeState.offer.find((entry) => entry.assetId === assetId);
   if (!item) return;
   const selected = tradeState.offer.some((entry) => entry.assetId === assetId);
-  const priced = ownItemEc(item) !== null;
   const actionButtons = [inspectLinkMarkup(item.details, item.name)];
   if (context === "offer") {
-    actionButtons.unshift(`<button class="admin-primary-button" type="button" data-modal-offer="${escapeHtml(assetId)}"${selected || !priced ? " disabled" : ""}>${escapeHtml(t(selected ? "itemModal.alreadySelected" : priced ? "itemModal.addToOffer" : "itemModal.noPrice"))}</button>`);
+    actionButtons.unshift(`<button class="admin-primary-button" type="button" data-modal-offer="${escapeHtml(assetId)}"${selected ? " disabled" : ""}>${escapeHtml(t(selected ? "itemModal.alreadySelected" : "itemModal.addToOffer"))}</button>`);
   }
   showItemModal({
     name: item.name,
     type: item.type,
     iconUrl: item.iconUrl,
     rarity: item.details?.rc,
-    price: inventoryPriceMarkup(item),
+    price: "",
     wear: wearBarMarkup(item.details?.f),
     specs: detailSpecRows(item.details, item.marketHashName),
     actions: actionButtons.filter(Boolean).join("")
@@ -2158,13 +1985,10 @@ function openProductModal(productId, side = "") {
   if (!product) return;
   const priced = Number.isFinite(product.price) && product.price > 0;
   const details = product.details || {};
-  const marketTwd = product.marketHashName ? window.eloPrices?.twd(product.marketHashName) : null;
-  const marketEc = product.marketHashName ? window.eloPrices?.ec(product.marketHashName) : null;
   const favoriteCount = favoriteCounts.get(favoriteDocumentId(product)) || 0;
   const specs = [
     specRow(t("itemModal.game"), product.game === "ROBLOX RIVALS" ? copy.trade.roblox : gameName(product.game)),
     detailSpecRows(details, product.marketHashName),
-    marketEc !== null && marketEc !== undefined ? specRow(t("itemModal.marketPrice"), t("itemModal.marketPriceValue", { ec: marketEc.toLocaleString(), twd: marketTwd.toLocaleString() })) : "",
     product.source === "demo" ? "" : specRow(t("itemModal.stock"), t("itemModal.stockValue", { amount: product.stock })),
     specRow(t("itemModal.favorites"), String(favoriteCount)),
     product.tags?.length ? specRow(t("itemModal.tags"), product.tags.join("、")) : "",

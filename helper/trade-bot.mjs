@@ -1,28 +1,21 @@
-// ELOSKIN2 Steam 交易機器人
-// 跟庫存中繼站放在同一台手機，用 Termux 跑：node bot.mjs
-// 需要同資料夾的 serviceAccount.json（跟中繼站共用）和 bot-config.json（機器人帳號，設定方式見 README.md）
+// ShareACC 網站小助理：Steam 交易機器人的部分（選用）
+// 有 bot-config.json 才會啟動，設定方式見 README.md。由 helper.mjs 啟動，這支只放功能。
 // 帳號密碼、驗證器密鑰只存在這台手機，不會上傳到任何地方。
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, isAbsolute } from "node:path";
-import os from "node:os";
 import { createBot } from "./bot-core.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(HERE, "bot-data");
 const TOKEN_FILE = join(DATA_DIR, "refresh-token.txt");
 const POLL_FILE = join(DATA_DIR, "poll-data.json");
-const HEARTBEAT_MS = 60 * 1000;
+export const BOT_CONFIG_PATH = join(HERE, "bot-config.json");
 
-function log(...args) {
-  const time = new Date().toLocaleString("zh-TW", { hour12: false });
-  console.log(`[${time}] [機器人]`, ...args);
-}
-
+// 設定有問題時丟出錯誤，由 helper.mjs 印出來，讀庫存的功能照常跑
 function fail(message) {
-  console.error(message);
-  process.exit(1);
+  throw new Error(message);
 }
 
 function readJson(path, what) {
@@ -36,9 +29,7 @@ function readJson(path, what) {
 // ---------- 設定 ----------
 
 function loadConfig() {
-  const configPath = join(HERE, "bot-config.json");
-  if (!existsSync(configPath)) fail("找不到 bot-config.json，請照 README.md 的「交易機器人」步驟建立。");
-  const config = readJson(configPath, "bot-config.json ");
+  const config = readJson(BOT_CONFIG_PATH, "bot-config.json ");
   let maFile = {};
   if (config.maFile) {
     const maPath = isAbsolute(config.maFile) ? config.maFile : join(HERE, config.maFile);
@@ -64,8 +55,7 @@ function loadConfig() {
     autoPurchase: config.autoPurchase !== false,
     offerTimeoutMinutes: Math.max(10, Number(config.offerTimeoutMinutes) || 24 * 60),
     ownerSteamIds: Array.isArray(config.ownerSteamIds) ? config.ownerSteamIds.map(String) : [],
-    declineUnknownOffers: config.declineUnknownOffers === undefined ? Boolean(account.identitySecret) : config.declineUnknownOffers !== false,
-    name: String(config.name || process.env.ELOSKIN_RELAY_NAME || os.hostname() || "phone")
+    declineUnknownOffers: config.declineUnknownOffers === undefined ? Boolean(account.identitySecret) : config.declineUnknownOffers !== false
   };
 }
 
@@ -97,19 +87,14 @@ function explainSendError(error) {
   return new Error(error?.message || "未知錯誤");
 }
 
-async function main() {
+// 啟動交易機器人，回傳 status() 給 helper.mjs 回報在線狀態
+export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
   const config = loadConfig();
-  const keyPath = process.env.ELOSKIN_SERVICE_ACCOUNT || join(HERE, "serviceAccount.json");
-  if (!existsSync(keyPath)) fail(`找不到 ${keyPath}（跟中繼站用同一個服務帳戶金鑰）`);
   mkdirSync(DATA_DIR, { recursive: true });
 
   const [{ default: SteamUser }, { default: SteamCommunity }, { default: TradeOfferManager }, { default: SteamTotp }] = await Promise.all([
     import("steam-user"), import("steamcommunity"), import("steam-tradeoffer-manager"), import("steam-totp")
   ]);
-  const { initializeApp, cert } = await import("firebase-admin/app");
-  const { getFirestore, FieldValue } = await import("firebase-admin/firestore");
-  initializeApp({ credential: cert(readJson(keyPath, "服務帳戶金鑰")) });
-  const db = getFirestore();
 
   const stateName = (state) => STATE_NAMES[TradeOfferManager.ETradeOfferState[state]] || "sent";
   const { account } = config;
@@ -129,6 +114,7 @@ async function main() {
   });
   let ready = false;
   let usingToken = false;
+  let stopped = "";
 
   const call = (fn) => new Promise((resolve, reject) => fn((error, ...values) => (error ? reject(error) : resolve(values))));
 
@@ -204,7 +190,7 @@ async function main() {
     log,
     config: {
       ...config,
-      onWatchError: () => setTimeout(() => process.exit(1), 30000)
+      onWatchError
     }
   });
 
@@ -250,10 +236,10 @@ async function main() {
   function logOn() {
     if (existsSync(TOKEN_FILE)) {
       usingToken = true;
-      client.logOn({ refreshToken: readFileSync(TOKEN_FILE, "utf8").trim(), machineName: "ELOSKIN2 bot" });
+      client.logOn({ refreshToken: readFileSync(TOKEN_FILE, "utf8").trim(), machineName: "ShareACC helper" });
     } else {
       usingToken = false;
-      const details = { accountName: account.accountName, password: account.password, machineName: "ELOSKIN2 bot" };
+      const details = { accountName: account.accountName, password: account.password, machineName: "ShareACC helper" };
       if (account.sharedSecret) details.twoFactorCode = SteamTotp.generateAuthCode(account.sharedSecret);
       client.logOn(details);
     }
@@ -265,7 +251,12 @@ async function main() {
       return;
     }
     // 半自動模式：第一次登入要手動輸入驗證碼，之後會記住登入狀態
-    if (!process.stdin.isTTY) fail("需要輸入 Steam Guard 驗證碼：請先在 Termux 手動執行一次 node bot.mjs 登入，之後再用 start.sh");
+    if (!process.stdin.isTTY) {
+      stopped = "需要輸入 Steam Guard 驗證碼";
+      log("需要輸入 Steam Guard 驗證碼：請先在 Termux 手動執行一次 node helper.mjs 登入，之後再用 start.sh。交易功能先暫停，讀庫存照常");
+      client.logOff();
+      return;
+    }
     const { createInterface } = await import("node:readline/promises");
     const prompt = createInterface({ input: process.stdin, output: process.stdout });
     const where = domain ? `寄到 ${domain} 的電子郵件` : "手機 Steam App（Steam Guard）";
@@ -315,12 +306,16 @@ async function main() {
     if (usingToken) {
       log("用記住的登入狀態登入失敗，改用帳號密碼：", error.message);
       try { unlinkSync(TOKEN_FILE); } catch { /* 沒有就算了 */ }
-      if (!account.password) fail("bot-config.json 沒有 password，沒辦法重新登入");
+      if (!account.password) {
+        stopped = "沒辦法重新登入";
+        log("bot-config.json 沒有 password，沒辦法重新登入，交易功能先暫停");
+        return;
+      }
       setTimeout(logOn, 5000);
       return;
     }
-    log("Steam 登入失敗：", error.message);
-    setTimeout(() => process.exit(1), 60000); // start.sh 會在一分鐘後重開
+    log("Steam 登入失敗，5 分鐘後再試：", error.message);
+    setTimeout(logOn, 5 * 60 * 1000);
   });
 
   // ---------- 啟動 ----------
@@ -328,25 +323,13 @@ async function main() {
   bot.watch();
   logOn();
 
-  const beat = async () => {
-    try {
-      await db.collection("relayStatus").doc("bot").set({
-        name: config.name,
-        lastSeen: Date.now(),
-        loggedIn: ready,
-        steamId: steam.steamId(),
-        autoPurchase: config.autoPurchase,
-        ...bot.stats()
-      });
-    } catch (error) {
-      log("回報在線狀態失敗：", error.message);
-    }
+  return {
+    status: () => ({
+      loggedIn: ready,
+      steamId: steam.steamId(),
+      autoPurchase: config.autoPurchase,
+      stopped,
+      ...bot.stats()
+    })
   };
-  beat();
-  setInterval(beat, HEARTBEAT_MS);
 }
-
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});

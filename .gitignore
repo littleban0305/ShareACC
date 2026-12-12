@@ -1,7 +1,10 @@
-relay/serviceAccount.json
-relay/node_modules/
+# 網站小助理（舊手機上跑）的私密檔案，絕對不能上傳
+helper/serviceAccount.json
+helper/node_modules/
 *.serviceAccount.json
-relay/last-inventory.json
-relay/bot-config.json
-relay/*.maFile
-relay/bot-data/
+helper/last-inventory.json
+helper/bot-config.json
+helper/*.maFile
+helper/bot-data/
+# 舊的中繼站資料夾（v1.4 已改名 helper），電腦上如果還留著也不要上傳
+relay/

@@ -16,7 +16,7 @@
   const primedSources = new Set();
   let promptShownThisPage = false;
   const confirmTimers = new WeakMap();
-  // 交易機器人（relay/bot.mjs）回報的在線狀態
+  // 網站小助理（helper/helper.mjs）回報的在線狀態，交易功能登入 Steam 後才能出貨
   const BOT_ONLINE_MS = 3 * 60 * 1000;
   const BOT_ACTIVE = ["sending", "confirming", "sent", "escrow"];
   let botStatus = null;
@@ -281,11 +281,15 @@
 
   // ---------- Order cards ----------
 
-  function botOnline() {
-    return Boolean(botStatus?.loggedIn) && Date.now() - (Number(botStatus.lastSeen) || 0) < BOT_ONLINE_MS;
+  function helperOnline() {
+    return Date.now() - (Number(botStatus?.lastSeen) || 0) < BOT_ONLINE_MS;
   }
 
-  // 機器人處理到哪裡了
+  function botOnline() {
+    return helperOnline() && Boolean(botStatus?.loggedIn);
+  }
+
+  // 小助理出貨處理到哪裡了
   function botLine(order, mode) {
     const bot = order.bot;
     if (!bot?.state) return null;
@@ -427,7 +431,7 @@
         noteInput.value = order.adminNote || "";
         actions.append(noteInput);
         const botBusy = BOT_ACTIVE.includes(order.bot?.state);
-        // 機器人在線就可以把訂單交給它送 Steam 報價；機器人處理中時不能手動完成，避免重複出貨
+        // 小助理在線就可以把訂單交給它送 Steam 報價；小助理處理中時不能手動完成，避免重複出貨
         if (botOnline() && !order.bot && order.status === "pending") actions.append(actionButton("bot", "orders.botSend", "admin-primary-button"));
         if (botOnline() && order.bot && !botBusy) actions.append(actionButton("bot", "orders.botRetry", "admin-ghost-button"));
         if (order.status === "pending") actions.append(actionButton("processing", "orders.accept", "admin-ghost-button"));
@@ -489,8 +493,11 @@
   function renderBotStatus() {
     const label = $("#admin-bot-status");
     if (!label) return;
-    const online = botOnline();
-    label.textContent = text(online ? (botStatus.autoPurchase ? "orders.botOnlineAuto" : "orders.botOnline") : "orders.botOffline");
+    const online = helperOnline();
+    const key = !online ? "orders.botOffline"
+      : !botStatus.loggedIn ? "orders.botNotReady"
+      : botStatus.autoPurchase ? "orders.botOnlineAuto" : "orders.botOnline";
+    label.textContent = text(key);
     label.dataset.kind = online ? "success" : "muted";
   }
 
@@ -784,12 +791,12 @@
         adminOrders = next;
         renderAdminOrders();
       }, (error) => console.warn("Admin orders unavailable:", error)));
-      listeners.push(db().collection("relayStatus").doc("bot").onSnapshot((snapshot) => {
+      listeners.push(db().collection("helperStatus").doc("main").onSnapshot((snapshot) => {
         const previous = botOnline();
         botStatus = snapshot.exists ? snapshot.data() : null;
         renderBotStatus();
         if (previous !== botOnline()) renderAdminOrders();
-      }, (error) => console.warn("Bot status unavailable:", error)));
+      }, (error) => console.warn("Helper status unavailable:", error)));
       // 在線狀態超過 3 分鐘沒更新就算離線
       const timer = window.setInterval(() => {
         const label = $("#admin-bot-status");

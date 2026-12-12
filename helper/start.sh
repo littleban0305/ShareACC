@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# 讓手機不睡死；中繼站和交易機器人當掉或斷網就 10 秒後自動重開
+# 網站小助理：讓手機不睡死，當掉或斷網就 10 秒後自動重開，每次重開順便更新到 GitHub 上的最新版
 cd "$(dirname "$0")"
 termux-wake-lock 2>/dev/null
 
@@ -11,18 +11,10 @@ update() {
   fi
 }
 
-run_forever() {
-  while true; do
-    node "$1"
-    echo "$2停止了，10 秒後重新啟動…"
-    sleep 10
-    [ "$3" = "update" ] && update
-  done
-}
-
 update
-# 有 bot-config.json 才啟動交易機器人
-if [ -f bot-config.json ]; then
-  run_forever bot.mjs "交易機器人" &
-fi
-run_forever relay.mjs "中繼站" update
+while true; do
+  node helper.mjs
+  echo "網站小助理停止了，10 秒後重新啟動…"
+  sleep 10
+  update
+done

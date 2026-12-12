@@ -178,7 +178,7 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create: if request.auth != null && validOrderCreate(request.resource.data, orderId) && couponFieldsOk(request.resource.data, orderId);
-      // 管理員可以改狀態、備註，以及「交給機器人」（botRequested = true、清掉 bot 讓機器人重送）；bot 的內容只有機器人能寫
+      // 管理員可以改狀態、備註，以及「交給小助理」出貨（botRequested = true、清掉 bot 讓小助理重送）；bot 的內容只有小助理能寫
       allow update: if (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "adminNote", "updatedAt", "botRequested", "bot"])
           && request.resource.data.status in ["pending", "processing", "completed", "cancelled"]
@@ -291,19 +291,6 @@ service cloud.firestore {
       allow create, update: if false;
     }
 
-    // 每位使用者自己的 SteamAnalyst 金鑰，只有本人讀寫
-    match /userSecrets/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow create, update: if request.auth != null
-        && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(["steamAnalystKey", "updatedAt"])
-        && request.resource.data.steamAnalystKey is string
-        && request.resource.data.steamAnalystKey.size() <= 200
-        && (request.resource.data.steamAnalystKey == "" || request.resource.data.steamAnalystKey.matches("^sa_[A-Za-z0-9_-]{8,190}$"))
-        && request.resource.data.updatedAt is int;
-      allow delete: if false;
-    }
-
     // 每位使用者讀到的 Steam 庫存，同步到不同裝置用，只有本人讀寫
     match /userInventories/{userId} {
       allow read: if request.auth != null && request.auth.uid == userId;
@@ -318,7 +305,7 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
-    // 「我要讀庫存」的請求，由家裡手機上的中繼站（relay/relay.mjs，用管理員金鑰）處理後回寫
+    // 「我要讀庫存」的請求，由舊手機上的網站小助理（helper/helper.mjs，用服務帳戶）處理後回寫
     // 文件 id 是 "admin" 的是管理頁上架用的請求，只有管理員能讀寫
     match /inventoryRequests/{userId} {
       allow read: if (request.auth != null && request.auth.uid == userId) || (userId == "admin" && isAdmin());
@@ -331,48 +318,16 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 中繼站幫管理頁讀到的庫存（上架用）
+    // 網站小助理幫管理頁讀到的庫存（上架用）
     match /adminInventory/{docId} {
       allow read: if isAdmin();
       allow write: if false;
     }
 
-    // 中繼站在線狀態，只有中繼站（管理員金鑰）能寫
-    match /relayStatus/{relayId} {
+    // 網站小助理的在線狀態，大家都能看（顯示綠點／紅點），只有小助理（服務帳戶）能寫
+    match /helperStatus/{statusId} {
       allow read: if true;
       allow write: if false;
-    }
-
-    // SteamAnalyst 查到的價格，大家共用；usd 為 0 代表查無此物品
-    // 防亂填：只有自己設定了 SteamAnalyst 金鑰的人能寫、時間要是現在、12 小時內別人查過的不能蓋掉（管理員可以）
-    function hasPriceKey() {
-      return exists(/databases/$(database)/documents/userSecrets/$(request.auth.uid))
-        && get(/databases/$(database)/documents/userSecrets/$(request.auth.uid)).data.steamAnalystKey.size() > 0;
-    }
-
-    match /marketPrices/{priceId} {
-      allow read: if true;
-      allow create, update: if request.auth != null
-        && request.auth.token.firebase.sign_in_provider != "anonymous"
-        && hasPriceKey()
-        && request.resource.data.keys().hasOnly(["name", "usd", "source", "updatedAt", "updatedBy"])
-        && request.resource.data.keys().hasAll(["name", "usd", "source", "updatedAt", "updatedBy"])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 300
-        && request.resource.data.usd is number
-        && request.resource.data.usd >= 0
-        && request.resource.data.usd <= 1000000
-        && request.resource.data.source == "steamanalyst"
-        && request.resource.data.updatedAt is int
-        && request.resource.data.updatedAt > request.time.toMillis() - 300000
-        && request.resource.data.updatedAt < request.time.toMillis() + 300000
-        && request.resource.data.updatedBy == request.auth.uid
-        && (resource == null
-          || isAdmin()
-          || resource.data.updatedBy == request.auth.uid
-          || resource.data.updatedAt < request.time.toMillis() - 43200000);
-      allow delete: if isAdmin();
     }
 
     match /userProfiles/{userId} {
