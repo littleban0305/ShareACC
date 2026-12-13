@@ -1,4 +1,4 @@
-// ShareACC v2.8.24 上方 logo 動畫：把文字的基線對齊 S 的底部；量一下 logo 右邊到第一個按鈕之間的空位，
+// ShareACC v2.8.25 上方 logo 動畫：文字大寫字母跟 S 上下置中；量一下 logo 右邊到第一個按鈕之間的空位，
 // 「hareACC」放得下就照原大小，放不下就縮小（最小 0.7 倍），還是放不下就只轉 S。
 (() => {
   const brand = document.querySelector(".site-header .header-brand");
@@ -29,10 +29,23 @@
   }
 
   // 用 offsetTop（不受轉動影響）算出 S 底部，讓文字基線剛好在那裡
+  // 大寫字母高度（用手機實際字型量，不同手機字型不一樣）
+  function capHeight() {
+    const style = getComputedStyle(text);
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) return parseFloat(style.fontSize) * 0.72;
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const m = ctx.measureText("H");
+    return m.actualBoundingBoxAscent || parseFloat(style.fontSize) * 0.72;
+  }
+
+  // v2.8.25：文字的大寫字母跟 S 上下置中（S 比大寫字母高一點，底部對齊會看起來字往下掉）
   function alignBaseline() {
     if (!coin || !logo || !baseline) return;
-    const sBottom = coin.offsetTop + logo.offsetTop + logo.offsetHeight;
-    slide.style.top = `${Math.round(sBottom - baseline.offsetTop)}px`;
+    const sTop = coin.offsetTop + logo.offsetTop;
+    const sHeight = logo.offsetHeight;
+    const lift = Math.max(0, (sHeight - capHeight()) / 2);
+    slide.style.top = `${(sTop + sHeight - lift - baseline.offsetTop).toFixed(1)}px`;
   }
 
   function fit() {
