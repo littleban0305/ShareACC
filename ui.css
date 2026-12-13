@@ -675,33 +675,35 @@ body.notifications-open { overflow: hidden; }
 .footer-brand .helper-dot[data-online="true"] { background: #50dbc5; box-shadow: 0 0 4px rgba(80, 219, 197, .55); }
 .footer-brand .helper-dot[hidden] { display: none; }
 
-/* v2.8.12 物品圖片完整顯示：框是 grid 時，圖片的 100% 高度會照「內容」算，圖片比框高就被切掉。
-   把格子固定成框的大小，圖片用 contain 整張縮進去（上架、登記放入的物品、鎖定列表、個人頁物品欄）。 */
+/* v2.8.15 物品圖片完整顯示：以前圖片的高度是「框高度的 100%」，有些手機瀏覽器算不出框的高度，
+   圖片就照原本比例撐開、被框切掉。現在圖片直接貼滿框（絕對定位），用 contain 整張縮進去、置中。
+   用在：上架的 Steam 庫存、登記放入的物品、鎖定列表、個人頁物品欄、上架預覽。 */
 .admin-product-art,
 .lock-item-art,
 .library-art {
-  grid-template-columns: 100%;
-  grid-template-rows: 100%;
+  position: relative;
 }
 
 .admin-product-art img,
 .lock-item-art img,
 .library-art img {
+  position: absolute;
+  inset: 4px;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: calc(100% - 8px) !important;
+  height: calc(100% - 8px) !important;
   min-width: 0;
   min-height: 0;
-  max-width: 100%;
-  max-height: 100%;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0;
   object-fit: contain;
+  object-position: center;
 }
 
-/* 上架用的 Steam 庫存卡片：圖片框固定 4:3，手機一排一張時最高 120px */
+/* 上架用的 Steam 庫存卡片、登記物品的選擇格：圖片框固定高度 */
 .admin-steam-item .admin-product-art {
-  height: auto;
-  aspect-ratio: 4 / 3;
-  max-height: 120px;
+  height: 96px;
 }
 
-.lock-pick .lock-item-art { height: auto; aspect-ratio: 4 / 3; max-height: 90px; }
+.lock-pick .lock-item-art { height: 80px; }

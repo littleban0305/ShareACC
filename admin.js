@@ -155,7 +155,6 @@
     input.step = "any";
     input.inputMode = "decimal";
     input.placeholder = text("admin.twdPlaceholder");
-    input.title = text("admin.twdRate");
     input.dataset.field = "twd";
     return input;
   }
@@ -531,7 +530,7 @@
     fields.className = "admin-product-fields admin-listing-fields";
     fields.append(
       createField("admin.fieldName", nameInput, "admin-field-name"),
-      createField("admin.fieldTwd", twdInput, "", "admin.marketHint"),
+      createField("admin.fieldTwd", twdInput),
       createField("admin.fieldPrice", priceInput),
       createField("admin.fieldStock", stockInput),
       createField("admin.fieldDescription", descriptionInput, "admin-field-wide"),

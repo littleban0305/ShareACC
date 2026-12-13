@@ -515,8 +515,6 @@ window.ELOSKIN2_TEXT = {
     fieldStock: "數量",
     fieldTwd: "Steam 市價（NT）",
     twdPlaceholder: "例如 13",
-    twdRate: "自動 ×1.5，取 5 的倍數",
-    marketHint: "自動 ×1.5，取 5 的倍數",
     twdInvalid: "市價要是 0 以上的數字",
     fieldCategory: "類別",
     fieldImage: "圖片網址（選填）",
@@ -1299,7 +1297,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.14",
+    copyright: "© 2026 ShareACC v2.8.15",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

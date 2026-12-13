@@ -11,19 +11,19 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css?v=65">
-    <link rel="stylesheet" href="admin.css?v=16">
-    <link rel="stylesheet" href="profile.css?v=17">
+    <link rel="stylesheet" href="admin.css?v=17">
+    <link rel="stylesheet" href="profile.css?v=18">
     <link rel="stylesheet" href="orders.css?v=6">
     <link rel="stylesheet" href="wallet.css?v=2">
     <link rel="stylesheet" href="bills.css?v=5">
     <link rel="stylesheet" href="shop.css?v=11">
     <link rel="stylesheet" href="rules.css?v=2">
     <link rel="stylesheet" href="mobile.css?v=5">
-    <link rel="stylesheet" href="ui.css?v=13">
+    <link rel="stylesheet" href="ui.css?v=14">
     <link rel="stylesheet" href="site.css?v=1">
     <link rel="stylesheet" href="plans.css?v=2">
     <link rel="stylesheet" href="modal.css?v=1">
-    <script src="content.js?v=101" defer></script>
+    <script src="content.js?v=102" defer></script>
     <script src="modal.js?v=1" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -31,7 +31,7 @@
     <script src="app.js?v=76" defer></script>
     <script src="auth.js?v=36" defer></script>
     <script src="pricing.js?v=1" defer></script>
-    <script src="admin.js?v=24" defer></script>
+    <script src="admin.js?v=25" defer></script>
     <script src="orders.js?v=23" defer></script>
     <script src="sellback.js?v=4" defer></script>
     <script src="wallet.js?v=7" defer></script>
@@ -39,7 +39,7 @@
     <script src="rules.js?v=3" defer></script>
     <script src="watch.js?v=6" defer></script>
     <script src="tenants.js?v=5" defer></script>
-    <script src="rules-admin.js?v=5" defer></script>
+    <script src="rules-admin.js?v=6" defer></script>
     <script src="rental-accounts.js?v=5" defer></script>
     <script src="tenant-gate.js?v=1" defer></script>
     <script src="locks.js?v=5" defer></script>
@@ -502,7 +502,7 @@
               <div class="admin-create-fields">
                 <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldName"></span><input id="admin-create-name" type="text" maxlength="100" required></label>
                 <label class="admin-field" id="admin-create-category-field"><span class="admin-field-label" data-copy="admin.fieldCategory"></span><select class="admin-select" id="admin-create-category"></select></label>
-                <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldTwd"></span><input id="admin-create-twd" type="number" min="0" step="any" inputmode="decimal" data-copy-placeholder="admin.twdPlaceholder" data-copy-title="admin.twdRate"><small class="admin-field-hint" data-copy="admin.marketHint"></small></label>
+                <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldTwd"></span><input id="admin-create-twd" type="number" min="0" step="any" inputmode="decimal" data-copy-placeholder="admin.twdPlaceholder"></label>
                 <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldPrice"></span><input id="admin-create-price" type="number" min="0" max="10000000" step="1" inputmode="numeric" data-copy-placeholder="admin.pricePlaceholder"></label>
                 <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldStock"></span><input id="admin-create-stock" type="number" min="0" max="100000" step="1" inputmode="numeric" value="1"></label>
                 <label class="admin-field admin-field-wide" id="admin-create-image-field"><span class="admin-field-label" data-copy="admin.fieldImage"></span><input id="admin-create-image" type="url" maxlength="2048" data-copy-placeholder="admin.imagePlaceholder"></label>
@@ -806,7 +806,7 @@
         </div>
         <form class="lock-register-form ui-modal-foot" id="lock-register-form" novalidate>
           <p class="lock-picked" id="lock-register-picked"></p>
-          <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldTwd"></span><input id="lock-register-market" type="number" inputmode="decimal" min="0" step="any" data-copy-placeholder="admin.twdPlaceholder"><small class="admin-field-hint" data-copy="admin.marketHint"></small></label>
+          <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldTwd"></span><input id="lock-register-market" type="number" inputmode="decimal" min="0" step="any" data-copy-placeholder="admin.twdPlaceholder"></label>
           <label class="admin-field"><span class="admin-field-label" data-copy="locks.fieldPrice"></span><input id="lock-register-price" type="number" inputmode="numeric" min="0" max="10000000" step="1"></label>
           <button class="admin-primary-button" id="lock-register-submit" type="submit" data-copy="locks.registerSubmit" disabled></button>
         </form>
