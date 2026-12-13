@@ -227,11 +227,13 @@
   // 小助理出貨處理到哪裡了
   function botLine(order, mode) {
     const bot = order.bot;
-    if (!bot?.state) return null;
+    // v2.8.19：使用者那邊不顯示小助理的處理過程，只看訂單狀態（處理中／已完成／已取消）
+    if (mode !== "admin" || !bot?.state) return null;
     const line = element("p", `order-note order-bot order-bot-${bot.state}`);
     const message = String(bot.message || "");
     let content;
     if (bot.state === "sending") content = text("orders.botSending");
+    else if (bot.state === "retry") content = message || text("orders.botRetrying");
     else if (bot.state === "confirming") content = mode === "admin" && message ? message : text("orders.botConfirming");
     else if (bot.state === "sent") content = text("orders.botSent");
     else if (bot.state === "accepted") content = text("orders.botAccepted");

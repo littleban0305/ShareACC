@@ -10,7 +10,7 @@
 // 扣點只在小助理（服務帳戶）或管理員這邊做，租戶自己不能改點數、鎖定狀態或價格（Firestore 規則擋住）。
 // 只讀 Steam 公開的物品欄，不需要也不會用到帳號密碼或 Steam Guard。由 helper.mjs 啟動。
 
-const CHECK_EVERY_MS = 5 * 60 * 1000; // 還有登記沒放進去時，每 5 分鐘看一次
+const CHECK_EVERY_MS = 10 * 60 * 1000; // 還有登記沒放進去時，每 10 分鐘看一次（v2.8.19 從 5 分鐘拉長，少敲 Steam）
 const DEBOUNCE_MS = 20 * 1000; // 剛登記或按「現在檢查」後等一下再讀，一次處理一批
 const STEAM_GAP_MS = 3000;
 const ICON_BASE = "https://community.cloudflare.steamstatic.com/economy/image/";

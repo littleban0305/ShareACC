@@ -141,13 +141,25 @@ function fakeSteam(inventory, partnerInventory = []) {
     async getPartnerInventory() { if (this.partnerInventory === null) throw new Error("private"); return this.partnerInventory; },
     async getExchange() { return this.exchange || []; },
     confirmMode: false,
+    sendFailures: [],
     async sendOffer(offer) {
       if (this.failNext) { const error = this.failNext; this.failNext = null; throw error; }
+      if (this.sendFailures.length) {
+        const { error, created } = this.sendFailures.shift();
+        if (created) { const offerId = String(9000 + sent.length); sent.push({ ...offer, offerId }); states.set(offerId, "sent"); }
+        throw error;
+      }
       const offerId = String(9000 + sent.length);
       sent.push({ ...offer, offerId });
       const state = this.confirmMode ? "confirming" : "sent";
       states.set(offerId, state);
       return { offerId, state, message: this.confirmMode ? "請到 Steam App 確認" : "" };
+    },
+    lookupFails: null,
+    async findSentOffer({ message }) {
+      if (this.lookupFails) { const error = this.lookupFails; this.lookupFails = null; throw error; }
+      const offer = [...sent].reverse().find((item) => item.message === message && ["sent", "confirming", "accepted"].includes(states.get(item.offerId)));
+      return offer ? { offerId: offer.offerId, state: states.get(offer.offerId), give: offer.give, receive: offer.receive, names: {} } : null;
     },
     async cancelOffer(offerId) { canceled.push(String(offerId)); states.set(String(offerId), "canceled"); },
     async getOfferState(offerId) { return states.get(String(offerId)) || "sent"; }
@@ -441,4 +453,129 @@ test("報價要手動確認時推播到手機，沒設定就不送", async () =>
   quiet.fake.put("orders", "p2", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
   await start(quiet);
   assert.equal(quiet.fake.get("orders", "p2").bot.state, "confirming");
+});
+
+// ---------- v2.8.19 Steam 限流自動重試 ----------
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const http429 = () => Object.assign(new Error("HTTP error 429"), { code: 429 });
+
+async function nextRetry(context) {
+  context.clock.time += 1000;
+  await wait(30);
+  await context.bot.idle();
+}
+
+function notes(context, to) {
+  return [...context.fake.store.entries()].filter(([path, data]) => path.startsWith("notifications/") && data.to === to).map(([, data]) => data);
+}
+
+test("送報價遇到 429 → 等一下自動重送，不轉人工、不通知使用者", async () => {
+  const context = setup({ config: { retryDelaysMs: [5, 5, 5] } });
+  context.steam.sendFailures.push({ error: http429() });
+  context.fake.put("orders", "q1", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
+  await start(context);
+  let order = context.fake.get("orders", "q1");
+  assert.equal(order.bot.state, "retry");
+  assert.equal(order.bot.attempts, 1);
+  assert.equal(order.status, "processing");
+  assert.equal(notes(context, "admin").length, 0);
+  assert.equal(notes(context, "u1").length, 0);
+  await nextRetry(context);
+  order = context.fake.get("orders", "q1");
+  assert.equal(order.bot.state, "sent");
+  assert.equal(context.steam.sent.length, 1);
+  assert.equal(notes(context, "u1").length, 0, "送出報價不通知使用者，成功才通知");
+  context.steam.states.set(order.bot.offerId, "accepted");
+  await context.bot.onOfferChanged(order.bot.offerId, "accepted");
+  assert.equal(context.fake.get("orders", "q1").status, "completed");
+  assert.deepEqual(notes(context, "u1").map((note) => note.title), ["訂單已完成"]);
+});
+
+test("429 但報價其實已經建立 → 重試時沿用那筆，不會送兩次", async () => {
+  const context = setup({ config: { retryDelaysMs: [5, 5, 5] } });
+  context.steam.sendFailures.push({ error: http429(), created: true });
+  context.fake.put("orders", "q2", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
+  await start(context);
+  assert.equal(context.fake.get("orders", "q2").bot.state, "retry");
+  await nextRetry(context);
+  const order = context.fake.get("orders", "q2");
+  assert.equal(order.bot.state, "sent");
+  assert.equal(context.steam.sent.length, 1);
+  assert.equal(order.bot.offerId, context.steam.sent[0].offerId);
+  assert.deepEqual(order.bot.give, context.steam.sent[0].give);
+});
+
+test("查不到上一次有沒有送出（非暫時性錯誤）→ 不送，交給管理員", async () => {
+  const context = setup({ config: { retryDelaysMs: [5, 5, 5] } });
+  context.steam.sendFailures.push({ error: http429() });
+  context.fake.put("orders", "q3", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
+  await start(context);
+  context.steam.lookupFails = new Error("Access denied");
+  await nextRetry(context);
+  assert.equal(context.fake.get("orders", "q3").bot.state, "manual");
+  assert.equal(context.steam.sent.length, 0);
+});
+
+test("一直 429 → 重試 3 次後才交給管理員；讀庫存 429 也會重試", async () => {
+  const context = setup({ config: { retryDelaysMs: [5, 5, 5] } });
+  const realInventory = context.steam.getInventory;
+  let inventoryFails = 1;
+  context.steam.getInventory = async () => { if (inventoryFails-- > 0) throw http429(); return realInventory(); };
+  for (let i = 0; i < 4; i += 1) context.steam.sendFailures.push({ error: http429() });
+  context.fake.put("orders", "q4", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
+  await start(context);
+  assert.equal(context.fake.get("orders", "q4").bot.state, "retry");
+  for (let i = 0; i < 3; i += 1) await nextRetry(context);
+  const order = context.fake.get("orders", "q4");
+  assert.equal(order.bot.state, "manual");
+  assert.match(order.bot.message, /重試 3 次/);
+  assert.equal(notes(context, "admin").filter((note) => note.title === "訂單需要手動處理").length, 1);
+  assert.equal(notes(context, "u1").length, 0);
+  assert.equal(context.steam.sent.length, 0);
+});
+
+test("訂單取消：使用者只收到中性通知，原因給管理員", async () => {
+  const context = setup();
+  context.steam.failNext = Object.assign(new Error("你的 Steam 交易會被暫留 15 天"), { userFault: true });
+  context.fake.put("orders", "q5", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
+  await start(context);
+  const user = notes(context, "u1");
+  assert.equal(user.length, 1);
+  assert.doesNotMatch(user[0].body, /暫留/);
+  assert.match(user[0].body, /沒有扣點數/);
+  assert.ok(notes(context, "admin").some((note) => /暫留/.test(note.body)));
+});
+
+test("賣回遇到 429 → 自動重送；一直不行才取消，使用者只看到沒完成", async () => {
+  const context = setup({ partnerInventory: [{ assetid: "9111", marketHashName: "AK-47 | Redline (Field-Tested)", tradable: true }], config: { retryDelaysMs: [5, 5, 5] } });
+  context.fake.put("orders", "o1", purchase([{ listingId: "ak", name: "AK 紅線", price: 500, quantity: 1 }]));
+  await start(context);
+  const offerId = context.fake.get("orders", "o1").bot.offerId;
+  context.steam.exchange = [{ assetid: "111", newAssetId: "9111", marketHashName: "AK-47 | Redline (Field-Tested)" }];
+  await context.bot.onOfferChanged(offerId, "accepted");
+  context.clock.time = 1000 + TRADE_HOLD_MS;
+  context.steam.sendFailures.push({ error: http429() });
+  context.fake.put("sellBacks", "o1_0_0", sellRequest("o1", 0, 0));
+  await context.bot.idle();
+  assert.equal(context.fake.get("sellBacks", "o1_0_0").bot.state, "retry");
+  await nextRetry(context);
+  let sell = context.fake.get("sellBacks", "o1_0_0");
+  assert.equal(sell.bot.state, "sent");
+  assert.deepEqual(context.steam.sent.at(-1).receive, ["9111"]);
+  assert.equal(context.steam.sent.filter((offer) => offer.receive.length).length, 1);
+
+  // 另一件一直 429 → 重試 3 次後取消，原因只給管理員
+  const other = setup({ partnerInventory: null, config: { retryDelaysMs: [5, 5, 5] } });
+  other.fake.put("orders", "o2", { ...purchase([{ listingId: "ak", name: "AK 紅線", price: 500, quantity: 1 }]), status: "completed", delivered: [{ itemIndex: 0, unit: 0, assetId: "9111", marketHashName: "AK", receivedAt: 1 }] });
+  other.clock.time = 1000 + TRADE_HOLD_MS;
+  other.steam.getPartnerInventory = async () => { throw http429(); };
+  other.fake.put("sellBacks", "o2_0_0", sellRequest("o2", 0, 0));
+  await start(other);
+  for (let i = 0; i < 3; i += 1) await nextRetry(other);
+  sell = other.fake.get("sellBacks", "o2_0_0");
+  assert.equal(sell.status, "cancelled");
+  assert.equal(sell.bot.internal, true);
+  assert.ok(notes(other, "u1").every((note) => !/429|限流/.test(note.body)));
+  assert.ok(notes(other, "admin").some((note) => /重試 3 次/.test(note.body)));
 });

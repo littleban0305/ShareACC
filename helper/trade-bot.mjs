@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from "
 import { fileURLToPath } from "node:url";
 import { dirname, join, isAbsolute } from "node:path";
 import { createBot } from "./bot-core.mjs";
+import { steamGate } from "./steam-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(HERE, "bot-data");
@@ -102,8 +103,10 @@ function explainSendError(error) {
   if (eresult === 15) return userError("機器人沒辦法送交易給你：交易連結可能失效、Steam 帳號被限制交易，或庫存不是公開的。請到「設定」確認交易連結後再試一次");
   if (eresult === 25) return new Error("對方或機器人的庫存滿了");
   if (eresult === 26) return new Error("有物品已經不在庫存裡了");
-  if (eresult === 16 || eresult === 20) return new Error("Steam 暫時連不上，稍後再試");
-  return new Error(error?.message || "未知錯誤");
+  if (eresult === 16 || eresult === 20) return Object.assign(new Error("Steam 暫時連不上，稍後再試"), { temporary: true });
+  if (eresult === 84) return Object.assign(new Error("Steam 限流（送太多報價），稍後再試"), { rateLimited: true });
+  // HTTP error 429 之類的：保留原本的訊息和代碼，讓 bot-core 判斷要不要等一下再試
+  return Object.assign(new Error(error?.message || "未知錯誤"), { code: error?.code, statusCode: error?.statusCode });
 }
 
 // 啟動交易機器人，回傳 status() 給 helper.mjs 回報在線狀態
@@ -166,12 +169,12 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
     ready: () => ready,
     steamId: () => client.steamID?.getSteamID64() || "",
     async getInventory() {
-      const [items] = await call((done) => manager.getInventoryContents(730, 2, true, done));
+      const [items] = await steamGate.run(() => call((done) => manager.getInventoryContents(730, 2, true, done)));
       return items.map((item) => ({ assetid: String(item.assetid), marketHashName: String(item.market_hash_name || "") }));
     },
     // 賣回：讀租借帳號的 CS2 庫存（要公開），tradable = false 代表還在交易保護或冷卻中
     async getPartnerInventory(steamId) {
-      const [items] = await call((done) => manager.getUserInventoryContents(steamId, 730, 2, false, done));
+      const [items] = await steamGate.run(() => call((done) => manager.getUserInventoryContents(steamId, 730, 2, false, done)));
       return items.map((item) => ({ assetid: String(item.assetid), marketHashName: String(item.market_hash_name || ""), tradable: item.tradable !== false }));
     },
     // 交易完成後，送出去的物品在對方那邊的新 assetid
@@ -189,7 +192,7 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
       }
       let me, them;
       try {
-        [me, them] = await call((done) => offer.getUserDetails(done));
+        [me, them] = await steamGate.run(() => call((done) => offer.getUserDetails(done)));
       } catch (error) {
         throw explainSendError(error);
       }
@@ -202,7 +205,7 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
       offer.setMessage(message);
       let status;
       try {
-        [status] = await call((done) => offer.send(done));
+        [status] = await steamGate.run(() => call((done) => offer.send(done)));
       } catch (error) {
         throw explainSendError(error);
       }
@@ -213,6 +216,26 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
         }
       }
       return { offerId: offer.id, state: "sent" };
+    },
+    // v2.8.19：送之前先找最近兩天送出的報價裡，有沒有同一則留言、同一個對象的（重試時避免送兩次）
+    // 這是 Steam Web API（用登入的 access token），跟讀庫存的限流分開算
+    async findSentOffer({ message, partner, since = 0 }) {
+      const cutoff = new Date(Math.max(Number(since) || 0, Date.now() - 2 * 24 * 60 * 60 * 1000) - 60 * 1000);
+      const [sent] = await call((done) => manager.getOffers(TradeOfferManager.EOfferFilter.All, cutoff, done));
+      const keep = ["sent", "confirming", "escrow", "accepted"];
+      const match = (sent || [])
+        .filter((offer) => offer.message === message && (!partner || offer.partner?.getSteamID64?.() === partner) && keep.includes(stateName(offer.state)))
+        .sort((a, b) => Number(b.created || 0) - Number(a.created || 0))[0];
+      if (!match) return null;
+      const names = {};
+      (match.itemsToGive || []).forEach((item) => { names[String(item.assetid)] = String(item.market_hash_name || ""); });
+      return {
+        offerId: String(match.id),
+        state: stateName(match.state),
+        give: (match.itemsToGive || []).map((item) => String(item.assetid)),
+        receive: (match.itemsToReceive || []).map((item) => String(item.assetid)),
+        names
+      };
     },
     async cancelOffer(offerId) {
       const [offer] = await call((done) => manager.getOffer(offerId, done));

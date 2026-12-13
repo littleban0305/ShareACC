@@ -19,6 +19,7 @@ import { startTradeBot, BOT_CONFIG_PATH, ntfyPush } from "./trade-bot.mjs";
 import { startWatch, createQueue } from "./watch.mjs";
 import { startAccounts } from "./accounts.mjs";
 import { startLocks } from "./locks.mjs";
+import { steamGate } from "./steam-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HEARTBEAT_MS = 60 * 1000;
@@ -49,6 +50,8 @@ async function main() {
   const name = process.env.SHAREACC_HELPER_NAME || os.hostname() || "phone";
 
   log(`網站小助理啟動（${name}），專案 ${serviceAccount.project_id}`);
+  // v2.8.19：所有讀 steamcommunity.com 的 fetch 排同一條隊、每次隔 5 秒，被限流就全部一起休息
+  globalThis.fetch = steamGate.wrapFetch(globalThis.fetch.bind(globalThis));
   const inventory = startInventory({ db, log: (...args) => log("[讀庫存]", ...args), onWatchError: restartSoon });
   log("讀庫存功能就緒");
 

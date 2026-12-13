@@ -13,6 +13,9 @@
 //   2. 小助理檢查（收到滿 7 天、找得到物品）→ 送交易報價向租借帳號要回那件物品
 //   3. 對方接受 → 退當初點數價格的 rate%（siteSettings/sellBack，預設 80%）；拒絕／逾時 → 不退
 
+import { isRateLimit } from "./steam-gate.mjs";
+
+export { isRateLimit };
 export const ACTIVE_STATES = ["sending", "confirming", "sent", "escrow"];
 
 const FAIL_MESSAGES = {
@@ -34,6 +37,15 @@ const SELL_FAIL_MESSAGES = {
 };
 
 export const DEFAULT_SELL_RATE = 80;
+
+// v2.8.19：Steam 限流（HTTP 429）或暫時連不上時，等一下自動再試，不直接轉人工
+export const RETRY_DELAYS_MS = [60 * 1000, 3 * 60 * 1000, 10 * 60 * 1000];
+
+
+// 等一下再試就可能成功的錯誤（限流、Steam 暫時連不上）
+export function isTemporary(error) {
+  return isRateLimit(error) || Boolean(error?.temporary);
+}
 export const TRADE_HOLD_MS = 7 * 24 * 60 * 60 * 1000; // CS2 交易保護：收到 7 天後才能再交易
 
 const TRADE_URL = /^https:\/\/steamcommunity\.com\/tradeoffer\/new\/?\?/;
@@ -200,8 +212,15 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       .catch((error) => log("要求重新讀庫存失敗：", error.message));
   }
 
+  const retryDelays = config.retryDelaysMs || RETRY_DELAYS_MS;
+  const retryTimers = new Map();
+
+  function retryDue(bot) {
+    return bot?.state === "retry" && Number(bot.retryAt) <= now();
+  }
+
   function eligible(order) {
-    if (order.bot) return false;
+    if (order.bot) return retryDue(order.bot) && order.status === "processing" && order.botRequested === true;
     if (order.status === "pending" && order.type === "purchase" && autoPurchase) return true;
     return order.status === "processing" && order.botRequested === true;
   }
@@ -251,12 +270,51 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     log(`訂單 ${shortId(id)} 需要手動處理：${message}`);
   }
 
-  async function cancelOrder(id, order, state, message, { notifyAdmin = false } = {}) {
+  // v2.8.19：使用者那邊只收到「已取消、沒有扣點數」，原因只給管理員看
+  async function cancelOrder(id, order, state, message) {
     const time = now();
     await orders().doc(id).update({ status: "cancelled", bot: { state, message, updatedAt: time }, updatedAt: time });
-    await notify(order.uid, "訂單已取消", `你的${typeLabel(order.type)}訂單 #${shortId(id)}：${message}`, id);
-    if (notifyAdmin) await notify("admin", "機器人取消了訂單", `${typeLabel(order.type)}訂單 #${shortId(id)}：${message}`, id);
+    await notify(order.uid, "訂單已取消", `你的${typeLabel(order.type)}訂單 #${shortId(id)} 已取消，沒有扣點數`, id);
+    await notify("admin", "訂單已取消", `${typeLabel(order.type)}訂單 #${shortId(id)}：${message}`, id);
     log(`訂單 ${shortId(id)} 取消：${message}`);
+  }
+
+  function offerMessage(id, order) {
+    return `ShareACC ${typeLabel(order.type)}訂單 #${shortId(id)}`;
+  }
+
+  // 時間到了就排進處理隊伍（小助理重開也會從 Firestore 的 retryAt 接著等）
+  function scheduleRetry(key, bot, run) {
+    if (bot?.state !== "retry") return;
+    clearTimeout(retryTimers.get(key));
+    retryTimers.set(key, setTimeout(() => {
+      retryTimers.delete(key);
+      run();
+    }, Math.max(0, Number(bot.retryAt) - now() + 1)));
+  }
+
+  function considerOrder(id, order) {
+    if (eligible(order)) {
+      if (steam.ready() && reconciled) enqueue(id);
+    } else if (order.bot?.state === "retry" && order.status === "processing") {
+      // 計時器偶爾會早一點點醒來：還沒到時間就再等一次
+      scheduleRetry(id, order.bot, () => {
+        const latest = open.get(id);
+        if (latest) considerOrder(id, latest);
+      });
+    }
+  }
+
+  // Steam 限流：等 1、3、10 分鐘各再試一次，都不行才交給管理員
+  async function retryOrderLater(id, order, attempts, error) {
+    if (attempts >= retryDelays.length) {
+      await markManual(id, order, `Steam 一直限流或連不上，自動重試 ${attempts} 次都沒成功（${error.message}）。請等幾分鐘後按「重新交給小助理」`);
+      return;
+    }
+    const delay = retryDelays[attempts];
+    const time = now();
+    await orders().doc(id).update({ bot: { state: "retry", attempts: attempts + 1, retryAt: time + delay, message: `Steam 暫時忙線（${error.message}），約 ${Math.max(1, Math.round(delay / 60000))} 分鐘後自動再送（第 ${attempts + 1} 次重試）`, updatedAt: time } });
+    log(`訂單 ${shortId(id)} Steam 忙線，${Math.round(delay / 1000)} 秒後重試：${error.message}`);
   }
 
   // ---------- 接單、送報價 ----------
@@ -279,8 +337,9 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       if (available < charge) {
         return { order, problem: { cancel: order.status === "pending", message: `點數不夠喔，需要 ${charge.toLocaleString()} 點，可用 ${Math.max(0, available).toLocaleString()} 點` } };
       }
-      tx.update(reference, { status: "processing", botRequested: true, bot: { state: "sending", message: "", updatedAt: time }, updatedAt: time });
-      return { order, listings };
+      const attempts = order.bot?.state === "retry" ? Number(order.bot.attempts) || 0 : 0;
+      tx.update(reference, { status: "processing", botRequested: true, bot: { state: "sending", attempts, message: "", updatedAt: time }, updatedAt: time });
+      return { order, listings, attempts };
     });
     if (!claim) return;
     const { order } = claim;
@@ -290,30 +349,54 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       return;
     }
     open.set(id, { ...order, status: "processing", bot: { state: "sending" } });
+    const attempts = claim.attempts || 0;
+    const message = offerMessage(id, order);
 
+    // 送之前先確認上一次（重試、或管理員按「重新交給小助理」）是不是其實已經送出了，絕不送兩次同樣的東西
+    let result = null;
     let give;
-    try {
-      const inventory = await steam.getInventory();
-      const picked = pickAssets(order, claim.listings, inventory, reservations(id).assets);
-      if (picked.missing.length) {
-        await markManual(id, order, `機器人庫存裡找不到：${picked.missing.join("、")}（可能已經送出去，或還沒放進機器人帳號）`);
+    if (steam.findSentOffer) {
+      try {
+        const existing = await steam.findSentOffer({ message, partner: partnerSteamId(order.tradeUrl), since: Number(order.createdAt) || 0 });
+        if (existing) {
+          const picked = pickAssets(order, claim.listings, existing.give.map((assetid) => ({ assetid, marketHashName: existing.names?.[assetid] || "" })));
+          give = existing.give;
+          claim.picks = picked.picks;
+          result = { offerId: existing.offerId, state: existing.state === "accepted" ? "sent" : existing.state, adoptedAccepted: existing.state === "accepted", message: existing.state === "confirming" ? "請到 Steam App 的「確認」按確認這筆交易報價" : "" };
+          log(`訂單 ${shortId(id)} 上一次其實已經送出報價 ${existing.offerId}，沿用它`);
+        }
+      } catch (error) {
+        if (isTemporary(error)) await retryOrderLater(id, order, attempts, error);
+        else await markManual(id, order, `沒辦法確認上一次的報價有沒有送出（${error.message}）。請先到機器人的 Steam「已送出的交易報價」看有沒有這筆，沒有再按「重新交給小助理」`);
         return;
       }
-      give = picked.give;
-      claim.picks = picked.picks;
-    } catch (error) {
-      await markManual(id, order, `讀不到機器人的 Steam 庫存：${error.message}`);
-      return;
     }
-    const receive = [];
 
-    let result;
-    try {
-      result = await steam.sendOffer({ tradeUrl: order.tradeUrl, give, receive, message: `ShareACC ${typeLabel(order.type)}訂單 #${shortId(id)}` });
-    } catch (error) {
-      if (error.userFault) await cancelOrder(id, order, "failed", error.message);
-      else await markManual(id, order, `送出交易報價失敗：${error.message}`);
-      return;
+    const receive = [];
+    if (!result) {
+      try {
+        const inventory = await steam.getInventory();
+        const picked = pickAssets(order, claim.listings, inventory, reservations(id).assets);
+        if (picked.missing.length) {
+          await markManual(id, order, `機器人庫存裡找不到：${picked.missing.join("、")}（可能已經送出去，或還沒放進機器人帳號）`);
+          return;
+        }
+        give = picked.give;
+        claim.picks = picked.picks;
+      } catch (error) {
+        if (isTemporary(error)) await retryOrderLater(id, order, attempts, error);
+        else await markManual(id, order, `讀不到機器人的 Steam 庫存：${error.message}`);
+        return;
+      }
+
+      try {
+        result = await steam.sendOffer({ tradeUrl: order.tradeUrl, give, receive, message });
+      } catch (error) {
+        if (error.userFault) await cancelOrder(id, order, "failed", error.message);
+        else if (isTemporary(error)) await retryOrderLater(id, order, attempts, error);
+        else await markManual(id, order, `送出交易報價失敗：${error.message}`);
+        return;
+      }
     }
 
     const time = now();
@@ -321,11 +404,10 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     await reference.update({ bot });
     open.set(id, { ...order, status: "processing", bot });
     log(`訂單 ${shortId(id)} 已送出報價 ${result.offerId}（${result.state}）`);
+    if (result.adoptedAccepted) await onOfferChanged(result.offerId, "accepted");
     if (result.state === "confirming") {
       await notify("admin", "交易報價等你確認", `${typeLabel(order.type)}訂單 #${shortId(id)}：${result.message || "請到 Steam App 確認交易報價"}`, id);
       await pushConfirm(`${typeLabel(order.type)}訂單 #${shortId(id)}（送給 ${order.buyerName || "買家"}）`, itemNames(order));
-    } else {
-      await notify(order.uid, "交易報價已送出", `你的${typeLabel(order.type)}訂單 #${shortId(id)}：機器人已經送出 Steam 交易報價，請到 Steam 接受`, id);
     }
 
     // 送出途中管理員剛好取消了訂單，就把報價收回
@@ -449,7 +531,10 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     if (!result) return;
     open.delete(id);
     log(`訂單 ${shortId(id)} 報價 ${state}`);
-    if (result.status === "processing") await notify(result.uid, "訂單已取消", `你的${typeLabel(result.type)}訂單 #${shortId(id)}：${message}`, id);
+    if (result.status === "processing") {
+      await notify(result.uid, "訂單已取消", `你的${typeLabel(result.type)}訂單 #${shortId(id)} 已取消，沒有扣點數`, id);
+      await notify("admin", "訂單已取消", `${typeLabel(result.type)}訂單 #${shortId(id)}：${message}`, id);
+    }
   }
 
   async function onOfferChanged(offerId, state) {
@@ -462,8 +547,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     if (["sent", "confirming", "escrow"].includes(state) && order.bot?.state !== state && ACTIVE_STATES.includes(order.bot?.state)) {
       const message = state === "escrow" ? "Steam 暫留這筆交易，暫留結束後物品會自動送到" : "";
       await doc.ref.update({ "bot.state": state, "bot.message": message, "bot.updatedAt": now() });
-      if (state === "sent" && order.bot?.state === "confirming") await notify(order.uid, "交易報價已送出", `你的${typeLabel(order.type)}訂單 #${shortId(doc.id)}：機器人已經送出 Steam 交易報價，請到 Steam 接受`, doc.id);
-      if (state === "escrow") await notify(order.uid, "交易被 Steam 暫留", `你的${typeLabel(order.type)}訂單 #${shortId(doc.id)}：${message}`, doc.id);
+      if (state === "escrow") await notify("admin", "交易被 Steam 暫留", `${typeLabel(order.type)}訂單 #${shortId(doc.id)}：${message}`, doc.id);
     }
   }
 
@@ -490,7 +574,31 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
   // ---------- 賣回 ----------
 
   function sellEligible(sell) {
+    if (sell.status === "processing") return retryDue(sell.bot);
     return sell.status === "pending" && !sell.bot;
+  }
+
+  function considerSell(id, sell) {
+    if (sellEligible(sell)) {
+      if (steam.ready() && reconciled) enqueueSell(id);
+    } else if (sell.status === "processing" && sell.bot?.state === "retry") {
+      scheduleRetry(`sell:${id}`, sell.bot, () => {
+        const latest = sells.get(id);
+        if (latest) considerSell(id, latest);
+      });
+    }
+  }
+
+  async function retrySellLater(id, sell, attempts, error) {
+    if (attempts >= retryDelays.length) {
+      await cancelSell(id, sell, "failed", `Steam 一直限流或連不上，自動重試 ${attempts} 次都沒成功（${error.message}）`, { notifyAdmin: true });
+      return;
+    }
+    const delay = retryDelays[attempts];
+    const time = now();
+    await sellBacks().doc(id).update({ bot: { ...sell.bot, state: "retry", attempts: attempts + 1, retryAt: time + delay, message: `Steam 暫時忙線（${error.message}），約 ${Math.max(1, Math.round(delay / 60000))} 分鐘後自動再送`, updatedAt: time } });
+    sells.set(id, { ...sell, bot: { ...sell.bot, state: "retry", attempts: attempts + 1, retryAt: time + delay } });
+    log(`${sellLabel({ id })} Steam 忙線，${Math.round(delay / 1000)} 秒後重試：${error.message}`);
   }
 
   function sellLabel(sell) {
@@ -509,8 +617,9 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
 
   async function cancelSell(id, sell, state, message, { notifyAdmin = false } = {}) {
     const time = now();
-    await sellBacks().doc(id).update({ status: "cancelled", bot: { ...(sell.bot || {}), state, message, updatedAt: time }, updatedAt: time });
-    await notify(sell.uid, "賣回沒有完成", `${sell.bot?.name || "物品"}：${message}`, id, "#orders");
+    // notifyAdmin = 小助理或 Steam 的問題：使用者只看到「沒有完成」，原因只給管理員（bot.internal）
+    await sellBacks().doc(id).update({ status: "cancelled", bot: { ...(sell.bot || {}), state, message, internal: Boolean(notifyAdmin), updatedAt: time }, updatedAt: time });
+    await notify(sell.uid, "賣回沒有完成", notifyAdmin ? `${sell.bot?.name || "物品"}：賣回沒有完成，沒有扣任何東西，可以再試一次` : `${sell.bot?.name || "物品"}：${message}`, id, "#orders");
     if (notifyAdmin) await notify("admin", "賣回沒有完成", `${sellLabel({ id })}：${message}`, id);
     sells.delete(id);
     log(`${sellLabel({ id })} 取消：${message}`);
@@ -543,7 +652,8 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
         const listing = await tx.get(db.collection("listings").doc(item.listingId));
         marketHashName = listing.exists ? String(listing.data().steam?.marketHashName || "") : "";
       }
-      const bot = { state: "sending", name: String(item.name || "物品"), price, rate, refund: sellRefund(price, rate), message: "", updatedAt: time };
+      const attempts = sell.bot?.state === "retry" ? Number(sell.bot.attempts) || 0 : 0;
+      const bot = { state: "sending", attempts, name: String(item.name || "物品"), price, rate, refund: sellRefund(price, rate), message: "", updatedAt: time };
       tx.update(reference, { status: "processing", bot, updatedAt: time });
       return { sell: { ...sell, status: "processing", bot }, order, target: { assetId: String(delivered?.assetId || ""), marketHashName } };
     });
@@ -572,35 +682,60 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       await cancelSell(id, sell, "failed", "暫時沒辦法確認物品，請稍後再試一次");
       return;
     }
+    const attempts = Number(sell.bot.attempts) || 0;
+    const offerText = `ShareACC ${sellLabel({ id })}：${sell.bot.name}`;
+    const partner = partnerSteamId(claim.order.tradeUrl);
     let assetId = claim.target.assetId;
-    let inventory = null;
-    try {
-      inventory = await steam.getPartnerInventory(partnerSteamId(claim.order.tradeUrl));
-    } catch (error) {
-      log(`讀不到租借帳號的庫存（${sellLabel({ id })}）：`, error.message);
-    }
-    if (inventory) {
-      const found = findSellAsset(inventory, claim.target, reserved);
-      if (!found) {
-        await cancelSell(id, sell, "failed", `租借帳號的 Steam 庫存裡找不到「${sell.bot.name}」，可能已經賣掉、換掉或放進儲存箱了`);
+    let result = null;
+    if (steam.findSentOffer) {
+      try {
+        const existing = await steam.findSentOffer({ message: offerText, partner, since: Number(sell.createdAt) || 0 });
+        if (existing) {
+          assetId = String(existing.receive?.[0] || assetId);
+          result = { offerId: existing.offerId, state: existing.state === "accepted" ? "sent" : existing.state, adoptedAccepted: existing.state === "accepted", message: "" };
+          log(`${sellLabel({ id })} 上一次其實已經送出報價 ${existing.offerId}，沿用它`);
+        }
+      } catch (error) {
+        if (isTemporary(error)) await retrySellLater(id, sell, attempts, error);
+        else await cancelSell(id, sell, "failed", `沒辦法確認上一次的報價有沒有送出（${error.message}），請到機器人的 Steam 看「已送出的交易報價」`, { notifyAdmin: true });
         return;
       }
-      if (found.tradable === false) {
-        await cancelSell(id, sell, "failed", `「${sell.bot.name}」在 Steam 上暫時不能交易（交易保護或冷卻中），過幾天再試一次`);
-        return;
-      }
-      assetId = String(found.assetid);
-    } else if (!assetId) {
-      await cancelSell(id, sell, "failed", "讀不到租借帳號的 Steam 庫存，請把庫存設成公開後再試一次");
-      return;
     }
 
-    let result;
-    try {
-      result = await steam.sendOffer({ tradeUrl: claim.order.tradeUrl, give: [], receive: [assetId], message: `ShareACC ${sellLabel({ id })}：${sell.bot.name}` });
-    } catch (error) {
-      await cancelSell(id, sell, "failed", `送出交易報價失敗：${error.message}`, { notifyAdmin: !error.userFault });
-      return;
+    if (!result) {
+      let inventory = null;
+      try {
+        inventory = await steam.getPartnerInventory(partner);
+      } catch (error) {
+        if (isTemporary(error)) {
+          await retrySellLater(id, sell, attempts, error);
+          return;
+        }
+        log(`讀不到租借帳號的庫存（${sellLabel({ id })}）：`, error.message);
+      }
+      if (inventory) {
+        const found = findSellAsset(inventory, claim.target, reserved);
+        if (!found) {
+          await cancelSell(id, sell, "failed", `租借帳號的 Steam 庫存裡找不到「${sell.bot.name}」，可能已經賣掉、換掉或放進儲存箱了`);
+          return;
+        }
+        if (found.tradable === false) {
+          await cancelSell(id, sell, "failed", `「${sell.bot.name}」在 Steam 上暫時不能交易（交易保護或冷卻中），過幾天再試一次`);
+          return;
+        }
+        assetId = String(found.assetid);
+      } else if (!assetId) {
+        await cancelSell(id, sell, "failed", "讀不到租借帳號的 Steam 庫存，請把庫存設成公開後再試一次");
+        return;
+      }
+
+      try {
+        result = await steam.sendOffer({ tradeUrl: claim.order.tradeUrl, give: [], receive: [assetId], message: offerText });
+      } catch (error) {
+        if (!error.userFault && isTemporary(error)) await retrySellLater(id, sell, attempts, error);
+        else await cancelSell(id, sell, "failed", `送出交易報價失敗：${error.message}`, { notifyAdmin: !error.userFault });
+        return;
+      }
     }
 
     const time = now();
@@ -608,6 +743,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     await reference.update({ bot });
     sells.set(id, { ...sell, bot });
     log(`${sellLabel({ id })} 已送出報價 ${result.offerId}（${result.state}）`);
+    if (result.adoptedAccepted) await onOfferChanged(result.offerId, "accepted");
     if (result.state === "confirming") {
       await notify("admin", "交易報價等你確認", `${sellLabel({ id })}：${result.message || "請到 Steam App 確認交易報價"}`, id);
       await pushConfirm(`${sellLabel({ id })}（向租借帳號拿回）`, [sell.bot.name]);
@@ -764,8 +900,8 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
   }
 
   function scan() {
-    for (const [id, order] of open) if (eligible(order)) enqueue(id);
-    for (const [id, sell] of sells) if (sellEligible(sell)) enqueueSell(id);
+    for (const [id, order] of open) considerOrder(id, order);
+    for (const [id, sell] of sells) considerSell(id, sell);
   }
 
   async function onSteamReady() {
@@ -789,7 +925,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
         }
         const order = { id, ...change.doc.data() };
         open.set(id, order);
-        if (eligible(order) && steam.ready() && reconciled) enqueue(id);
+        considerOrder(id, order);
       });
     }, (error) => {
       log("監聽訂單失敗：", error.message);
@@ -806,7 +942,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
         }
         const sell = { id, ...change.doc.data() };
         sells.set(id, sell);
-        if (sellEligible(sell) && steam.ready() && reconciled) enqueueSell(id);
+        considerSell(id, sell);
       });
     }, (error) => {
       log("監聽賣回失敗：", error.message);

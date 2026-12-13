@@ -70,7 +70,9 @@
   function statusText(sell, mode) {
     const bot = sell.bot || {};
     if (sell.status === "completed") return { content: text("sellBack.done", { points: (Number(bot.refund) || 0).toLocaleString() }), kind: "success" };
-    if (sell.status === "cancelled") return { content: bot.message || text("sellBack.cancelled"), kind: "error" };
+    if (sell.status === "cancelled") return { content: (mode === "admin" || !bot.internal) && bot.message ? bot.message : text("sellBack.cancelled"), kind: "error" };
+    // v2.8.19：使用者那邊不顯示小助理的處理過程；只有報價送出後要用租借帳號接受時才提醒
+    if (mode !== "admin" && bot.state !== "sent") return { content: text("sellBack.processing"), kind: "info" };
     if (sell.status === "pending" || !bot.state) {
       return { content: text(helperOnline() ? "sellBack.pending" : "sellBack.pendingOffline"), kind: "info" };
     }
