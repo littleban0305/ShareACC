@@ -616,6 +616,7 @@ window.addEventListener("eloauthchange", (event) => {
   document.body.classList.toggle("is-signed-in", Boolean(event.detail?.user));
   const isAdmin = Boolean(event.detail?.isAdmin);
   $("#admin-nav-link").hidden = !isAdmin;
+  $("#settings-nav-link").hidden = !event.detail?.user;
   const onAdminPage = !$("#page-admin").hidden;
   if (location.hash === "#admin" && isAdmin && !onAdminPage) navigateTo("admin", false);
   else if (onAdminPage && !isAdmin) navigateTo("home", false);
@@ -911,7 +912,6 @@ function renderInventoryCard() {
   const card = $("#inventory-card");
   card.hidden = !signedIn;
   if (!signedIn) return;
-  renderProfileStatus();
   const steamId = ownInventory.steamId;
   const hasItems = ownInventory.items.length > 0;
   const online = relayOnline();
@@ -979,7 +979,6 @@ function renderLibrary() {
   $("#preview-library-grid").innerHTML = top.map(libraryCardMarkup).join("");
   $("#preview-library-empty").hidden = items.length > 0;
   $("#preview-library-empty").textContent = emptyText;
-  renderProfileStatus();
 }
 
 function libraryCardMarkup(item) {
@@ -990,22 +989,6 @@ function libraryCardMarkup(item) {
       ${cooldownBadge(item)}
       ${window.eloLocks?.badgeMarkup(item.assetId) || ""}
     </button>`;
-}
-
-// 個人頁的「帳號設定」摘要
-function renderProfileStatus() {
-  if (!window.eloAuthUser) return;
-  const setStatus = (id, done, label) => {
-    const element = $(id);
-    element.textContent = label;
-    element.dataset.done = String(done);
-  };
-  // v2.8.13：這張卡只給租戶看（data-tenant-only）；還沒讀到庫存時是灰色，不用紅字嚇人
-  const count = ownInventory.items.length;
-  const busy = ["pending", "working"].includes(relayState.request?.status);
-  setStatus("#status-inventory", count > 0, count
-    ? t("profile.statusInventoryLoaded", { count, time: inventoryTime(ownInventory.savedAt) })
-    : t(busy ? "profile.statusInventoryBusy" : "profile.statusInventoryNone"));
 }
 
 // 子頁面（設定、物品庫、訂單、收藏）：沒登入時顯示登入提示
@@ -1019,7 +1002,6 @@ document.querySelectorAll("[data-open-login]").forEach((button) => {
   button.addEventListener("click", () => $("#profile-login").click());
 });
 window.addEventListener("eloauthchange", updateSubpageAuth);
-window.addEventListener("eloprofilechange", renderProfileStatus);
 updateSubpageAuth();
 
 $("#library-search").addEventListener("input", renderLibrary);
@@ -1032,7 +1014,6 @@ window.addEventListener("elofirebaseready", watchRelay);
 window.addEventListener("eloprofilechange", restoreOwnInventory);
 window.addEventListener("elomyrentalchange", () => {
   restoreOwnInventory();
-  renderProfileStatus();
 });
 // 小助理超過 3 分鐘沒回報就算離線，定時重畫在線狀態
 window.setInterval(() => {

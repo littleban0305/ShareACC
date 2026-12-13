@@ -360,6 +360,7 @@
 }
 
 .profile-status-card .account-section-heading { margin-bottom: 0; }
+.profile-status-sub { margin: 0; color: #8fa0a6; font-size: 13px; }
 
 .profile-status-list {
   margin: 0;
@@ -388,6 +389,15 @@
 }
 
 .profile-status-list strong[data-done="true"] { color: #50dbc5; }
+
+.profile-status-goto {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 18px;
+  text-decoration: none;
+}
 
 
 .preview-more {

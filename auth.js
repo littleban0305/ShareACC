@@ -828,11 +828,26 @@ async function loadAccountSteamLink(user) {
   }
 }
 
+// v2.8.14：個人頁「帳號設定」卡片只顯示綁了哪些登入方式（綠色已綁定、灰色未綁定），按「前往設定」去新增
+function renderProfileLinks(user, linked) {
+  const card = document.querySelector("#profile-links-card");
+  if (!card) return;
+  card.hidden = !user || user.isAnonymous;
+  if (card.hidden) return;
+  const steamLinked = linked.steamPrimary || Boolean(accountSteamLink);
+  [["google", Boolean(linked.google)], ["password", Boolean(linked.password)], ["steam", steamLinked]].forEach(([key, isLinked]) => {
+    const value = document.querySelector(`#profile-link-${key}`);
+    value.textContent = authText(isLinked ? "profile.linkedShort" : "profile.linkNone");
+    value.dataset.done = String(isLinked);
+  });
+}
+
 function renderAccountLinks() {
   const user = firebaseAuth?.currentUser;
   const card = document.querySelector("#account-links-card");
   if (!card) return;
   card.hidden = !user || user.isAnonymous;
+  renderProfileLinks(user, linkedProviders(user));
   if (card.hidden) return;
   const linked = linkedProviders(user);
   const setRow = (key, value, isLinked, canUnlink) => {
