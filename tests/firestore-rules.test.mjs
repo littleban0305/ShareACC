@@ -131,6 +131,10 @@ await check("email 沒驗證的假管理員不行", false, () => setDoc(doc(fake
 await check("Steam 登入的帳號不是管理員", false, () => setDoc(doc(steamFake(), "wallets/steam:1"), { balance: 999, updatedAt: now }));
 await check("真管理員可以改點數", true, () => setDoc(doc(admin(), "wallets/alice"), { balance: 60, updatedAt: now }));
 await check("真管理員可以完成訂單", true, () => updateDoc(doc(admin(), "orders/alicePending"), { status: "completed", adminNote: "", updatedAt: now }));
+await check("管理員也不能再改網站文字（v2.8.40 拿掉）", false, () => setDoc(doc(admin(), "siteSettings/texts"), { overrides: {}, updatedAt: now }));
+await check("大家都讀不到舊的網站文字", false, () => getDoc(doc(alice(), "siteSettings/texts")));
+await check("管理員可以刪掉舊的網站文字", true, () => deleteDoc(doc(admin(), "siteSettings/texts")));
+await check("一般人不能刪網站文字", false, () => deleteDoc(doc(alice(), "siteSettings/texts")));
 
 // ----- 網站設定存在（多一次讀取）時 10 項還算得完 -----
 await seed(async (db) => { await setDoc(doc(db, "siteSettings/site"), { maintenance: false, maintenanceMessage: "", announcement: "", updatedAt: now }); });

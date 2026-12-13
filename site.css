@@ -128,23 +128,6 @@ body.site-is-blocked { overflow: hidden; }
 .site-admin-check input { width: 18px; height: 18px; accent-color: #50dbc5; }
 .site-admin-textarea { width: 100%; min-height: 44px; resize: vertical; }
 .site-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.site-texts-toolbar { flex-wrap: wrap; }
-.site-texts-toolbar .admin-search { flex: 1 1 220px; }
-.site-texts-list { display: grid; gap: 8px; }
-.site-text-row {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  background: #151f25;
-  border: 1px solid transparent;
-  border-radius: 12px;
-}
-.site-text-row.is-changed { border-color: #2f6f62; }
-.site-text-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.site-text-key { overflow: hidden; color: #8e9ba0; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.site-text-reset { min-height: 30px; padding: 0 12px; }
-.site-text-input { width: 100%; resize: vertical; }
-.site-text-default { margin: 0; color: #8e9ba0; font-size: 12px; line-height: 1.5; }
 
 @media (max-width: 560px) {
   .user-head { grid-template-columns: 40px minmax(0, 1fr) auto; }

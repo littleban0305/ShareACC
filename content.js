@@ -1292,18 +1292,6 @@ window.ELOSKIN2_TEXT = {
     saving: "儲存中…",
     saved: "已儲存",
     saveError: "儲存失敗：{message}",
-    textsTitle: "網站文字",
-    textsSearch: "搜尋文字或代號",
-    textsSectionAria: "文字區塊",
-    textsAllSections: "全部區塊",
-    onlyChanged: "只看改過的",
-    textsCount: "顯示 {shown} 筆，共 {total} 筆（改過 {changed} 筆）",
-    textsMore: "太多了，只顯示前 {shown} 筆，請搜尋或選區塊",
-    textsDefault: "預設：{text}",
-    textsReset: "還原",
-    textsSave: "儲存文字",
-    textsPlaceholderMissing: "「{key}」少了 {name}，這是程式會自動填的，要留著",
-    textsSaved: "文字已儲存，大家重新整理就會看到",
     maintenanceScreenTitle: "網站暫停營運中",
     maintenanceScreenDefault: "正在修復，請稍後再來。",
     maintenanceAdminLogin: "管理員登入",
@@ -1340,7 +1328,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.39",
+    copyright: "© 2026 ShareACC v2.8.40",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },
@@ -1359,9 +1347,7 @@ window.eloText = (key, values = {}) => {
   return value.replace(/\{(\w+)\}/g, (match, name) => name in values ? String(values[name]) : match);
 };
 
-// v2.5：管理員在「設定 → 網站文字」改過的文字（Firestore siteSettings/texts）。
-// 先套用這台裝置上次存的，site-settings.js 讀到最新的會再套一次。
-window.ELOSKIN2_DEFAULT_TEXT = JSON.parse(JSON.stringify(window.ELOSKIN2_TEXT));
+// v2.8.40：拿掉「網站文字」修改功能，網站一律顯示這個檔案裡的文字；清掉舊的改動快取
 window.eloApplyCopy = () => {
   for (const element of document.querySelectorAll("[data-copy]")) {
     element.textContent = window.eloText(element.dataset.copy);
@@ -1382,25 +1368,9 @@ window.eloApplyCopy = () => {
     element.setAttribute("title", window.eloText(element.dataset.copyTitle));
   }
 };
-// 直接改原本的物件（app.js、admin.js 一開始就拿走這個物件，換掉會讀不到新文字）
-window.eloApplyTextOverrides = (overrides) => {
-  const restore = (target, source) => {
-    Object.entries(source).forEach(([name, value]) => {
-      if (typeof value === "string") target[name] = value;
-      else if (value && typeof value === "object" && target[name] && typeof target[name] === "object") restore(target[name], value);
-    });
-  };
-  restore(window.ELOSKIN2_TEXT, window.ELOSKIN2_DEFAULT_TEXT);
-  Object.entries(overrides && typeof overrides === "object" ? overrides : {}).forEach(([key, value]) => {
-    const parts = key.split(".");
-    const last = parts.pop();
-    const parent = parts.reduce((current, part) => current?.[part], window.ELOSKIN2_TEXT);
-    if (parent && typeof parent[last] === "string" && typeof value === "string" && value.trim()) parent[last] = value;
-  });
-  window.eloApplyCopy();
-};
 try {
-  window.eloApplyTextOverrides(JSON.parse(localStorage.getItem("shareacc.textOverrides") || "{}"));
+  localStorage.removeItem("shareacc.textOverrides");
 } catch {
-  window.eloApplyCopy();
+  // 讀不到 localStorage 就算了
 }
+window.eloApplyCopy();

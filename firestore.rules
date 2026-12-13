@@ -55,14 +55,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 管理員改過的網站文字（v2.5），只存改過的那幾筆
+    // 網站文字修改功能（v2.5）在 v2.8.40 拿掉了：不能再讀或寫，只留管理員刪掉舊資料
     match /siteSettings/texts {
-      allow read: if true;
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(["overrides", "updatedAt"])
-        && request.resource.data.overrides is map
-        && request.resource.data.overrides.size() <= 3000
-        && request.resource.data.updatedAt is int;
+      allow read, create, update: if false;
       allow delete: if isAdmin();
     }
 
