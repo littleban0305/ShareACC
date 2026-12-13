@@ -418,6 +418,10 @@ await check("免違約金要選對原因", true, () => setDoc(doc(admin(), "rent
 await check("免違約金原因亂填不行", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ penalty: penaltyOf({ waived: true, waiveReason: "lazy" }) })));
 await check("違約金超過 250 不行", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ penalty: penaltyOf({ amount: 300 }) })));
 await check("違約金不能塞別的欄位", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ penalty: penaltyOf({ note: "x" }) })));
+// v2.8.55：再次租借沒有試用月
+await check("再次租借：第一期就是起始月、有繳費期限", true, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ firstBillMonth: "2026-11", firstDue: "2026-11-20" })));
+await check("第一期不能比起始月早", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ firstBillMonth: "2026-10" })));
+await check("繳費期限格式不對不行", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ firstBillMonth: "2026-11", firstDue: "11/20" })));
 await check("管理員恢復租約記下時間", true, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ resumedAt: now })));
 await check("恢復時間要是數字", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ resumedAt: "今天" })));
 await check("管理員核准下個月不續租", true, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ leaveMonth: "2027-05", penalty: null })));

@@ -104,12 +104,14 @@
     return `${mon}/${day}`;
   }
 
-  function graceEnd(month) {
+  // 繳費期限：每月 1～7 號。v2.8.55：再次租借的第一期沒有試用月，期限是核准日起 7 天（rental.firstDue）
+  function graceEnd(month, rental = null) {
+    if (rental && month === rental.firstBillMonth && /^\d{4}-\d{2}-\d{2}$/.test(rental.firstDue || "")) return rental.firstDue;
     return `${month}-${String(GRACE_LAST_DAY).padStart(2, "0")}`;
   }
 
-  function lateDaysFor(month, ymd) {
-    return Math.max(0, dayNumber(ymd) - dayNumber(graceEnd(month)));
+  function lateDaysFor(month, ymd, rental = null) {
+    return Math.max(0, dayNumber(ymd) - dayNumber(graceEnd(month, rental)));
   }
 
   // ---------- 帳單計算 ----------
@@ -223,10 +225,10 @@
   function billFor(rental, month, paidRecord, today) {
     const rent = rentFor(rental, month);
     if (paidRecord) return { month, rent, status: "paid", record: paidRecord };
-    const lateDays = lateDaysFor(month, today);
+    const lateDays = lateDaysFor(month, today, rental);
     const lateFee = lateFeeFor(lateDays);
     const status = lateDays === 0 ? "due" : lateDays > SUSPEND_AFTER_DAYS ? "overdue" : "late";
-    return { month, rent, lateDays, lateFee, total: rent + lateFee, status };
+    return { month, rent, lateDays, lateFee, total: rent + lateFee, status, due: graceEnd(month, rental) };
   }
 
   function billsFor(rental, records, today = todayYmd()) {
@@ -250,7 +252,7 @@
 
   function statusText(bill) {
     if (bill.penalty) return text(bill.status === "paid" ? "bills.statusPaid" : "bills.penaltyDue");
-    if (bill.status === "due") return text("bills.statusDue", { date: dateLabel(graceEnd(bill.month)) });
+    if (bill.status === "due") return text("bills.statusDue", { date: dateLabel(bill.due || graceEnd(bill.month)) });
     if (bill.status === "late") return text("bills.statusLate", { days: bill.lateDays });
     if (bill.status === "overdue") return text("bills.statusOverdue", { days: bill.lateDays });
     return text("bills.statusPaid");
@@ -720,6 +722,11 @@
       uid, name, startMonth: current, firstBillMonth: addMonths(current, 1), endMonth: "", rent: DEFAULT_RENT,
       accountId, sentNotices: [], createdAt: now, updatedAt: now
     };
+    // v2.8.55：只有第一次租借有免費試用月。再次租借這個月就是第 1 個付費月，繳費期限是核准日起 7 天
+    if (previous) {
+      data.firstBillMonth = current;
+      data.firstDue = todayYmd(now + (GRACE_LAST_DAY - 1) * 24 * 60 * 60 * 1000);
+    }
     if (plan === "vip") data.planHistory = [{ month: current, plan: "vip" }];
     await db().collection("rentals").doc(uid).set(data);
     await window.eloAccounts.sync(uid, accountId);
@@ -784,7 +791,7 @@
     const planRequest = adminPlanRequests.get(rental.uid);
     if (planRequest && !ended) info.push([text("plan.adminChangeRequested", { date: dateLabel(todayYmd(Number(planRequest.requestedAt) || Date.now())), name: planName(planRequest.plan) }),
       Number(planRequest.rulesAgreedAt) ? text("modal.rulesAgreedAt", { time: agreedTime(planRequest.rulesAgreedAt) }) : ""].filter(Boolean).join("，"));
-    if (current === rental.startMonth) info.push(text("bills.infoTrial"));
+    if (current === rental.startMonth && firstBillMonth(rental) > rental.startMonth) info.push(text("bills.infoTrial"));
     if (ended) info.push(text("bills.infoEnded", { month: monthLabel(rental.endMonth) }));
     const leaving = !ended && MONTH_PATTERN.test(rental.leaveMonth || "");
     if (leaving) info.push(text("plan.adminLeaving", { month: monthLabel(addMonths(rental.leaveMonth, 1)) }));
@@ -1052,7 +1059,7 @@
       // 準時與否只看按下的日期，不看實收金額。同一期送過就不再送（撤銷再按也一樣）。
       const now = Date.now();
       const paidDate = todayYmd(now);
-      const lateDays = lateDaysFor(month, paidDate);
+      const lateDays = lateDaysFor(month, paidDate, rental);
       const onTime = lateDays === 0;
       const plan = planOf(rental, month);
       const rewardReference = db().collection("pointRewards").doc(`${rental.uid}_${month}`);
@@ -1242,7 +1249,7 @@
           if (bill.status === "paid" || bill.penalty) continue;
           const kind = bill.status === "overdue" ? "overdue" : bill.status === "late" ? "late" : "bill";
           if (sent.includes(`${bill.month}:${kind}`)) continue;
-          const values = { month: monthLabel(bill.month), rent: bill.rent, date: dateLabel(graceEnd(bill.month)), days: bill.lateDays, total: bill.total };
+          const values = { month: monthLabel(bill.month), rent: bill.rent, date: dateLabel(bill.due || graceEnd(bill.month)), days: bill.lateDays, total: bill.total };
           await notify(rental.uid, text(`bills.notify_${kind}_title`, values), text(`bills.notify_${kind}_body`, values), `${rental.uid}_${bill.month}`);
           // 一次只發最嚴重的那則，比它輕的當作已發過
           Object.keys(NOTICE_RANK).filter((name) => NOTICE_RANK[name] <= NOTICE_RANK[kind]).forEach((name) => newKeys.push(`${bill.month}:${name}`));

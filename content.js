@@ -28,7 +28,7 @@ window.ELOSKIN2_TEXT = {
     heroTitleLead: "ShareACC",
     heroTitleAccent: " 月租 ",
     heroTitleTail: "CS2 Premier 帳號",
-    heroDescription: "月租 100 元，首月免費。用點數兌換造型、改名。",
+    heroDescription: "月租 100 元，第一次租首月免費。用點數兌換造型、改名。",
     shopCta: "進入商店",
     rentCta: "租借帳號",
     marketEyebrow: "THE COLLECTION",
@@ -51,7 +51,7 @@ window.ELOSKIN2_TEXT = {
         items: [
           "月租 100 元。",
           "帳號 Premier 成本約 475 元，因此試用期結束後若續租，乙方承諾至少租借 6 個付費月。",
-          "起始月為免費試用期，不計入 6 個付費月。",
+          "首次租借的起始月為免費試用期，不計入 6 個付費月；再次租借沒有試用期，起始月就是第 1 個付費月。",
           "未滿 6 個付費月就提前退出，須支付違約金：每少 1 個付費月 50 元，最多 250 元。第八條第三款、第十條第二款的情況免付違約金。",
           "乙方可申請 VIP 方案，月租 200 元，經甲方同意後於下個月 1 號起生效；VIP 月份計入 6 個付費月。"
         ]
@@ -61,7 +61,7 @@ window.ELOSKIN2_TEXT = {
         items: [
           "每月 1 號至該月最後一天計為一個月。",
           "除試用月外，租金於每月 1 號繳納，在學校當面交給甲方。",
-          "繳費寬限期為 7 天（每月 1 號至 7 號）。",
+          "繳費寬限期為 7 天（每月 1 號至 7 號）；再次租借的第一期，寬限期為核准日起 7 天。",
           "逾期每天加收 5 元，每張帳單最多加收 100 元。",
           "逾期超過 14 天仍未繳清，甲方可停止乙方的使用權，直到繳清為止。",
           "逾期超過 30 天仍未繳清，視為提前退出，依第一條第四款支付違約金。"
@@ -899,7 +899,7 @@ window.ELOSKIN2_TEXT = {
   applications: {
     title: "租借申請",
     appliedAt: "{date} 申請",
-    returning: "以前租過，這次算新的租約",
+    returning: "以前租過，這次沒有試用月，這個月就出帳單",
     pickedPlan: "選了{name}",
     approve: "同意並指派",
     decline: "拒絕",
@@ -907,6 +907,7 @@ window.ELOSKIN2_TEXT = {
     declined: "已拒絕申請",
     notifyApprovedTitle: "租借申請通過了",
     notifyApprovedBody: "管理員同意了你的申請，租借帳號是 {account}。這個月是試用月，下個月開始出帳單。",
+    notifyApprovedBodyAgain: "管理員同意了你的申請，租借帳號是 {account}。再次租借沒有試用月，這個月的帳單 {date} 前繳清。",
     notifyDeclinedTitle: "租借申請沒有通過",
     notifyDeclinedBody: "管理員這次沒有同意你的申請，有問題可以直接問管理員。"
   },
@@ -1411,7 +1412,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.54",
+    copyright: "© 2026 ShareACC v2.8.55",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

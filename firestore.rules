@@ -573,12 +573,14 @@ service cloud.firestore {
     }
 
     function validRental(data, userId) {
-      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "accountName", "accountAvatar", "accountTradeLockUntil", "leaveMonth", "penalty", "resumedAt", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "accountName", "accountAvatar", "accountTradeLockUntil", "leaveMonth", "penalty", "resumedAt", "firstDue", "createdAt", "updatedAt"])
         && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
         && data.uid == userId
         && data.name is string && data.name.size() > 0 && data.name.size() <= 30
         && validMonth(data.startMonth)
-        && validMonth(data.firstBillMonth) && data.firstBillMonth > data.startMonth
+        // v2.8.55：第一次租借的起始月是試用月（第一期在下個月）；再次租借沒有試用月，第一期就是起始月，繳費期限 firstDue（核准日起 7 天）
+        && validMonth(data.firstBillMonth) && data.firstBillMonth >= data.startMonth
+        && (!("firstDue" in data) || (data.firstDue is string && data.firstDue.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")))
         && (data.endMonth == "" || validMonth(data.endMonth))
         && data.rent is int && data.rent >= 0 && data.rent <= 100000
         && data.sentNotices is list && data.sentNotices.size() <= 60

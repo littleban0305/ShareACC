@@ -456,12 +456,16 @@
     button.disabled = true;
     status.textContent = text("accounts.saving");
     status.dataset.kind = "info";
+    // v2.8.55：以前租過的人再租沒有試用月，通知裡寫這個月的繳費期限（核准日起 7 天）
+    const again = approve && rentals().some((rental) => rental.uid === uid);
+    const due = String(window.eloBills?.todayYmd?.(Date.now() + 6 * 24 * 60 * 60 * 1000) || "").split("-").map(Number);
     try {
       if (approve) await window.eloBills.createRental(uid, plan, accountId);
       await db().collection("rentalApplications").doc(uid).delete();
       await window.eloOrders?.notify?.(uid,
         text(approve ? "applications.notifyApprovedTitle" : "applications.notifyDeclinedTitle"),
-        text(approve ? "applications.notifyApprovedBody" : "applications.notifyDeclinedBody", { account: get(accountId) ? nameOf(get(accountId)) : "" }),
+        text(!approve ? "applications.notifyDeclinedBody" : again ? "applications.notifyApprovedBodyAgain" : "applications.notifyApprovedBody",
+          { account: get(accountId) ? nameOf(get(accountId)) : "", date: due.length === 3 ? `${due[1]}/${due[2]}` : "" }),
         approve ? "#plan" : "#rules", `${uid}_application`);
       toast(text(approve ? "applications.approved" : "applications.declined"));
     } catch (error) {
