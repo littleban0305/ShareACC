@@ -520,3 +520,6 @@ body.ui-modal-open .toast { z-index: 85 !important; }
   cursor: not-allowed !important;
   opacity: 1 !important;
 }
+
+/* v2.8.49：已經領過首次點數的租借成功視窗不放領取按鈕 */
+.welcome-claim[hidden] { display: none !important; }

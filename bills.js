@@ -966,7 +966,8 @@
       if (rentalAction === "resume") {
         // 原本的帳號已經給別人了就先拿掉，請管理員按「修改」重新指派
         const taken = rental.accountId && !window.eloAccounts?.isFree?.(rental.accountId, rental.uid);
-        const reset = { endMonth: "", leaveMonth: "", updatedAt: Date.now() };
+        // v2.8.49：記下恢復的時間，租戶會再看到一次租借成功視窗
+        const reset = { endMonth: "", leaveMonth: "", resumedAt: Date.now(), updatedAt: Date.now() };
         // v2.8.45：恢復租約時，還沒收的違約金一起拿掉（收過的留著當紀錄）
         if (rental.penalty && !(Number(rental.penalty.paidAt) > 0)) reset.penalty = null;
         await rentalReference.update(taken ? { ...reset, accountId: "" } : reset);
@@ -1315,7 +1316,7 @@
   // v2.8.1：租戶現在租的帳號（管理員在名冊填的 SteamID64 和交易連結，locks.js 同步到 rentals/{uid}；租約結束會清空）。
   // 物品欄、商店出貨都用這個，不用租戶自己填的交易連結。還在讀＝null。
   function rentalAccount() {
-    if (!window.eloAuthUser) return { tenant: false, steamId: "", tradeUrl: "", name: "", avatar: "", tradeLockUntil: 0 };
+    if (!window.eloAuthUser) return { tenant: false, steamId: "", tradeUrl: "", name: "", avatar: "", tradeLockUntil: 0, key: "", since: 0 };
     if (!currentUser || currentUser.uid !== window.eloAuthUser.uid || !myRentalLoaded) return null;
     const steamId = /^\d{17}$/.test(myRental?.accountSteamId || "") ? myRental.accountSteamId : "";
     // v2.8.28：帳號名稱、頭像（歡迎視窗用）、交易限制到什麼時候（locks.js 從名冊同步）
@@ -1325,7 +1326,10 @@
       tradeUrl: steamId ? String(myRental.accountTradeUrl || "") : "",
       name: steamId ? String(myRental.accountName || "") : "",
       avatar: steamId && /^https:\/\//.test(myRental.accountAvatar || "") ? myRental.accountAvatar : "",
-      tradeLockUntil: steamId ? Number(myRental.accountTradeLockUntil) || 0 : 0
+      tradeLockUntil: steamId ? Number(myRental.accountTradeLockUntil) || 0 : 0,
+      // v2.8.49：這一次租借是哪一次（帳號＋租約建立時間＋恢復時間），租借成功視窗每一次都跳一次
+      key: steamId ? `${steamId}|${Number(myRental.createdAt) || 0}|${Number(myRental.resumedAt) || 0}` : "",
+      since: steamId ? Math.max(Number(myRental.createdAt) || 0, Number(myRental.resumedAt) || 0) : 0
     };
   }
 

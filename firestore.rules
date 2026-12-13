@@ -551,7 +551,7 @@ service cloud.firestore {
     }
 
     function validRental(data, userId) {
-      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "accountName", "accountAvatar", "accountTradeLockUntil", "leaveMonth", "penalty", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "accountName", "accountAvatar", "accountTradeLockUntil", "leaveMonth", "penalty", "resumedAt", "createdAt", "updatedAt"])
         && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
         && data.uid == userId
         && data.name is string && data.name.size() > 0 && data.name.size() <= 30
@@ -573,6 +573,8 @@ service cloud.firestore {
         // v2.8.45：核准「下個月不續租」時記的最後一個月；提前解約／逾期 30 天的違約金（paidAt 0＝還沒收）
         && (!("leaveMonth" in data) || data.leaveMonth == "" || validMonth(data.leaveMonth))
         && (!("penalty" in data) || data.penalty == null || validPenalty(data.penalty))
+        // v2.8.49：管理員按「恢復」的時間（租借成功視窗用來判斷是新的一次租借）
+        && (!("resumedAt" in data) || data.resumedAt is int)
         && data.createdAt is int && data.updatedAt is int;
     }
 
@@ -766,12 +768,13 @@ service cloud.firestore {
     }
 
     // v2.8.28 歡迎視窗看過了沒（每位使用者一筆，按「完成」後就不再跳）
+    // v2.8.49：每次租借成功都跳一次，key 記看過的是哪一次租借（帳號＋租約建立／恢復時間），換了就再跳，所以自己可以更新
     match /welcomeSeen/{userId} {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
-      allow create: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(["seenAt"])
-        && request.resource.data.seenAt is int;
-      allow update: if false;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["seenAt", "key"])
+        && request.resource.data.seenAt is int
+        && (!("key" in request.resource.data) || (request.resource.data.key is string && request.resource.data.key.size() <= 200));
       // v2.8.34：管理員可以重設（租戶下次打開網站再跳一次）。首次點數的紀錄 pointRewards 還是不能刪，不會重複送
       allow delete: if isAdmin();
     }

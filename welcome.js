@@ -1,4 +1,6 @@
 // ShareACC v2.8.28 歡迎視窗：租借申請通過後，租戶第一次打開網站時跳一次
+// v2.8.49：每一次租借成功都跳（新的租約、恢復租約、換了租借帳號），welcomeSeen.key 記看過的是哪一次；
+//   首次 20 點只有還沒領過才出現領取按鈕，領過的話這個視窗就沒有按鈕（一樣只能領一次）
 //   大標題「歡迎」→ 租的帳號頭像和名稱 →「帳號密碼請私訊甲方取得」（網站不存密碼）→ 領取首次租借 20 點 → 完成
 // - 看過了沒記在 Firestore 的 welcomeSeen/{uid}（換手機、換瀏覽器也不會再跳），按「完成」才記
 // - 領點：一次寫三筆（pointRewards/{uid}_welcome、錢包 +20、明細 walletTransactions/{uid}_welcome），
@@ -12,7 +14,7 @@
   const claimButton = $("#welcome-claim");
   const status = $("#welcome-status");
   const db = () => window.eloFirebaseDb || null;
-  let checkedUid = "";
+  let checkedKey = "";
   let checking = false;
   let claimed = false;
 
@@ -51,17 +53,24 @@
     if (!user || window.eloIsAdmin || !db()) return;
     const account = window.eloBills?.rentalAccount?.();
     if (!account?.tenant) return;
-    if (checking || checkedUid === user.uid) {
+    const key = `${user.uid}|${account.key}`;
+    if (checking || checkedKey === key) {
       if (!modal.hidden) renderAccount(account);
       return;
     }
     checking = true;
     try {
       const seen = await db().collection("welcomeSeen").doc(user.uid).get();
-      checkedUid = user.uid;
-      if (seen.exists || window.eloAuthUser?.uid !== user.uid) return;
+      checkedKey = key;
+      // v2.8.28～v2.8.48 記的舊紀錄沒有 key：在這次租約開始（或恢復）之後看過的就算看過，之前的就再跳
+      const seenKey = seen.exists ? seen.data().key : null;
+      const legacySeen = seen.exists && seenKey === undefined && (Number(seen.data().seenAt) || 0) >= account.since;
+      if ((seen.exists && seenKey === account.key) || legacySeen || window.eloAuthUser?.uid !== user.uid) return;
       const reward = await db().collection("pointRewards").doc(`${user.uid}_welcome`).get();
       claimed = reward.exists;
+      // 已經領過首次點數：這次的視窗不放領取按鈕
+      claimButton.hidden = claimed;
+      modal.dataset.key = account.key;
       renderAccount(window.eloBills.rentalAccount() || account);
       renderClaim();
       setStatus();
@@ -115,15 +124,15 @@
     const user = window.eloAuthUser;
     if (!user || !db()) return;
     try {
-      await db().collection("welcomeSeen").doc(user.uid).set({ seenAt: Date.now() });
+      await db().collection("welcomeSeen").doc(user.uid).set({ seenAt: Date.now(), key: modal.dataset.key || "" });
     } catch (error) {
       console.warn("Welcome seen save failed:", error);
     }
   });
 
   window.addEventListener("eloauthchange", () => {
-    if (window.eloAuthUser?.uid !== checkedUid) {
-      checkedUid = "";
+    if (!checkedKey.startsWith(`${window.eloAuthUser?.uid || "-"}|`)) {
+      checkedKey = "";
       modal.hidden = true;
     }
     maybeShow();
