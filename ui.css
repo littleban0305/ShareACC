@@ -314,8 +314,7 @@ body.filter-modal-open { overflow: hidden; }
 .modal-backdrop:not([hidden]) > .cart-modal,
 .modal-backdrop:not([hidden]) > [role="dialog"] { animation: ui-modal-in .28s cubic-bezier(.22, 1, .36, 1) both; }
 @media (max-width: 720px) {
-  .filter-modal-backdrop:not([hidden]) > .filter-modal,
-  .notifications-backdrop:not([hidden]) > .notifications-modal { animation: ui-sheet-in .3s cubic-bezier(.22, 1, .36, 1) both; }
+  .filter-modal-backdrop:not([hidden]) > .filter-modal { animation: ui-sheet-in .3s cubic-bezier(.22, 1, .36, 1) both; }
 }
 
 /* 套用篩選後，商品卡片依序出現 */
@@ -378,7 +377,7 @@ textarea { transition: border-color .18s ease, box-shadow .18s ease, background-
   .home-product-row { margin-left: 0 !important; padding-right: 56px; }
 }
 
-/* ===== v2.7 通知彈出視窗：電腦是置中小視窗，手機從下面滑上來 ===== */
+/* ===== 通知彈出視窗：電腦和手機都是畫面正中間的視窗（v2.7.1 起） ===== */
 .notifications-backdrop[hidden] { display: none !important; }
 body.notifications-open { overflow: hidden; }
 .notifications-modal {
@@ -410,12 +409,14 @@ body.notifications-open { overflow: hidden; }
   padding: 12px 2px 4px;
 }
 @media (max-width: 720px) {
-  .notifications-backdrop { align-items: end !important; padding: 0 !important; }
+  /* v2.7.1：手機也改成畫面正中間的視窗 */
+  .notifications-backdrop { display: grid !important; place-items: center !important; padding: 16px !important; }
   .notifications-modal {
-    width: 100% !important;
-    max-height: 86vh !important;
-    padding: 18px 16px calc(14px + env(safe-area-inset-bottom)) !important;
-    border-radius: 16px 16px 0 0 !important;
+    width: min(520px, calc(100vw - 32px)) !important;
+    max-height: min(80vh, 620px) !important;
+    margin: 0 !important;
+    padding: 18px 16px 14px !important;
+    border-radius: 16px !important;
   }
 }
 

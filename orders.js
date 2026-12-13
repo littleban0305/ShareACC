@@ -688,11 +688,37 @@
 
   // ---------- System notification prompt ----------
 
-  function maybeShowPrompt() {
+  // v2.7.1：先看這台裝置現在的通知狀態，已經開了就不問；按過「稍後」或「知道了」會記在這台裝置，不會每次都問
+  const PROMPT_KEY = "shareacc.notifyPrompt";
+  const LATER_DAYS = 30;
+
+  function promptMemory() {
+    try { return JSON.parse(localStorage.getItem(PROMPT_KEY) || "null") || {}; } catch { return {}; }
+  }
+
+  function rememberPrompt(choice) {
+    try { localStorage.setItem(PROMPT_KEY, JSON.stringify({ choice, at: Date.now() })); } catch {}
+  }
+
+  async function notificationState() {
+    let state = Notification.permission;
+    try {
+      const status = await navigator.permissions?.query({ name: "notifications" });
+      if (status?.state === "granted") state = "granted";
+      else if (status?.state === "denied" && state !== "granted") state = "denied";
+    } catch {}
+    return state;
+  }
+
+  async function maybeShowPrompt() {
     if (promptShownThisPage || !currentUser || !("Notification" in window)) return;
-    if (Notification.permission === "granted") return;
     promptShownThisPage = true;
-    const denied = Notification.permission === "denied";
+    const state = await notificationState();
+    if (state === "granted" || !currentUser) return;
+    const memory = promptMemory();
+    if (state === "denied" && memory.choice) return;
+    if (state !== "denied" && memory.choice === "later" && Date.now() - (Number(memory.at) || 0) < LATER_DAYS * 86400000) return;
+    const denied = state === "denied";
     $("#notify-prompt-text").textContent = text(denied ? "notifications.promptDenied" : "notifications.promptText");
     $("#notify-prompt-allow").hidden = denied;
     $("#notify-prompt-later").textContent = text(denied ? "notifications.promptOk" : "notifications.promptLater");
@@ -702,14 +728,17 @@
   $("#notify-prompt-allow").addEventListener("click", async () => {
     $("#notify-prompt").hidden = true;
     try {
-      await Notification.requestPermission();
+      const result = await Notification.requestPermission();
+      if (result !== "granted") rememberPrompt(result === "denied" ? "denied" : "later");
     } catch (error) {
       console.warn("Notification permission request failed:", error);
+      rememberPrompt("later");
     }
   });
 
   $("#notify-prompt-later").addEventListener("click", () => {
     $("#notify-prompt").hidden = true;
+    rememberPrompt(Notification.permission === "denied" ? "denied" : "later");
   });
 
   // ---------- Listeners ----------
