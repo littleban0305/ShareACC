@@ -968,7 +968,7 @@ window.ELOSKIN2_TEXT = {
     close: "關閉"
   },
   welcome: {
-    title: "歡迎",
+    title: "租借成功！",
     passwordNote: "帳號密碼請私訊甲方取得",
     claim: "領取首次租借 {points} 點",
     claimed: "已領取",
@@ -1336,7 +1336,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.29",
+    copyright: "© 2026 ShareACC v2.8.30",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },
