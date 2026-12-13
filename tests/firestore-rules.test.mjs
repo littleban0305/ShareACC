@@ -1,4 +1,4 @@
-// ShareACC Firestore 規則測試（v2.6.2，v2.8 加上鎖定物品）
+// ShareACC Firestore 規則測試（v2.6.2，v2.8 加上鎖定物品，v2.8.1 加上租借帳號交易連結）
 // 用法：在另一個資料夾 npm i firebase-tools @firebase/rules-unit-testing firebase，把 firestore.rules 和這個檔案放一起，
 // 再跑：npx firebase emulators:exec --only firestore --project demo-shareacc "node firestore-rules.test.mjs firestore.rules"
 // （firebase.json 要設定 firestore 模擬器 port 8085）
@@ -183,6 +183,27 @@ await check("假管理員不能登記", false, () => setDoc(doc(fakeAdmin(), "re
 await check("管理員可以同意鎖定（改申請）", true, () => updateDoc(doc(admin(), "lockRequests/alice_800"), { status: "done", price: 40, message: "", updatedAt: now }));
 await check("管理員可以記鎖定扣點", true, () => setDoc(doc(admin(), "walletTransactions/lock_y"), { uid: "alice", amount: -30, balanceAfter: 20, type: "lock", refId: "y", note: "鎖定：AK", createdAt: now }));
 await check("管理員可以把租借帳號 SteamID 補到租戶資料", true, () => setDoc(doc(admin(), "rentals/carol"), { uid: "carol", name: "C", startMonth: "2026-12", firstBillMonth: "2027-01", endMonth: "", rent: 100, sentNotices: [], accountId: "acc3", accountSteamId: "76561198591653291", createdAt: now, updatedAt: now }));
+
+// ----- v2.8.1 租借帳號交易連結 -----
+const RENT_URL = "https://steamcommunity.com/tradeoffer/new/?partner=631387563&token=AbC-12";
+const OWN_URL = "https://steamcommunity.com/tradeoffer/new/?partner=123&token=zz";
+await seed(async (db) => {
+  await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100, endMonth: "", accountId: "acc1", accountSteamId: "76561198591653291", accountTradeUrl: RENT_URL });
+  await setDoc(doc(db, "rentals/bob"), { uid: "bob", name: "B", rent: 100, endMonth: "2026-11", accountId: "", accountSteamId: "", accountTradeUrl: "" });
+});
+await check("租戶下單送到租借帳號", true, () => setDoc(doc(alice(), "orders/t1"), order({ tradeUrl: RENT_URL })));
+await check("租戶不能送到自己的交易連結", false, () => setDoc(doc(alice(), "orders/t2"), order({ tradeUrl: OWN_URL })));
+await check("租戶不能不填交易連結", false, () => setDoc(doc(alice(), "orders/t3"), order({ tradeUrl: "" })));
+await check("租約結束的人可以用自己的交易連結", true, () => setDoc(doc(bob(), "orders/t4"), order({ uid: "bob", tradeUrl: OWN_URL })));
+await check("不是租戶可以用自己的交易連結", true, () => setDoc(doc(steamFake(), "orders/t5"), order({ uid: "steam:1", tradeUrl: OWN_URL })));
+await check("租戶看不到名冊的交易連結", false, () => getDoc(doc(alice(), "rentalAccounts/acc1")));
+await check("租戶不能改自己租約上的交易連結", false, () => updateDoc(doc(alice(), "rentals/alice"), { accountTradeUrl: OWN_URL, updatedAt: now }));
+await check("管理員可以在名冊填交易連結", true, () => setDoc(doc(admin(), "rentalAccounts/acc9"), { steamId: "76561198591653291", note: "", tradeUrl: RENT_URL, createdAt: now, updatedAt: now }));
+await check("名冊的交易連結格式要對", false, () => setDoc(doc(admin(), "rentalAccounts/acc8"), { steamId: "76561198591653291", note: "", tradeUrl: "https://evil.example/tradeoffer/new/?partner=1&token=a", createdAt: now, updatedAt: now }));
+await check("管理員可以把交易連結同步到租約", true, () => setDoc(doc(admin(), "rentals/carol"), { uid: "carol", name: "C", startMonth: "2026-12", firstBillMonth: "2027-01", endMonth: "", rent: 100, sentNotices: [], accountId: "acc3", accountSteamId: "76561198591653291", accountTradeUrl: RENT_URL, createdAt: now, updatedAt: now }));
+await check("租約的交易連結格式要對", false, () => setDoc(doc(admin(), "rentals/dave"), { uid: "dave", name: "D", startMonth: "2026-12", firstBillMonth: "2027-01", endMonth: "", rent: 100, sentNotices: [], accountId: "acc3", accountSteamId: "76561198591653291", accountTradeUrl: "javascript:alert(1)", createdAt: now, updatedAt: now }));
+await check("第一次登入自動建立個人資料（不填交易連結）", true, () => setDoc(doc(alice(), "userProfiles/alice"), { displayName: "Alice", tradeUrl: "" }));
+await check("之後只改名稱", true, () => setDoc(doc(alice(), "userProfiles/alice"), { displayName: "Alice2" }, { merge: true }));
 
 await env.cleanup();
 for (const r of results) console.log(r.join(" | "));

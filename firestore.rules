@@ -194,6 +194,14 @@ service cloud.firestore {
       return itemChunkTotal(list, 0) + (n <= 5 ? 0 : itemChunkTotal(list, 5));
     }
 
+    // v2.8.1：租戶（rentals 有租借帳號的 SteamID64）下單時，交易連結一定要是管理員設定的租借帳號的，不能送到自己的帳號
+    function orderTradeUrlAllowed(data) {
+      let rentalDoc = /databases/$(database)/documents/rentals/$(request.auth.uid);
+      return !exists(rentalDoc)
+        || get(rentalDoc).data.get("accountSteamId", "") == ""
+        || data.tradeUrl == get(rentalDoc).data.get("accountTradeUrl", "");
+    }
+
     function validOrderCreate(data, orderId) {
       let items = data.items;
       return data.keys().hasOnly(["type", "uid", "buyerName", "tradeUrl", "items", "offerItems", "total", "offerTotal", "note", "adminNote", "status", "createdAt", "updatedAt"])
@@ -202,6 +210,7 @@ service cloud.firestore {
         && data.uid == request.auth.uid
         && data.buyerName is string && data.buyerName.size() <= 30
         && data.tradeUrl is string && data.tradeUrl.size() <= 200
+        && orderTradeUrlAllowed(data)
         && data.items is list && data.items.size() > 0 && data.items.size() <= 10
         // offerItems、offerTotal 是舊的交易訂單欄位，v1.5.1 起固定是空的
         && data.offerItems is list && data.offerItems.size() == 0
@@ -478,7 +487,7 @@ service cloud.firestore {
     }
 
     function validRental(data, userId) {
-      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "createdAt", "updatedAt"])
         && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
         && data.uid == userId
         && data.name is string && data.name.size() > 0 && data.name.size() <= 30
@@ -491,6 +500,8 @@ service cloud.firestore {
         && (!("accountId" in data) || (data.accountId is string && data.accountId.size() <= 64))
         // v2.8：租的帳號的 SteamID64，租戶網站用來判斷物品欄是不是那個帳號（顯示「申請鎖定」）
         && (!("accountSteamId" in data) || (data.accountSteamId is string && data.accountSteamId.matches("^([0-9]{17})?$")))
+        // v2.8.1：租的帳號的交易連結（管理員在名冊填的），租戶在商店下單時一定要送到這裡
+        && (!("accountTradeUrl" in data) || (data.accountTradeUrl is string && (data.accountTradeUrl == "" || data.accountTradeUrl.matches("^https://steamcommunity\\.com/tradeoffer/new/\\?(partner=[0-9]+&token=[A-Za-z0-9_-]+|token=[A-Za-z0-9_-]+&partner=[0-9]+)$"))))
         && data.createdAt is int && data.updatedAt is int;
     }
 
@@ -534,11 +545,14 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(["steamName", "steamId", "note", "createdAt", "updatedAt",
           "refreshRequestedAt", "checkedRequest", "avatar", "privacy", "vacBanned", "memberSince", "memberSinceMs",
-          "profileError", "profileCheckedAt"])
+          "profileError", "profileCheckedAt", "tradeUrl"])
         && request.resource.data.keys().hasAll(["steamId", "note", "createdAt", "updatedAt"])
         && (!("steamName" in request.resource.data) || (request.resource.data.steamName is string && request.resource.data.steamName.size() <= 100))
         && request.resource.data.steamId is string && request.resource.data.steamId.matches("^[0-9]{17}$")
         && request.resource.data.note is string && request.resource.data.note.size() <= 100
+        // v2.8.1：這個帳號的 Steam 交易連結（租戶出貨、讀物品欄用）
+        && (!("tradeUrl" in request.resource.data) || (request.resource.data.tradeUrl is string
+          && (request.resource.data.tradeUrl == "" || request.resource.data.tradeUrl.matches("^https://steamcommunity\\.com/tradeoffer/new/\\?(partner=[0-9]+&token=[A-Za-z0-9_-]+|token=[A-Za-z0-9_-]+&partner=[0-9]+)$"))))
         && (!("refreshRequestedAt" in request.resource.data) || request.resource.data.refreshRequestedAt is int)
         && (!("avatar" in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 300))
         && request.resource.data.createdAt is int && request.resource.data.updatedAt is int;

@@ -978,6 +978,7 @@
       myRentalLoaded = true;
       renderMine();
       announceStatus();
+      window.dispatchEvent(new Event("elomyrentalchange"));
     }, (error) => console.warn("Rental unavailable:", error)));
     listeners.push(db().collection("bills").where("uid", "==", uid).onSnapshot((snapshot) => {
       const next = [];
@@ -1039,6 +1040,15 @@
     return Boolean(myRental);
   }
 
+  // v2.8.1：租戶現在租的帳號（管理員在名冊填的 SteamID64 和交易連結，locks.js 同步到 rentals/{uid}；租約結束會清空）。
+  // 物品欄、商店出貨都用這個，不用租戶自己填的交易連結。還在讀＝null。
+  function rentalAccount() {
+    if (!window.eloAuthUser) return { tenant: false, steamId: "", tradeUrl: "" };
+    if (!currentUser || currentUser.uid !== window.eloAuthUser.uid || !myRentalLoaded) return null;
+    const steamId = /^\d{17}$/.test(myRental?.accountSteamId || "") ? myRental.accountSteamId : "";
+    return { tenant: Boolean(steamId), steamId, tradeUrl: steamId ? String(myRental.accountTradeUrl || "") : "" };
+  }
+
   let lastStatus;
   function announceStatus() {
     const status = isTenant();
@@ -1095,7 +1105,8 @@
     adminRentalsLoaded: () => adminRentalsLoaded,
     createRental,
     planOption,
-    isTenant
+    isTenant,
+    rentalAccount
   };
   renderMine();
   renderApplyPlans();

@@ -168,6 +168,13 @@
         return;
       }
     }
+    // v2.8.1：租戶的商品送到管理員指派的租借帳號（名冊裡填的交易連結），不用自己填的交易連結；Firestore 規則也會檢查
+    const rental = window.eloBills?.rentalAccount ? window.eloBills.rentalAccount() : { tenant: false };
+    if (!rental || (rental.tenant && !rental.tradeUrl)) {
+      status.textContent = text(rental ? "orders.needRentalTradeUrl" : "orders.rentalLoading");
+      status.dataset.kind = "error";
+      return;
+    }
     const items = entries.map(({ product, quantity }) => orderItem(product, quantity));
     const now = Date.now();
     const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -175,7 +182,7 @@
       type: "purchase",
       uid: currentUser.uid,
       buyerName: buyerName(),
-      tradeUrl: window.eloUserProfile?.tradeUrl || "",
+      tradeUrl: rental.tenant ? rental.tradeUrl : window.eloUserProfile?.tradeUrl || "",
       items,
       offerItems: [],
       total,

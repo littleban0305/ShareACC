@@ -7,12 +7,15 @@
 // v2.7：新增帳號只填 SteamID64（和備註），網站小助理（helper/accounts.mjs）讀 Steam 公開資料，自動填名稱、頭像、
 //   個人檔案公開狀態、VAC 封鎖紀錄、帳號建立時間。打開名冊時會再要一次（同一個帳號 10 分鐘最多一次）。
 //   小助理離線時要求留在 Firestore，上線就補讀。
+// v2.8.1：新增／編輯帳號時由管理員填這個帳號的 Steam 交易連結（tradeUrl）。租戶的物品欄、申請鎖定、商店出貨都用租的帳號，
+//   不用租戶自己填的交易連結。locks.js 會把 SteamID64 和交易連結同步到 rentals/{uid}（租戶讀不到名冊）。
 // 舊資料：v2.5 以前每位租戶的偵測設定自己填 SteamID64。管理員打開網站時自動把它搬成名冊裡的一個帳號，
 //   並指派給那位租戶（名稱先用正確設定裡的 Steam 名稱），不用重填。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
   const STEAM_ID = /^\d{17}$/;
+  const STEAM_ID_BASE = 76561197960265728n;
   const REFRESH_GAP_MS = 10 * 60 * 1000;
   const HELPER_OFFLINE_MS = 3 * 60 * 1000;
 
@@ -183,6 +186,20 @@
 
   // ---------- 租借帳號名冊 ----------
 
+  // 交易連結要是這個 SteamID64 的（partner 是 SteamID64 減掉基數），不然出貨會送錯帳號
+  function tradeUrlSteamId(value) {
+    try {
+      const url = new URL(value);
+      const partner = url.searchParams.get("partner") || "";
+      const ok = url.protocol === "https:" && url.hostname === "steamcommunity.com" && url.pathname === "/tradeoffer/new/"
+        && /^\d{1,10}$/.test(partner) && /^[A-Za-z0-9_-]+$/.test(url.searchParams.get("token") || "")
+        && [...url.searchParams.keys()].every((key) => key === "partner" || key === "token");
+      return ok ? (STEAM_ID_BASE + BigInt(partner)).toString() : "";
+    } catch {
+      return "";
+    }
+  }
+
   function setFormStatus(key, kind, values) {
     const status = $("#account-form-status");
     status.textContent = key ? text(key, values) : "";
@@ -232,6 +249,7 @@
     const alerts = [];
     if (account.privacy && account.privacy !== "public") alerts.push(["error", text("accounts.notPublic")]);
     if (account.vacBanned === true) alerts.push(["error", text("accounts.vacBanned")]);
+    if (!account.tradeUrl) alerts.push(["error", text("accounts.noTradeUrl")]);
     if (pending(account)) alerts.push(["info", text(helperOnline() ? "accounts.reading" : "accounts.readingOffline")]);
     else if (account.profileError) alerts.push(["error", text("accounts.readError", { message: account.profileError })]);
     else if (account.profileCheckedAt) alerts.push(["info", text("accounts.checkedAt", { time: formatTime(account.profileCheckedAt), vac: account.vacBanned === false ? text("accounts.vacClean") : "" })]);
@@ -267,7 +285,10 @@
     if (!canAdmin()) return;
     const steamId = $("#account-steamid").value.trim();
     const note = $("#account-note").value.trim();
+    const tradeUrl = $("#account-trade-url").value.trim();
     if (!STEAM_ID.test(steamId)) return setFormStatus("accounts.errorId", "error");
+    if (tradeUrl && !tradeUrlSteamId(tradeUrl)) return setFormStatus("accounts.errorTradeUrl", "error");
+    if (tradeUrl && tradeUrlSteamId(tradeUrl) !== steamId) return setFormStatus("accounts.errorTradeUrlOther", "error");
     if (accounts.some((account) => account.steamId === steamId && account.id !== editingId)) return setFormStatus("accounts.errorDuplicate", "error");
     const submit = $("#account-form-submit");
     submit.disabled = true;
@@ -275,7 +296,7 @@
     try {
       const now = Date.now();
       const old = editingId ? get(editingId) : null;
-      const data = { steamId, note: note.slice(0, 100), updatedAt: now };
+      const data = { steamId, note: note.slice(0, 100), tradeUrl, updatedAt: now };
       // 新帳號、或換了 SteamID64：清掉舊的讀取結果，請小助理讀
       if (!old || old.steamId !== steamId) {
         Object.assign(data, { steamName: "", avatar: "", profileError: "", refreshRequestedAt: now });
@@ -306,6 +327,7 @@
       editingId = account.id;
       $("#account-steamid").value = account.steamId;
       $("#account-note").value = account.note || "";
+      $("#account-trade-url").value = account.tradeUrl || "";
       // 有人租著的帳號不能改 SteamID64（要改就先換帳號或結束租借），不然偵測會對不上
       $("#account-steamid").readOnly = Boolean(rentals().some((rental) => rental.accountId === account.id));
       $("#account-form-title").textContent = text("accounts.editTitle", { name: nameOf(account) });
@@ -510,6 +532,7 @@
     isFree,
     fillSelect,
     sync,
+    loaded: () => accountsLoaded,
     applicationCount: () => {
       const tenantUids = new Set(rentals().map((rental) => rental.uid));
       return applications.filter((application) => !tenantUids.has(application.uid)).length;

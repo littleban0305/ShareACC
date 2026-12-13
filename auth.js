@@ -14,9 +14,6 @@ const loginMethods = document.querySelector("#login-methods");
 const emailLoginView = document.querySelector("#email-login-view");
 const emailLoginBack = document.querySelector("#email-login-back");
 const loginModalTitle = document.querySelector("#login-modal-title");
-const profileSetupModal = document.querySelector("#profile-setup-modal");
-const profileSetupForm = document.querySelector("#profile-setup-form");
-const profileSetupStatus = document.querySelector("#profile-setup-status");
 const firebaseConfig = window.ELOSKIN_FIREBASE_CONFIG;
 const steamAuthConfig = window.ELOSKIN2_STEAM_CONFIG;
 const authText = window.eloText;
@@ -38,7 +35,7 @@ let firebaseAuth = null;
 let firebaseDb = null;
 let firebaseReady = false;
 const checkedProfileUids = new Set();
-let profileSetupUser = null;
+let autoNamedUid = ""; // v2.8.1：第一次登入時還拿不到名稱（Steam 登入名稱晚一點才到），先用預設名稱，拿到後補上
 
 function showAuthMessage(message, kind = "error") {
   authStatus.textContent = message;
@@ -108,27 +105,52 @@ document.addEventListener("keydown", (event) => {
   if (!loginModal.hidden) closeLoginModal();
 });
 
-function showProfileSetup(user, message = "") {
-  profileSetupUser = user;
-  document.querySelector("#setup-display-name").value = user.displayName || "";
-  profileSetupStatus.textContent = message;
-  profileSetupStatus.dataset.kind = message ? "error" : "";
-  profileSetupModal.hidden = false;
-  document.querySelector("#setup-display-name").focus();
+// v2.8.1：第一次登入不用填任何東西，顯示名稱直接用登入的名稱（Google／Steam），之後可以到「設定」改；交易連結也不用填
+function defaultDisplayName(user) {
+  const steamId = user.uid.startsWith("steam:") ? user.uid.slice("steam:".length) : "";
+  const name = String(user.displayName || user.email?.split("@")[0] || "").trim();
+  return (name || (steamId ? `Steam ${steamId.slice(-4)}` : authText("profile.defaultName"))).slice(0, 30);
+}
+
+async function createUserProfile(user) {
+  const displayName = defaultDisplayName(user);
+  const photoURL = profilePhoto(user);
+  const data = photoURL ? { displayName, tradeUrl: "", photoURL } : { displayName, tradeUrl: "" };
+  await firebaseDb.collection("userProfiles").doc(user.uid).set(data);
+  if (firebaseAuth?.currentUser?.uid !== user.uid) return;
+  if (!String(user.displayName || "").trim()) autoNamedUid = user.uid;
+  window.eloUserProfile = data;
+  window.dispatchEvent(new Event("eloprofilechange"));
+  fillProfileForm(user, true);
+  updateAccount(user);
+  await fixAutoName(user);
+}
+
+// Steam 登入的名稱比建立資料晚到時，把預設名稱換成 Steam 名稱（只換一次，之後以「設定」裡改的為準）
+async function fixAutoName(user) {
+  const name = String(user?.displayName || "").trim().slice(0, 30);
+  if (!user || autoNamedUid !== user.uid || !name || !firebaseDb) return;
+  autoNamedUid = "";
+  if (window.eloUserProfile?.displayName === name) return;
+  try {
+    await firebaseDb.collection("userProfiles").doc(user.uid).set({ displayName: name }, { merge: true });
+    window.eloUserProfile = { ...(window.eloUserProfile || {}), displayName: name };
+    window.dispatchEvent(new Event("eloprofilechange"));
+    fillProfileForm(user, true);
+    updateAccount(user);
+  } catch (error) {
+    console.warn("Profile name update failed:", error);
+  }
 }
 
 async function ensureUserProfile(user) {
-  if (!user || checkedProfileUids.has(user.uid)) return;
+  if (!user || checkedProfileUids.has(user.uid) || !firebaseDb) return;
   checkedProfileUids.add(user.uid);
-  if (!firebaseDb) {
-    showProfileSetup(user, authText("profile.setupFirestoreUnavailable"));
-    return;
-  }
   try {
     const profile = await firebaseDb.collection("userProfiles").doc(user.uid).get();
     if (firebaseAuth?.currentUser?.uid !== user.uid) return;
     if (!profile.exists) {
-      showProfileSetup(user);
+      await createUserProfile(user);
       return;
     }
     const data = profile.data();
@@ -141,7 +163,9 @@ async function ensureUserProfile(user) {
       updateAccount(user);
     }
   } catch (error) {
-    showProfileSetup(user, authText("profile.setupReadError", { message: error.message }));
+    // 下次登入狀態變動時再試
+    checkedProfileUids.delete(user.uid);
+    console.warn("User profile unavailable:", error);
   }
 }
 
@@ -170,49 +194,6 @@ function isValidSteamTradeUrl(value) {
     return false;
   }
 }
-
-profileSetupForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const user = firebaseAuth?.currentUser;
-  if (!user || !firebaseDb || user.uid !== profileSetupUser?.uid) {
-    profileSetupStatus.textContent = authText("profile.setupFirestoreUnavailable");
-    profileSetupStatus.dataset.kind = "error";
-    return;
-  }
-  const displayName = document.querySelector("#setup-display-name").value.trim();
-  const tradeUrl = document.querySelector("#setup-trade-url").value.trim();
-  if (!displayName) {
-    profileSetupStatus.textContent = authText("profile.setupNameRequired");
-    profileSetupStatus.dataset.kind = "error";
-    return;
-  }
-  if (tradeUrl && !isValidSteamTradeUrl(tradeUrl)) {
-    profileSetupStatus.textContent = authText("profile.setupInvalidTradeUrl");
-    profileSetupStatus.dataset.kind = "error";
-    return;
-  }
-
-  const submit = document.querySelector("#profile-setup-submit");
-  submit.disabled = true;
-  profileSetupStatus.textContent = authText("profile.setupSaving");
-  profileSetupStatus.dataset.kind = "info";
-  try {
-    await user.updateProfile({ displayName });
-    const photoURL = profilePhoto(user);
-    await firebaseDb.collection("userProfiles").doc(user.uid).set(photoURL ? { displayName, tradeUrl, photoURL } : { displayName, tradeUrl });
-    window.eloUserProfile = { displayName, tradeUrl };
-    window.dispatchEvent(new Event("eloprofilechange"));
-    fillProfileForm(user, true);
-    profileSetupModal.hidden = true;
-    profileSetupStatus.textContent = authText("profile.setupSaved");
-    updateAccount(user);
-  } catch (error) {
-    profileSetupStatus.textContent = authText("profile.setupSaveError", { message: error.message });
-    profileSetupStatus.dataset.kind = "error";
-  } finally {
-    submit.disabled = false;
-  }
-});
 
 const profileEditForm = document.querySelector("#profile-edit-form");
 const profileEditName = document.querySelector("#profile-edit-name");
@@ -380,8 +361,7 @@ function updateAccount(user) {
     closeLoginModal();
     ensureUserProfile(user);
   } else {
-    profileSetupModal.hidden = true;
-    profileSetupUser = null;
+    autoNamedUid = "";
     window.eloUserProfile = null;
     window.dispatchEvent(new Event("eloprofilechange"));
     checkedProfileUids.clear();
@@ -728,6 +708,7 @@ async function loadSteamProfile(user, steamId) {
     if (Object.keys(updates).length) {
       await user.updateProfile(updates);
       updateAccount(user);
+      await fixAutoName(user);
     }
   } catch (error) {
     showAvatarMessage(authText("profile.steamProfileError"), "error");

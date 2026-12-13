@@ -512,23 +512,39 @@
   });
 
   // 租戶網站上要知道他租的帳號 SteamID64，才能判斷物品欄是不是那個帳號：管理員打開網站時補寫到 rentals/{uid}
+  // v2.8.1：把租戶租的帳號的 SteamID64 和交易連結（管理員在名冊填的）抄到 rentals/{uid}，租戶網站讀物品欄、出貨都用這個。
+  // 租約已經結束（結束月份過了）或沒指派帳號就清空，Firestore 規則就不會再要求訂單送到租借帳號。
   let syncing = false;
+  let syncAgain = false;
   async function syncAccountSteamIds() {
-    if (!canAdmin() || syncing) return;
+    if (!canAdmin()) return;
+    if (syncing) {
+      syncAgain = true;
+      return;
+    }
     const accounts = window.eloAccounts;
-    if (!accounts?.get) return;
+    if (!accounts?.get || !accounts.loaded?.() || !window.eloBills?.adminRentalsLoaded?.()) return;
     syncing = true;
     try {
-      for (const item of window.eloBills?.adminRentals?.() || []) {
-        if (!item.accountId) continue;
-        const steamId = accounts.get(item.accountId)?.steamId || "";
-        if (!steamId || item.accountSteamId === steamId) continue;
-        await db().collection("rentals").doc(item.uid).update({ accountSteamId: steamId, updatedAt: Date.now() });
+      const month = window.eloBills.currentMonth();
+      for (const item of window.eloBills.adminRentals() || []) {
+        const ended = /^\d{4}-\d{2}$/.test(item.endMonth || "") && item.endMonth < month;
+        const account = !ended && item.accountId ? accounts.get(item.accountId) : null;
+        // 指派的帳號在名冊裡找不到（例如還沒讀完）就先不動
+        if (!ended && item.accountId && !account) continue;
+        const steamId = account?.steamId || "";
+        const tradeUrl = steamId ? String(account.tradeUrl || "") : "";
+        if ((item.accountSteamId || "") === steamId && (item.accountTradeUrl || "") === tradeUrl) continue;
+        await db().collection("rentals").doc(item.uid).update({ accountSteamId: steamId, accountTradeUrl: tradeUrl, updatedAt: Date.now() });
       }
     } catch (error) {
-      console.warn("Sync rental account SteamID failed:", error);
+      console.warn("Sync rental account failed:", error);
     } finally {
       syncing = false;
+      if (syncAgain) {
+        syncAgain = false;
+        syncAccountSteamIds();
+      }
     }
   }
 

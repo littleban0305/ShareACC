@@ -722,9 +722,13 @@ function tradeUrlSteamId() {
   }
 }
 
+// v2.8.1：租戶只讀管理員指派的租借帳號（還在讀租借資料就先不讀）；不是租戶才用自己的交易連結
 // v2.5：沒填交易連結時，用登入或綁定的 Steam 帳號讀庫存
 function inventorySteamId() {
   const uid = window.eloAuthUser?.uid || "";
+  const rental = window.eloBills?.rentalAccount ? window.eloBills.rentalAccount() : { tenant: false };
+  if (!rental) return "";
+  if (rental.tenant) return rental.steamId;
   if (tradeUrlSteamId()) return tradeUrlSteamId();
   if (uid.startsWith("steam:")) return uid.slice("steam:".length);
   return /^\d{17}$/.test(window.eloLinkedSteamId || "") ? window.eloLinkedSteamId : "";
@@ -911,7 +915,7 @@ function renderInventoryCard() {
   runButton.textContent = t(!busy ? "inventory.autoRun" : requestStatus === "pending" && !online ? "inventory.autoWaiting" : "inventory.autoRunning");
   $("#inventory-count").textContent = hasItems ? t("inventory.countLabel", { count: ownInventory.items.length }) : "";
   if (inventoryNotice) setInventoryStatus(inventoryNotice.message, inventoryNotice.kind);
-  else if (!steamId) setInventoryStatus(t("inventory.needTradeUrl"));
+  else if (!steamId) setInventoryStatus(t(window.eloBills?.rentalAccount?.() === null ? "inventory.rentalLoading" : "inventory.needTradeUrl"));
   else if (!hasItems) setInventoryStatus(t("inventory.none"));
   else {
     const old = Date.now() - ownInventory.savedAt > INVENTORY_STALE_MS;
@@ -978,7 +982,11 @@ function renderProfileStatus() {
     element.textContent = label;
     element.dataset.done = String(done);
   };
-  setStatus("#status-trade-url", Boolean(window.eloUserProfile?.tradeUrl), t(window.eloUserProfile?.tradeUrl ? "profile.statusDone" : "profile.statusMissing"));
+  // v2.8.1：租戶用管理員設定的租借帳號交易連結，設定頁就不顯示自己的交易連結欄位
+  const rental = window.eloBills?.rentalAccount?.();
+  $("#profile-edit-trade-url").closest("label").hidden = Boolean(rental?.tenant);
+  if (rental?.tenant) setStatus("#status-trade-url", Boolean(rental.tradeUrl), t(rental.tradeUrl ? "profile.statusRentalTradeUrl" : "profile.statusRentalTradeUrlMissing"));
+  else setStatus("#status-trade-url", Boolean(window.eloUserProfile?.tradeUrl), t(window.eloUserProfile?.tradeUrl ? "profile.statusDone" : "profile.statusMissing"));
   const count = ownInventory.items.length;
   setStatus("#status-inventory", count > 0, count
     ? t("profile.statusInventoryLoaded", { count, time: inventoryTime(ownInventory.savedAt) })
@@ -1007,6 +1015,10 @@ window.addEventListener("elofirebaseready", restoreOwnInventory);
 window.addEventListener("eloauthchange", watchRelay);
 window.addEventListener("elofirebaseready", watchRelay);
 window.addEventListener("eloprofilechange", restoreOwnInventory);
+window.addEventListener("elomyrentalchange", () => {
+  restoreOwnInventory();
+  renderProfileStatus();
+});
 // 小助理超過 3 分鐘沒回報就算離線，定時重畫在線狀態
 window.setInterval(() => {
   renderInventoryCard();
