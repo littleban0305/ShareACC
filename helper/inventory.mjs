@@ -19,14 +19,42 @@ const MAX_SAVED_ITEMS = 1000; // Firestore 一份文件 1 MB 上限
 
 // ---------- 讀取 Steam 庫存 ----------
 
+// v2.8.2：交易冷卻中（剛交易過來，Steam 7 天內不能再交易）的物品。Steam 會在 owner_descriptions 寫「到某天才能交易」，
+// 讀得到日期就回傳那個時間（毫秒），讀不到日期但有這類說明就回傳 1（只知道在冷卻中）。永久不能交易的物品（例如勳章）回傳 0。
+const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+export function cooldownUntil(description) {
+  if (!description || Number(description.tradable) === 1) return 0;
+  const lines = (Array.isArray(description.owner_descriptions) ? description.owner_descriptions : [])
+    .map((entry) => String(entry?.value || "").replace(/<[^>]*>/g, " "))
+    .filter((line) => line.trim());
+  for (const line of lines) {
+    const english = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})\s*\((\d{1,2}):(\d{2}):(\d{2})\)/i.exec(line);
+    if (english) {
+      const time = Date.UTC(Number(english[3]), MONTHS[english[1].slice(0, 3).toLowerCase()], Number(english[2]), Number(english[4]), Number(english[5]), Number(english[6]));
+      if (Number.isFinite(time)) return time;
+    }
+    const chinese = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日[^0-9]{0,6}(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(line);
+    if (chinese) {
+      const time = Date.UTC(Number(chinese[1]), Number(chinese[2]) - 1, Number(chinese[3]), Number(chinese[4]), Number(chinese[5]), Number(chinese[6] || 0));
+      if (Number.isFinite(time)) return time;
+    }
+  }
+  const expires = Date.parse(String(description.cache_expiration || ""));
+  if (Number.isFinite(expires)) return expires;
+  return lines.length ? 1 : 0;
+}
+
 // includeUntradable：v2.8 鎖定功能偵測物品有沒有放進租借帳號時用。剛交易過來的物品可能暫時不能交易，也要算進去
-export function toItems(assets, descriptions, assetProperties = [], steamId = "", { includeUntradable = false } = {}) {
+// includeCooldown：v2.8.2 使用者物品欄也顯示交易冷卻中的物品（c = 冷卻到什麼時候，1 = 不知道）
+export function toItems(assets, descriptions, assetProperties = [], steamId = "", { includeUntradable = false, includeCooldown = false } = {}) {
   const byKey = new Map(descriptions.map((description) => [`${description.classid}_${description.instanceid}`, description]));
   const properties = itemDetails.propertiesByAsset(assetProperties);
   const items = [];
   for (const asset of assets) {
     const description = byKey.get(`${asset.classid}_${asset.instanceid}`);
-    if (!description || (!includeUntradable && Number(description.tradable) !== 1)) continue;
+    if (!description) continue;
+    const cooldown = cooldownUntil(description);
+    if (Number(description.tradable) !== 1 && !includeUntradable && !(includeCooldown && cooldown)) continue;
     const marketHashName = String(description.market_hash_name || description.name || "");
     if (!marketHashName) continue;
     items.push({
@@ -35,7 +63,8 @@ export function toItems(assets, descriptions, assetProperties = [], steamId = ""
       m: marketHashName.slice(0, 200),
       y: String(description.type || "").slice(0, 80),
       i: String(description.icon_url || "").slice(0, 400),
-      ...itemDetails.pick(itemDetails.extract(description, properties.get(String(asset.assetid)), marketHashName, { assetId: String(asset.assetid), steamId }))
+      ...itemDetails.pick(itemDetails.extract(description, properties.get(String(asset.assetid)), marketHashName, { assetId: String(asset.assetid), steamId })),
+      ...(cooldown ? { c: cooldown } : {})
     });
   }
   return items;
@@ -48,7 +77,7 @@ export class SteamError extends Error {
   }
 }
 
-export async function fetchInventory(steamId, { fetchImpl = fetch, includeUntradable = false, sample = true } = {}) {
+export async function fetchInventory(steamId, { fetchImpl = fetch, includeUntradable = false, includeCooldown = false, sample = true } = {}) {
   const assets = [];
   const descriptions = [];
   const assetProperties = [];
@@ -75,7 +104,7 @@ export async function fetchInventory(steamId, { fetchImpl = fetch, includeUntrad
     startAssetId = data.last_assetid;
     await sleep(STEAM_GAP_MS);
   }
-  return { items: toItems(assets, descriptions, assetProperties, steamId, { includeUntradable }), total: assets.length };
+  return { items: toItems(assets, descriptions, assetProperties, steamId, { includeUntradable, includeCooldown }), total: assets.length };
 }
 
 // 把最近一次 Steam 回傳的原始資料存一份（只留前 20 件），方便檢查欄位
@@ -143,7 +172,8 @@ export function createRelay({ db, fetchImpl = fetch, now = () => Date.now(), wai
     if (gap > 0) await wait(gap);
     lastSteamCall = now();
     try {
-      const { items, total } = await fetchInventory(steamId, { fetchImpl });
+      // v2.8.2：使用者的物品欄連交易冷卻中的也存（顯示「冷卻中」）；管理頁上架用的只要現在能交易的
+      const { items, total } = await fetchInventory(steamId, { fetchImpl, includeCooldown: uid !== "admin" });
       const savedAt = now();
       await inventoryRef.set({ steamId, items: items.slice(0, MAX_SAVED_ITEMS), savedAt });
       await setRequest(uid, { status: "done", message: "", count: Math.min(items.length, MAX_SAVED_ITEMS), total, finishedAt: savedAt });

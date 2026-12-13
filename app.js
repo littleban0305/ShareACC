@@ -751,8 +751,33 @@ function expandInventory(rows) {
     marketHashName: String(row.m || ""),
     type: String(row.y || ""),
     iconUrl: row.i ? STEAM_ICON_BASE + row.i : "",
-    details: window.eloItemDetails.pick(row)
+    details: window.eloItemDetails.pick(row),
+    cooldownUntil: Number.isFinite(Number(row.c)) ? Number(row.c) : 0
   })).filter((item) => item.assetId && item.marketHashName);
+}
+
+// v2.8.2：交易冷卻中（剛交易過來，Steam 7 天內不能再交易）。cooldownUntil = 1 是只知道在冷卻中、不知道到什麼時候
+function inCooldown(item) {
+  return item.cooldownUntil === 1 || item.cooldownUntil > Date.now();
+}
+
+function cooldownLeft(item) {
+  if (item.cooldownUntil <= 1) return "";
+  const days = Math.ceil((item.cooldownUntil - Date.now()) / 86400000);
+  return days <= 1 ? t("inventory.cooldownUnderDay") : t("inventory.cooldownDays", { days });
+}
+
+function cooldownBadge(item) {
+  if (!inCooldown(item)) return "";
+  const left = cooldownLeft(item);
+  return `<span class="cooldown-badge">${escapeHtml(left ? t("inventory.cooldownBadgeLeft", { left }) : t("inventory.cooldownBadge"))}</span>`;
+}
+
+function cooldownSpec(item) {
+  if (!inCooldown(item)) return "";
+  if (item.cooldownUntil === 1) return t("inventory.cooldownUnknown");
+  const time = new Date(item.cooldownUntil).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  return t("inventory.cooldownUntil", { time, left: cooldownLeft(item) });
 }
 
 // 「在遊戲中檢視」：steam:// 連結會打開 CS2 檢視這件物品（要有裝 Steam）
@@ -970,6 +995,7 @@ function libraryCardMarkup(item) {
   return `<button class="library-item" type="button" data-library-open="${escapeHtml(item.assetId)}" aria-label="${escapeHtml(t("itemModal.openAria", { name: item.name }))}"${color ? ` style="--rarity:#${color}"` : ""}>
       <span class="library-art">${item.iconUrl ? `<img src="${escapeHtml(item.iconUrl)}" alt="" loading="lazy">` : ""}</span>
       <strong title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong>
+      ${cooldownBadge(item)}
       ${window.eloLocks?.badgeMarkup(item.assetId) || ""}
     </button>`;
 }
@@ -1249,7 +1275,7 @@ function openInventoryItemModal(assetId) {
     rarity: item.details?.rc,
     price: "",
     wear: wearBarMarkup(item.details?.f),
-    specs: detailSpecRows(item.details, item.marketHashName),
+    specs: specRow(t("inventory.cooldownLabel"), cooldownSpec(item)) + detailSpecRows(item.details, item.marketHashName),
     actions: actionButtons.filter(Boolean).join("")
   });
 }

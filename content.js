@@ -642,8 +642,15 @@ window.ELOSKIN2_TEXT = {
     countLabel: "{count} 件",
     needTradeUrl: "到設定填 Steam 交易連結或綁定 Steam，才知道要讀哪個帳號",
     rentalLoading: "讀取中…",
+    cooldownBadge: "冷卻中",
+    cooldownBadgeLeft: "冷卻中 · {left}",
+    cooldownDays: "剩 {days} 天",
+    cooldownUnderDay: "剩不到 1 天",
+    cooldownLabel: "交易冷卻",
+    cooldownUntil: "{time} 後可以交易（{left}）",
+    cooldownUnknown: "冷卻中，Steam 沒寫到哪一天",
     none: "還沒讀取過庫存",
-    loaded: "已讀取 {count} 件可交易物品（{time}）",
+    loaded: "已讀取 {count} 件物品（{time}）",
     stale: "庫存是 {time} 讀的，有新物品的話再讀一次",
     autoTitle: "自動讀取",
     autoRun: "立即讀取",
@@ -1269,7 +1276,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.1"
+    copyright: "© 2026 ShareACC v2.8.2"
   },
   messages: {
     favoriteAdded: "已加入收藏",

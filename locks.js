@@ -19,6 +19,7 @@
   let rental = null; // 租戶自己的 rentals/{uid}
   let records = []; // rentalItems：租戶只拿到自己帳號的，管理員拿到全部
   let requests = []; // lockRequests：租戶只拿到自己的，管理員拿到全部
+  let shopCache = null; // 商店買的物品編號（資料變了就重算）
   let tenantListeners = [];
   let adminListeners = [];
   const busy = new Set();
@@ -40,6 +41,7 @@
   }
 
   function changed() {
+    shopCache = null;
     window.dispatchEvent(new Event("elolockschange"));
     refreshSlots();
     renderAdmin();
@@ -76,12 +78,57 @@
     return Boolean(steamId) && steamId === rental.accountSteamId;
   }
 
+  // 「在遊戲中檢視」連結去掉擁有者和物品編號後剩下的部分，交易過後也不會變，可以拿來認同一件物品
+  function inspectKey(link) {
+    const value = String(link || "");
+    if (!value) return "";
+    const key = value.replace(/[SAM]\d+(?=[ADM])/g, "");
+    return key === value && /[SA]\d{5,}/.test(value) ? "" : key;
+  }
+
+  // 商店買的物品：
+  //   1. 小助理出貨的訂單有 delivered，直接用它記的物品編號
+  //   2. v2.8.2：管理員手動出貨的訂單沒有物品編號，就在租借帳號物品欄裡找同一件：
+  //      先比「在遊戲中檢視」連結（同一件物品交易後也一樣），比不到再比名稱（商品還在的話也要磨損、磨損值一樣），
+  //      已經登記過（rentalItems）或已經對到別的訂單的物品不重複算。訂單從舊到新對。
   function shopAssets() {
+    if (shopCache) return shopCache;
     const assets = new Set();
-    (window.eloOrders?.userOrders?.() || []).forEach((order) => {
-      if (order.type !== "purchase" || order.status !== "completed") return;
+    const orders = (window.eloOrders?.userOrders?.() || [])
+      .filter((order) => order.type === "purchase" && order.status === "completed")
+      .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+    orders.forEach((order) => {
       (order.delivered || []).forEach((entry) => { if (entry.assetId) assets.add(String(entry.assetId)); });
     });
+    const registered = new Set(records.filter((record) => record.assetId && record.status !== "moving").map((record) => record.assetId));
+    const candidates = (myInventory().items || []).filter((item) => !assets.has(String(item.assetId)) && !registered.has(String(item.assetId)));
+    const products = window.eloApp?.products || [];
+    const take = (match) => {
+      const index = candidates.findIndex(match);
+      if (index < 0) return false;
+      assets.add(String(candidates[index].assetId));
+      candidates.splice(index, 1);
+      return true;
+    };
+    for (const order of orders) {
+      const items = Array.isArray(order.items) ? order.items : [];
+      items.forEach((orderItem, itemIndex) => {
+        const deliveredCount = (order.delivered || []).filter((entry) => Number(entry.itemIndex) === itemIndex && entry.assetId).length;
+        const units = Math.max(0, (Number(orderItem?.quantity) || 0) - deliveredCount);
+        if (!units) return;
+        const key = inspectKey(orderItem.inspect);
+        const product = products.find((entry) => entry.listingId && entry.listingId === orderItem.listingId);
+        const name = String(orderItem.name || "").trim();
+        for (let unit = 0; unit < units; unit += 1) {
+          if (key && take((item) => inspectKey(item.details?.x) === key)) continue;
+          if (!name) continue;
+          take((item) => item.name.trim() === name
+            && (!product?.marketHashName || item.marketHashName === product.marketHashName)
+            && (!Number.isFinite(product?.details?.f) || !Number.isFinite(item.details?.f) || Math.abs(item.details.f - product.details.f) < 1e-7));
+        }
+      });
+    }
+    shopCache = assets;
     return assets;
   }
 
