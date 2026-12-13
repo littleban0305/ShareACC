@@ -1,0 +1,205 @@
+/* ===== v2.7.2 方案卡片：標準方案乾淨好懂，VIP 是流光金框閃卡 ===== */
+.plan-layout > .plan-change { grid-column: 1 / -1; width: 100%; }
+.plan-change { align-items: stretch !important; gap: 12px !important; }
+
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
+  width: 100%;
+  max-width: 760px;
+  padding-top: 6px;
+}
+.apply-plans { margin-bottom: 18px; }
+/* 電腦版：標準在左、VIP 在右；手機：VIP 在上 */
+.plan-cards .plan-card.is-standard { order: 1; }
+.plan-cards .plan-card.is-vip { order: 2; }
+
+.plan-card {
+  position: relative;
+  display: flex;
+  border-radius: 18px;
+  isolation: isolate;
+}
+.plan-card-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 22px 20px 20px;
+  overflow: hidden;
+  background: #10171d;
+  border-radius: 17px;
+}
+.plan-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 56px; }
+.plan-card-head h3 { margin: 0; font-size: 17px; line-height: 1.3; }
+.plan-current-tag {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  color: #07120f;
+  background: #50dbc5;
+  border-radius: 999px;
+  font-size: 11px !important;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.plan-price { display: flex; align-items: baseline; gap: 4px; margin: 0; }
+.plan-price strong { font-size: 34px !important; line-height: 1.1; letter-spacing: .5px; }
+.plan-price span { color: #8a9aa1; font-size: 14px; }
+.plan-perks { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.plan-perks li { position: relative; padding-left: 26px; color: #c7d3d7; font-size: 14px; line-height: 1.5; }
+.plan-perks li::before {
+  position: absolute;
+  top: .15em;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  content: "";
+  background: currentColor;
+  color: #50dbc5;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.plan-perks li.is-gold { color: #ffe7a3; font-weight: 700; }
+.plan-perks li.is-gold::before { color: #f4c95d; }
+.plan-card-button { width: 100%; min-height: 44px !important; margin-top: auto; border-radius: 10px; font-weight: 700; }
+.plan-card-button.is-muted,
+.plan-card-button:disabled { color: #7d8b91 !important; background: #1a232a !important; border-color: #26323a !important; opacity: 1 !important; box-shadow: none !important; }
+.plan-card-button.is-confirming { color: #ffe7a3 !important; border-color: #f4c95d !important; }
+
+/* 標準方案：深色底、細綠框，低調當對照組 */
+.plan-card.is-standard { padding: 1px; background: rgba(80, 219, 197, .5); }
+.plan-card.is-standard .plan-price strong { color: #e6eef0; }
+
+/* VIP：金色漸層框慢慢繞圈、每隔幾秒一道光掃過、微微浮起 */
+.plan-card.is-vip {
+  padding: 2px;
+  overflow: hidden;
+  transform: translateY(-4px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 0 26px rgba(244, 201, 93, .18);
+  transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
+}
+.plan-card.is-vip::before {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  width: 260%;
+  aspect-ratio: 1;
+  content: "";
+  background: conic-gradient(from 0deg, #7a5a14, #f4c95d, #fff3c4, #c9962c, #6e4f10, #f4c95d, #fff3c4, #7a5a14);
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: plan-gold-spin 6s linear infinite;
+}
+.plan-card.is-vip .plan-card-inner {
+  background:
+    radial-gradient(120% 70% at 100% 0%, rgba(244, 201, 93, .16), transparent 60%),
+    linear-gradient(180deg, #161a1c, #0f1418);
+}
+.plan-card.is-vip .plan-card-inner::after {
+  position: absolute;
+  z-index: 2;
+  top: -40%;
+  left: -60%;
+  width: 40%;
+  height: 180%;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgba(255, 240, 200, .22), rgba(255, 255, 255, .35), rgba(255, 240, 200, .22), transparent);
+  transform: skewX(-20deg);
+  pointer-events: none;
+  animation: plan-shine 4.8s ease-in-out infinite;
+}
+.plan-card.is-vip:hover,
+.plan-card.is-vip:active,
+.plan-card.is-vip:focus-within {
+  transform: translateY(-7px);
+  filter: brightness(1.08);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 38px rgba(244, 201, 93, .34);
+}
+.plan-card.is-vip .plan-card-head h3 { color: #ffe7a3; }
+.plan-crown { flex: 0 0 auto; width: 22px; height: 22px; color: #f4c95d; filter: drop-shadow(0 0 6px rgba(244, 201, 93, .55)); }
+.plan-card.is-vip .plan-price strong {
+  color: transparent;
+  background: linear-gradient(180deg, #fff3c4, #f4c95d 55%, #c9962c);
+  -webkit-background-clip: text;
+          background-clip: text;
+}
+.plan-points { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 10px 12px; background: rgba(244, 201, 93, .08); border: 1px solid rgba(244, 201, 93, .28); border-radius: 12px; }
+.plan-points strong { color: #ffe7a3; font-size: 22px !important; line-height: 1.25; }
+.plan-points small { color: #b9a77a; font-size: 12px !important; }
+
+/* 右上角斜的「推薦」緞帶 */
+.plan-ribbon {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  right: -34px;
+  width: 128px;
+  padding: 5px 0;
+  color: #2b1d00;
+  background: linear-gradient(90deg, #c9962c, #fff3c4, #f4c95d);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .35);
+  font-size: 12px !important;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-align: center;
+  transform: rotate(40deg);
+}
+
+/* 金色申請升級按鈕，帶一點閃光 */
+.plan-upgrade-button {
+  position: relative;
+  overflow: hidden;
+  color: #2b1d00 !important;
+  background: linear-gradient(135deg, #c9962c, #f4c95d 45%, #fff0b8 60%, #e0b24a) !important;
+  border: 0 !important;
+  box-shadow: 0 6px 18px rgba(244, 201, 93, .28);
+  cursor: pointer;
+}
+.plan-upgrade-button::after {
+  position: absolute;
+  top: -50%;
+  left: -40%;
+  width: 30%;
+  height: 200%;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+  transform: skewX(-22deg);
+  pointer-events: none;
+  animation: plan-shine 3.6s ease-in-out infinite;
+}
+.plan-upgrade-button:hover { filter: brightness(1.06); }
+.plan-upgrade-button.is-confirming { color: #2b1d00 !important; filter: brightness(1.12); }
+
+@keyframes plan-gold-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes plan-shine {
+  0%, 62% { left: -60%; }
+  100% { left: 130%; }
+}
+
+@media (max-width: 720px) {
+  .plan-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: none; }
+  .plan-cards .plan-card.is-vip { order: 0; }
+  .plan-card.is-vip { transform: none; margin-top: 4px; }
+  .plan-card.is-vip:hover,
+  .plan-card.is-vip:active,
+  .plan-card.is-vip:focus-within { transform: translateY(-2px); }
+  .plan-price strong { font-size: 30px !important; }
+}
+
+/* 有開「減少動態效果」：不轉、不掃光、不浮動 */
+@media (prefers-reduced-motion: reduce) {
+  .plan-card.is-vip::before,
+  .plan-card.is-vip .plan-card-inner::after,
+  .plan-upgrade-button::after { animation: none !important; }
+  .plan-card.is-vip .plan-card-inner::after,
+  .plan-upgrade-button::after { display: none; }
+  .plan-card.is-vip,
+  .plan-card.is-vip:hover,
+  .plan-card.is-vip:active,
+  .plan-card.is-vip:focus-within { transform: none; transition: none; }
+}

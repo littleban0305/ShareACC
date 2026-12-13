@@ -246,7 +246,7 @@
     if (nextPlan !== plan) sub.push(text("plan.switching", { month: monthLabel(next), name: planName(nextPlan) }));
     $("#plan-sub").textContent = sub.join(" · ");
     const ended = MONTH_PATTERN.test(myRental.endMonth || "");
-    renderPlanChange(nextPlan, ended);
+    renderPlanChange(plan, nextPlan, ended);
     const button = $("#plan-cancel");
     if (button.classList.contains("is-confirming")) return;
     if (ended) {
@@ -266,28 +266,139 @@
     }
   }
 
-  // 修改方案：只會在「標準 ↔ VIP」之間換，管理員同意後下個月 1 號生效
-  function renderPlanChange(nextPlan, ended) {
-    const block = $("#plan-change");
-    block.hidden = ended;
-    const button = $("#plan-change-button");
-    if (ended || button.classList.contains("is-confirming")) return;
-    if (myPlanRequest) {
-      $("#plan-change-text").textContent = text("plan.changeRequested", {
-        date: dateLabel(todayYmd(Number(myPlanRequest.requestedAt) || Date.now())), name: planName(myPlanRequest.plan)
-      });
-      button.textContent = text("plan.withdraw");
-      button.dataset.action = "withdraw";
-      return;
-    }
-    const target = nextPlan === "vip" ? "standard" : "vip";
-    $("#plan-change-text").textContent = text(target === "vip" ? "plan.vipInfo" : "plan.standardInfo", { rent: VIP_RENT, standard: rentOf(myRental), points: VIP_MONTHLY_REWARD, bonus: ON_TIME_REWARD });
-    button.textContent = text(target === "vip" ? "plan.toVip" : "plan.toStandard");
-    button.dataset.action = target;
+  // ---------- 方案卡片（v2.7.2）：標準方案乾淨好懂，VIP 是流光金框的閃卡 ----------
+  // 價格和點數都從上面的常數讀，改月租或點數時卡片會跟著變
+
+  const CROWN_SVG = '<svg class="plan-crown" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 8.5 7.5 12 12 5l4.5 7L21 8.5 19 18H5L3 8.5Z" fill="currentColor"/><rect x="5" y="19.2" width="14" height="1.8" rx=".9" fill="currentColor"/></svg>';
+
+  function planCardsData(standardRent) {
+    return {
+      standard: {
+        rent: standardRent,
+        perks: [
+          { text: text("plan.perkShared") },
+          { text: text("plan.perkOnTime", { bonus: ON_TIME_REWARD }) },
+          { text: text("plan.perkWelcome", { welcome: WELCOME_REWARD }) }
+        ]
+      },
+      vip: {
+        rent: VIP_RENT,
+        perks: [
+          { text: text("plan.perkShared") },
+          { text: text("plan.perkName"), gold: true },
+          { text: text("plan.perkAvatar"), gold: true }
+        ]
+      }
+    };
   }
 
-  $("#plan-change-button").addEventListener("click", async () => {
-    const button = $("#plan-change-button");
+  function buildPlanCard(plan, info, options = {}) {
+    const card = document.createElement("article");
+    card.className = `plan-card is-${plan}${options.current ? " is-current" : ""}`;
+    card.dataset.plan = plan;
+    const inner = document.createElement("div");
+    inner.className = "plan-card-inner";
+    if (plan === "vip") {
+      const ribbon = document.createElement("span");
+      ribbon.className = "plan-ribbon";
+      ribbon.textContent = text("plan.recommend");
+      inner.append(ribbon);
+    }
+    const head = document.createElement("div");
+    head.className = "plan-card-head";
+    if (plan === "vip") head.insertAdjacentHTML("beforeend", CROWN_SVG);
+    const name = document.createElement("h3");
+    name.textContent = planName(plan);
+    head.append(name);
+    if (options.current) {
+      const tag = document.createElement("span");
+      tag.className = "plan-current-tag";
+      tag.textContent = text("plan.currentTag");
+      head.append(tag);
+    }
+    const price = document.createElement("p");
+    price.className = "plan-price";
+    const amount = document.createElement("strong");
+    amount.textContent = text("plan.price", { rent: info.rent });
+    const per = document.createElement("span");
+    per.textContent = text("plan.perMonth");
+    price.append(amount, per);
+    inner.append(head, price);
+    if (plan === "vip") {
+      const points = document.createElement("p");
+      points.className = "plan-points";
+      const big = document.createElement("strong");
+      big.textContent = text("plan.vipPoints", { points: VIP_MONTHLY_REWARD + ON_TIME_REWARD });
+      const note = document.createElement("small");
+      note.textContent = text("plan.vipPointsNote", { base: VIP_MONTHLY_REWARD, bonus: ON_TIME_REWARD });
+      points.append(big, note);
+      inner.append(points);
+    }
+    const list = document.createElement("ul");
+    list.className = "plan-perks";
+    info.perks.forEach((perk) => {
+      const item = document.createElement("li");
+      if (perk.gold) item.className = "is-gold";
+      item.textContent = perk.text;
+      list.append(item);
+    });
+    inner.append(list);
+    if (options.button) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = options.button.className;
+      button.textContent = options.button.label;
+      button.disabled = Boolean(options.button.disabled);
+      if (options.button.action) button.dataset.action = options.button.action;
+      inner.append(button);
+    }
+    card.append(inner);
+    return card;
+  }
+
+  // 申請頁（還不是租戶）：只展示兩張卡，申請還是用下面原本的按鈕
+  function renderApplyPlans() {
+    const box = $("#apply-plans");
+    if (!box) return;
+    const data = planCardsData(DEFAULT_RENT);
+    box.replaceChildren(buildPlanCard("vip", data.vip), buildPlanCard("standard", data.standard));
+  }
+
+  // 租戶的方案頁：目前方案灰按鈕；另一張是申請升級（金色）或改回標準；申請中可以撤回。管理員同意後下個月 1 號生效
+  function renderPlanChange(plan, nextPlan, ended) {
+    const block = $("#plan-change");
+    block.hidden = ended;
+    const box = $("#plan-cards");
+    if (ended || box.querySelector(".is-confirming")) return;
+    const data = planCardsData(rentOf(myRental));
+    const info = $("#plan-change-text");
+    info.textContent = "";
+    const buttonFor = (target) => {
+      if (target === plan && nextPlan === plan) return { className: "admin-ghost-button plan-card-button is-muted", label: text("plan.currentTag"), disabled: true };
+      if (target === nextPlan) return { className: "admin-ghost-button plan-card-button is-muted", label: text("plan.fromMonth", { month: monthLabel(addMonths(monthOf(todayYmd()), 1)) }), disabled: true };
+      if (myPlanRequest?.plan === target) return { className: "admin-ghost-button plan-card-button", label: text("plan.withdraw"), action: "withdraw" };
+      if (myPlanRequest) return { className: "admin-ghost-button plan-card-button is-muted", label: text(target === "vip" ? "plan.toVip" : "plan.toStandard"), disabled: true };
+      return target === "vip"
+        ? { className: "plan-card-button plan-upgrade-button", label: text("plan.toVip"), action: "vip" }
+        : { className: "admin-ghost-button plan-card-button", label: text("plan.toStandard"), action: "standard" };
+    };
+    if (myPlanRequest) {
+      info.textContent = text("plan.changeRequested", {
+        date: dateLabel(todayYmd(Number(myPlanRequest.requestedAt) || Date.now())), name: planName(myPlanRequest.plan)
+      });
+    } else if (nextPlan === plan) {
+      const target = plan === "vip" ? "standard" : "vip";
+      info.textContent = text(target === "vip" ? "plan.vipInfo" : "plan.standardInfo", { rent: VIP_RENT, standard: rentOf(myRental), points: VIP_MONTHLY_REWARD, bonus: ON_TIME_REWARD });
+    }
+    box.replaceChildren(
+      buildPlanCard("vip", data.vip, { current: plan === "vip", button: buttonFor("vip") }),
+      buildPlanCard("standard", data.standard, { current: plan === "standard", button: buttonFor("standard") })
+    );
+  }
+
+  $("#plan-cards").addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button || button.disabled) return;
     if (!currentUser || !db() || !myRental) return;
     const action = button.dataset.action;
     const reset = button.textContent;
@@ -987,4 +1098,5 @@
     isTenant
   };
   renderMine();
+  renderApplyPlans();
 })();
