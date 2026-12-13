@@ -967,11 +967,23 @@ window.ELOSKIN2_TEXT = {
     registered: "已登記「{item}」，放進租借帳號後會自動偵測",
     close: "關閉"
   },
+  welcome: {
+    title: "歡迎",
+    passwordNote: "帳號密碼請私訊甲方取得",
+    claim: "領取首次租借 {points} 點",
+    claimed: "已領取",
+    claiming: "領取中…",
+    claimedDone: "已領取 {points} 點",
+    claimError: "領取失敗：{message}",
+    ledgerNote: "首次租借贈點",
+    done: "完成"
+  },
   tenantGate: {
     message: "開始租借帳號後才能使用",
     setup: "管理員還在設定你租的帳號，設定好就能使用",
     loading: "讀取中，請稍等再試一次",
-    go: "去租借"
+    go: "去租借",
+    tradeLocked: "這個帳號 {time} 後才能交易"
   },
   accounts: {
     title: "租借帳號",
@@ -981,10 +993,13 @@ window.ELOSKIN2_TEXT = {
     fieldId: "SteamID64",
     fieldNote: "備註（選填）",
     fieldTradeUrl: "這個帳號的 Steam 交易連結",
+    fieldTradeLock: "交易限制到（選填，台灣時間）",
+    tradeLocked: "Steam 交易限制到 {time}：到之前小助理不跟這個帳號交易，租戶的購買、賣回先暫停，時間到自動恢復",
     noPassword: "名稱、頭像等資料小助理會自動讀。交易連結給租戶出貨、讀物品欄用。這裡不要填密碼或 Steam Guard 驗證碼。",
     errorTradeUrl: "交易連結格式不對，要像 https://steamcommunity.com/tradeoffer/new/?partner=...&token=...",
     errorTradeUrlOther: "這個交易連結不是這個 SteamID64 的帳號，請確認有沒有貼錯。",
     noTradeUrl: "還沒填交易連結，租戶的商店出貨和物品欄會用不了",
+    errorTradeLock: "交易限制時間看不懂，請重新選一次日期和時間。",
     save: "儲存帳號",
     saving: "儲存中…",
     added: "已新增 {id}，小助理讀取中",
@@ -1321,7 +1336,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.28",
+    copyright: "© 2026 ShareACC v2.8.29",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

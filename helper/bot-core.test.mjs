@@ -596,3 +596,50 @@ test("租借帳號被 Steam 限制交易 → 不重試、不送，直接告訴�
   assert.equal(context.fake.get("orders", "z1").bot.state, "manual");
   assert.equal(notes(context, "u1").length, 0);
 });
+
+test("租借帳號填了「交易限制到」→ 不碰 Steam、維持處理中，時間到自動送出", async () => {
+  const context = setup();
+  context.fake.put("rentalAccounts", "acc1", { steamId: partnerSteamId(TRADE_URL), tradeLockUntil: context.clock.time + 5 });
+  context.fake.put("orders", "k1", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
+  await start(context);
+  let order = context.fake.get("orders", "k1");
+  assert.equal(order.status, "processing");
+  assert.equal(order.bot.state, "retry");
+  assert.equal(order.bot.lockedUntil, 1005);
+  assert.equal(order.bot.retryAt, 1005);
+  assert.equal(order.bot.attempts, 0);
+  assert.match(order.bot.message, /交易限制到/);
+  assert.equal(context.steam.sent.length, 0);
+  assert.equal(context.fake.get("wallets", "u1").balance, 1000);
+  assert.equal(notes(context, "u1").length, 0);
+  assert.equal(notes(context, "admin").length, 0);
+  await nextRetry(context);
+  order = context.fake.get("orders", "k1");
+  assert.equal(order.bot.state, "sent");
+  assert.equal(context.steam.sent.length, 1);
+});
+
+test("交易限制：過期的日期不影響；賣回也會等到時間到", async () => {
+  const context = setup({ partnerInventory: [{ assetid: "9111", marketHashName: "AK-47 | Redline (Field-Tested)", tradable: true }] });
+  context.fake.put("rentalAccounts", "acc1", { steamId: partnerSteamId(TRADE_URL), tradeLockUntil: 500 });
+  context.fake.put("orders", "o1", purchase([{ listingId: "ak", name: "AK 紅線", price: 500, quantity: 1 }]));
+  await start(context);
+  const offerId = context.fake.get("orders", "o1").bot.offerId;
+  assert.ok(offerId, "已經過了的日期不會擋");
+  context.steam.exchange = [{ assetid: "111", newAssetId: "9111", marketHashName: "AK-47 | Redline (Field-Tested)" }];
+  await context.bot.onOfferChanged(offerId, "accepted");
+  context.clock.time = 1000 + TRADE_HOLD_MS;
+  context.fake.put("rentalAccounts", "acc1", { steamId: partnerSteamId(TRADE_URL), tradeLockUntil: context.clock.time + 5 });
+  context.fake.put("sellBacks", "o1_0_0", sellRequest("o1", 0, 0));
+  await context.bot.idle();
+  let sell = context.fake.get("sellBacks", "o1_0_0");
+  assert.equal(sell.status, "processing");
+  assert.equal(sell.bot.state, "retry");
+  assert.ok(sell.bot.lockedUntil > context.clock.time);
+  assert.equal(sell.bot.refund, 400);
+  assert.equal(context.steam.sent.filter((offer) => offer.receive.length).length, 0);
+  await nextRetry(context);
+  sell = context.fake.get("sellBacks", "o1_0_0");
+  assert.equal(sell.bot.state, "sent");
+  assert.deepEqual(context.steam.sent.at(-1).receive, ["9111"]);
+});

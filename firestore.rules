@@ -319,9 +319,29 @@ service cloud.firestore {
         && (resource.data.to == request.auth.uid || (resource.data.to == "admin" && isAdmin()));
     }
 
+    // v2.8.28 歡迎視窗：租戶自己領首次租借 20 點。一次要同時寫三筆（送點紀錄、錢包、明細），
+    //   送點紀錄 pointRewards/{uid}_welcome 跟管理員手動送的是同一筆，只能新增一次，所以兩邊加起來也只會送一次
+    function welcomePath(uid) {
+      return /databases/$(database)/documents/pointRewards/$(uid + "_welcome");
+    }
+
+    function walletPath(uid) {
+      return /databases/$(database)/documents/wallets/$(uid);
+    }
+
+    function welcomeClaimOk() {
+      return request.auth != null
+        && activeTenant() && notDisabled() && siteOpen()
+        && !exists(welcomePath(request.auth.uid))
+        && existsAfter(welcomePath(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/walletTransactions/$(request.auth.uid + "_welcome"))
+        && getAfter(walletPath(request.auth.uid)).data.balance
+          == (exists(walletPath(request.auth.uid)) ? get(walletPath(request.auth.uid)).data.balance : 0) + 20;
+    }
+
     match /wallets/{userId} {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
-      allow create, update: if isAdmin()
+      allow create, update: if (isAdmin() || (request.auth != null && request.auth.uid == userId && welcomeClaimOk()))
         && request.resource.data.keys().hasOnly(["balance", "updatedAt"])
         && request.resource.data.balance is int && request.resource.data.balance >= 0
         && request.resource.data.updatedAt is int;
@@ -337,6 +357,18 @@ service cloud.firestore {
         && request.resource.data.type in ["topup", "purchase", "adjust", "reward", "lock"]
         && request.resource.data.note is string && request.resource.data.note.size() <= 200
         && request.resource.data.createdAt is int;
+      // v2.8.28：租戶自己領首次租借點數的那一筆明細（固定 id，只能一次）
+      allow create: if request.auth != null && entryId == request.auth.uid + "_welcome"
+        && request.resource.data.keys().hasOnly(["uid", "amount", "balanceAfter", "type", "refId", "note", "createdAt"])
+        && request.resource.data.keys().hasAll(["uid", "amount", "balanceAfter", "type", "refId", "note", "createdAt"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.amount == 20
+        && request.resource.data.type == "reward"
+        && request.resource.data.refId == request.auth.uid + "_welcome"
+        && request.resource.data.balanceAfter == getAfter(walletPath(request.auth.uid)).data.balance
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.createdAt is int
+        && welcomeClaimOk();
       allow update, delete: if false;
     }
 
@@ -503,7 +535,7 @@ service cloud.firestore {
     }
 
     function validRental(data, userId) {
-      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "accountName", "accountAvatar", "accountTradeLockUntil", "createdAt", "updatedAt"])
         && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
         && data.uid == userId
         && data.name is string && data.name.size() > 0 && data.name.size() <= 30
@@ -518,6 +550,10 @@ service cloud.firestore {
         && (!("accountSteamId" in data) || (data.accountSteamId is string && data.accountSteamId.matches("^([0-9]{17})?$")))
         // v2.8.1：租的帳號的交易連結（管理員在名冊填的），租戶在商店下單時一定要送到這裡
         && (!("accountTradeUrl" in data) || (data.accountTradeUrl is string && (data.accountTradeUrl == "" || data.accountTradeUrl.matches("^https://steamcommunity\\.com/tradeoffer/new/\\?(partner=[0-9]+&token=[A-Za-z0-9_-]+|token=[A-Za-z0-9_-]+&partner=[0-9]+)$"))))
+        // v2.8.28：租的帳號的名稱、頭像（歡迎視窗用）和交易限制到什麼時候（租戶商店顯示、暫停交易），都從名冊同步
+        && (!("accountName" in data) || (data.accountName is string && data.accountName.size() <= 100))
+        && (!("accountAvatar" in data) || (data.accountAvatar is string && data.accountAvatar.size() <= 300))
+        && (!("accountTradeLockUntil" in data) || (data.accountTradeLockUntil is int && data.accountTradeLockUntil >= 0))
         && data.createdAt is int && data.updatedAt is int;
     }
 
@@ -562,7 +598,7 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(["steamName", "steamId", "note", "createdAt", "updatedAt",
           "refreshRequestedAt", "checkedRequest", "avatar", "privacy", "vacBanned", "memberSince", "memberSinceMs",
-          "profileError", "profileCheckedAt", "tradeUrl"])
+          "profileError", "profileCheckedAt", "tradeUrl", "tradeLockUntil"])
         && request.resource.data.keys().hasAll(["steamId", "note", "createdAt", "updatedAt"])
         && (!("steamName" in request.resource.data) || (request.resource.data.steamName is string && request.resource.data.steamName.size() <= 100))
         && request.resource.data.steamId is string && request.resource.data.steamId.matches("^[0-9]{17}$")
@@ -570,6 +606,8 @@ service cloud.firestore {
         // v2.8.1：這個帳號的 Steam 交易連結（租戶出貨、讀物品欄用）
         && (!("tradeUrl" in request.resource.data) || (request.resource.data.tradeUrl is string
           && (request.resource.data.tradeUrl == "" || request.resource.data.tradeUrl.matches("^https://steamcommunity\\.com/tradeoffer/new/\\?(partner=[0-9]+&token=[A-Za-z0-9_-]+|token=[A-Za-z0-9_-]+&partner=[0-9]+)$"))))
+        // v2.8.28：Steam 交易限制到什麼時候（毫秒，0＝沒有）。到之前小助理不跟這個帳號交易
+        && (!("tradeLockUntil" in request.resource.data) || (request.resource.data.tradeLockUntil is int && request.resource.data.tradeLockUntil >= 0))
         && (!("refreshRequestedAt" in request.resource.data) || request.resource.data.refreshRequestedAt is int)
         && (!("avatar" in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 300))
         && request.resource.data.createdAt is int && request.resource.data.updatedAt is int;
@@ -678,7 +716,17 @@ service cloud.firestore {
     // 送過的點數（v1.5）：準時繳費 {uid}_{YYYY-MM}、首次租借 {uid}_welcome、VIP 每月贈點 {uid}_{YYYY-MM}_vip（v2.4）。
     // 只能新增，連管理員都不能改或刪，用來保證同一期、同一位租戶不會重複送。
     match /pointRewards/{rewardId} {
-      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      // v2.8.28：自己的首次租借紀錄還沒建立時也能讀（歡迎視窗要知道領過了沒）
+      allow read: if isAdmin() || (request.auth != null && (resource == null ? rewardId == request.auth.uid + "_welcome" : resource.data.uid == request.auth.uid));
+      // v2.8.28：租戶自己在歡迎視窗領首次租借 20 點（只能一次，跟管理員手動送共用同一筆）
+      allow create: if request.auth != null && rewardId == request.auth.uid + "_welcome"
+        && request.resource.data.keys().hasOnly(["uid", "kind", "month", "amount", "createdAt"])
+        && request.resource.data.keys().hasAll(["uid", "kind", "month", "amount", "createdAt"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind == "welcome" && request.resource.data.month == ""
+        && request.resource.data.amount == 20
+        && request.resource.data.createdAt is int
+        && welcomeClaimOk();
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(["uid", "kind", "month", "amount", "createdAt"])
         && request.resource.data.keys().hasAll(["uid", "kind", "month", "amount", "createdAt"])
@@ -690,6 +738,15 @@ service cloud.firestore {
               && rewardId == request.resource.data.uid + "_welcome")
           || (request.resource.data.kind == "vip" && validMonth(request.resource.data.month)
               && rewardId == request.resource.data.uid + "_" + request.resource.data.month + "_vip"));
+      allow update, delete: if false;
+    }
+
+    // v2.8.28 歡迎視窗看過了沒（每位使用者一筆，按「完成」後就不再跳）
+    match /welcomeSeen/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["seenAt"])
+        && request.resource.data.seenAt is int;
       allow update, delete: if false;
     }
 

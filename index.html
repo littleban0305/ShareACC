@@ -19,12 +19,12 @@
     <link rel="stylesheet" href="shop.css?v=11">
     <link rel="stylesheet" href="rules.css?v=2">
     <link rel="stylesheet" href="mobile.css?v=5">
-    <link rel="stylesheet" href="ui.css?v=17">
+    <link rel="stylesheet" href="ui.css?v=18">
     <link rel="stylesheet" href="site.css?v=1">
     <link rel="stylesheet" href="plans.css?v=3">
-    <link rel="stylesheet" href="modal.css?v=1">
+    <link rel="stylesheet" href="modal.css?v=2">
     <link rel="stylesheet" href="brand-anim.css?v=3">
-    <script src="content.js?v=115" defer></script>
+    <script src="content.js?v=116" defer></script>
     <script src="modal.js?v=1" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -34,18 +34,19 @@
     <script src="auth.js?v=36" defer></script>
     <script src="pricing.js?v=1" defer></script>
     <script src="admin.js?v=26" defer></script>
-    <script src="orders.js?v=24" defer></script>
-    <script src="sellback.js?v=5" defer></script>
+    <script src="orders.js?v=25" defer></script>
+    <script src="sellback.js?v=6" defer></script>
     <script src="wallet.js?v=7" defer></script>
-    <script src="bills.js?v=12" defer></script>
+    <script src="bills.js?v=13" defer></script>
     <script src="rules.js?v=3" defer></script>
     <script src="watch.js?v=6" defer></script>
     <script src="tenants.js?v=5" defer></script>
     <script src="rules-admin.js?v=6" defer></script>
-    <script src="rental-accounts.js?v=5" defer></script>
-    <script src="tenant-gate.js?v=1" defer></script>
-    <script src="locks.js?v=5" defer></script>
+    <script src="rental-accounts.js?v=6" defer></script>
+    <script src="tenant-gate.js?v=2" defer></script>
+    <script src="locks.js?v=6" defer></script>
     <script src="rental-apply.js?v=2" defer></script>
+    <script src="welcome.js?v=1" defer></script>
     <script src="users.js?v=1" defer></script>
     <script src="site-settings.js?v=1" defer></script>
     <script src="brand-anim.js?v=3" defer></script>
@@ -124,6 +125,7 @@
           <label class="search-box"><img src="assets/icon_new/search_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true"><input id="search" type="search" data-copy-placeholder="shop.searchPlaceholder" data-copy-aria="shop.searchAria"><span class="search-shortcut">⌕</span></label>
           <button class="shop-filter-open" id="shop-filter-open" type="button" aria-haspopup="dialog" aria-controls="filter-modal"><svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M427-120v-225h60v83h353v60H487v82h-60Zm-307-82v-60h247v60H120Zm187-166v-82H120v-60h187v-84h60v226h-60Zm120-82v-60h413v60H427Zm166-165v-225h60v82h187v60H653v83h-60Zm-473-83v-60h413v60H120Z" fill="currentColor"/></svg><span data-copy="shop.filterButton"></span><span class="shop-filter-count" id="shop-filter-count" hidden>0</span></button>
         </div>
+        <p class="trade-lock-banner" data-trade-lock role="status" hidden></p>
         <div class="product-grid" id="product-grid" aria-live="polite"></div>
         <div class="empty-state" id="empty-state" hidden data-copy="shop.empty"></div>
         <div class="catalog-foot"><span><span data-copy="shop.countPrefix"></span> <strong id="product-total">0</strong> <span data-copy="shop.countSuffix"></span></span></div>
@@ -549,6 +551,7 @@
                   <label class="admin-field"><span class="admin-field-label" data-copy="accounts.fieldId"></span><input id="account-steamid" type="text" inputmode="numeric" maxlength="17" autocomplete="off" spellcheck="false"></label>
                   <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="accounts.fieldNote"></span><input id="account-note" type="text" maxlength="100" autocomplete="off"></label>
                   <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="accounts.fieldTradeUrl"></span><input id="account-trade-url" type="url" maxlength="200" autocomplete="off" spellcheck="false" data-copy-placeholder="profile.tradeUrlPlaceholder"></label>
+                  <label class="admin-field"><span class="admin-field-label" data-copy="accounts.fieldTradeLock"></span><input id="account-trade-lock" type="datetime-local" step="60"></label>
                 </div>
                 <p class="account-sub" data-copy="accounts.noPassword"></p>
                 <div class="account-form-footer">
@@ -728,6 +731,21 @@
         <button class="admin-primary-button" id="notify-prompt-allow" type="button" data-copy="notifications.promptAllow"></button>
         <button class="admin-ghost-button" id="notify-prompt-later" type="button" data-copy="notifications.promptLater"></button>
       </div>
+    </div>
+    <div class="modal-backdrop ui-modal-backdrop welcome-backdrop" id="welcome-modal" hidden>
+      <section class="welcome-modal ui-modal ui-modal--sm" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+        <div class="ui-modal-body welcome-body">
+          <h2 class="welcome-title" id="welcome-title" data-copy="welcome.title"></h2>
+          <div class="welcome-account">
+            <span class="welcome-avatar" id="welcome-avatar"></span>
+            <strong class="welcome-name" id="welcome-name"></strong>
+          </div>
+          <p class="welcome-note" data-copy="welcome.passwordNote"></p>
+          <button class="admin-primary-button welcome-claim" id="welcome-claim" type="button"></button>
+          <p class="welcome-status" id="welcome-status" role="status" aria-live="polite"></p>
+          <button class="admin-ghost-button welcome-done" id="welcome-done" type="button" data-copy="welcome.done"></button>
+        </div>
+      </section>
     </div>
     <div class="modal-backdrop login-modal-backdrop ui-modal-backdrop" id="login-modal" hidden>
       <section class="login-modal ui-modal ui-modal--sm" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">

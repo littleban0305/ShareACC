@@ -7,6 +7,7 @@
   const $ = (selector) => document.querySelector(selector);
   const NOTICE_MS = 6000;
   let noticeTimer = 0;
+  let lockTimer = 0;
 
   // ok：可以用；guest：沒登入；loading：還在讀租借資料；setup：是租戶但管理員還沒設定好帳號；none：不是租戶
   function status() {
@@ -16,6 +17,20 @@
     if (!rental) return "loading";
     if (rental.tenant) return "ok";
     return window.eloBills?.isTenant?.() ? "setup" : "none";
+  }
+
+  // v2.8.28：租的帳號被 Steam 限制交易到什麼時候（管理員在名冊填「交易限制到」，locks.js 同步）。沒有或已過＝0
+  function tradeLockUntil() {
+    if (window.eloIsAdmin) return 0;
+    const until = Number(window.eloBills?.rentalAccount?.()?.tradeLockUntil) || 0;
+    return until > Date.now() ? until : 0;
+  }
+
+  // 台灣時間「M 月 D 日 HH:MM」
+  function lockText(ms) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
+    return `${parts.month} 月 ${parts.day} 日 ${parts.hour}:${parts.minute}`;
   }
 
   function allowed() {
@@ -62,6 +77,21 @@
     noticeText.textContent = text(messageKey(current));
     noticeButton.textContent = text("tenantGate.go");
     noticeButton.hidden = current === "loading" || current === "setup";
+    notice.dataset.kind = "";
+    notice.hidden = false;
+    window.clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(hideNotice, NOTICE_MS);
+    return false;
+  }
+
+  // v2.8.28：要跟租借帳號交易的動作（下單出貨、賣回、皮膚儲值）：先確認是租戶，再確認帳號沒有被 Steam 限制交易
+  function tradeCheck() {
+    if (!check()) return false;
+    const until = tradeLockUntil();
+    if (!until) return true;
+    noticeText.textContent = text("tenantGate.tradeLocked", { time: lockText(until) });
+    noticeButton.hidden = true;
+    notice.dataset.kind = "lock";
     notice.hidden = false;
     window.clearTimeout(noticeTimer);
     noticeTimer = window.setTimeout(hideNotice, NOTICE_MS);
@@ -80,13 +110,21 @@
       const button = element.querySelector("[data-tenant-gate-go]");
       if (button) button.hidden = current === "loading" || current === "setup";
     });
-    if (ok) hideNotice();
+    if (ok && notice.dataset.kind !== "lock") hideNotice();
+    // 交易限制的一行提示（商店上方），時間到自動消失
+    const until = ok ? tradeLockUntil() : 0;
+    document.querySelectorAll("[data-trade-lock]").forEach((element) => {
+      element.hidden = !until;
+      element.textContent = until ? text("tenantGate.tradeLocked", { time: lockText(until) }) : "";
+    });
+    window.clearTimeout(lockTimer);
+    if (until) lockTimer = window.setTimeout(render, Math.min(until - Date.now() + 1000, 6 * 60 * 60 * 1000));
   }
 
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-tenant-gate-go]")) goRental();
   });
   ["eloauthchange", "elomyrentalchange", "elorentalstatus"].forEach((name) => window.addEventListener(name, render));
-  window.eloTenantGate = { allowed, check, status, render };
+  window.eloTenantGate = { allowed, check, tradeCheck, tradeLockUntil, lockText, status, render };
   render();
 })();

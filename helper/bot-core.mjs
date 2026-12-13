@@ -46,6 +46,16 @@ export const RETRY_DELAYS_MS = [60 * 1000, 3 * 60 * 1000, 10 * 60 * 1000];
 export function isTemporary(error) {
   return isRateLimit(error) || Boolean(error?.temporary);
 }
+// v2.8.28：管理員在租借帳號名冊填了「交易限制到」（tradeLockUntil，毫秒），時間到之前不跟這個帳號交易。
+// 每 10 分鐘再看一次（管理員提早清掉日期就早點恢復），時間到了自動送出
+export const TRADE_LOCK_RECHECK_MS = 10 * 60 * 1000;
+
+export function lockTimeText(ms) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
+  return `${parts.month} 月 ${parts.day} 日 ${parts.hour}:${parts.minute}`;
+}
+
 export const TRADE_HOLD_MS = 7 * 24 * 60 * 60 * 1000; // CS2 交易保護：收到 7 天後才能再交易
 
 const TRADE_URL = /^https:\/\/steamcommunity\.com\/tradeoffer\/new\/?\?/;
@@ -305,6 +315,24 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     }
   }
 
+  // v2.8.28：租借帳號的交易限制到什麼時候（名冊沒填或已過就是 0）
+  async function tradeLockUntil(partner) {
+    if (!/^\d{17}$/.test(String(partner || ""))) return 0;
+    const snapshot = await db.collection("rentalAccounts").where("steamId", "==", String(partner)).get();
+    const until = Math.max(0, ...snapshot.docs.map((document) => Number(document.data().tradeLockUntil) || 0));
+    return until > now() ? until : 0;
+  }
+
+  // 交易限制還沒到：不碰 Steam、不算失敗、不扣點數，維持處理中，時間到（或最多 10 分鐘後再看一次）自動接著送
+  async function waitForLock(reference, bot, until, label) {
+    const time = now();
+    const retryAt = Math.min(until, time + TRADE_LOCK_RECHECK_MS);
+    const next = { ...bot, state: "retry", retryAt, lockedUntil: until, message: `租借帳號交易限制到 ${lockTimeText(until)}，到時小助理會自動送出`, updatedAt: time };
+    await reference.update({ bot: next });
+    if (Number(bot.lockedUntil) !== until) log(`${label} 等租借帳號交易限制（到 ${lockTimeText(until)}）`);
+    return next;
+  }
+
   // Steam 限流：等 1、3、10 分鐘各再試一次，都不行才交給管理員
   async function retryOrderLater(id, order, attempts, error) {
     if (attempts >= retryDelays.length) {
@@ -339,7 +367,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       }
       const attempts = order.bot?.state === "retry" ? Number(order.bot.attempts) || 0 : 0;
       tx.update(reference, { status: "processing", botRequested: true, bot: { state: "sending", attempts, message: "", updatedAt: time }, updatedAt: time });
-      return { order, listings, attempts };
+      return { order, listings, attempts, lockedUntil: order.bot?.state === "retry" ? Number(order.bot.lockedUntil) || 0 : 0 };
     });
     if (!claim) return;
     const { order } = claim;
@@ -351,6 +379,20 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     open.set(id, { ...order, status: "processing", bot: { state: "sending" } });
     const attempts = claim.attempts || 0;
     const message = offerMessage(id, order);
+
+    // v2.8.28：租借帳號還在交易限制期間就先等，連 Steam 都不碰
+    let lockUntil = 0;
+    try {
+      lockUntil = await tradeLockUntil(partnerSteamId(order.tradeUrl));
+    } catch (error) {
+      log(`讀不到租借帳號的交易限制（訂單 ${shortId(id)}）：`, error.message);
+    }
+    if (lockUntil) {
+      const bot = await waitForLock(reference, { attempts, lockedUntil: claim.lockedUntil }, lockUntil, `訂單 ${shortId(id)}`);
+      open.set(id, { ...order, status: "processing", botRequested: true, bot });
+      considerOrder(id, open.get(id));
+      return;
+    }
 
     // 送之前先確認上一次（重試、或管理員按「重新交給小助理」）是不是其實已經送出了，絕不送兩次同樣的東西
     let result = null;
@@ -656,7 +698,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       const attempts = sell.bot?.state === "retry" ? Number(sell.bot.attempts) || 0 : 0;
       const bot = { state: "sending", attempts, name: String(item.name || "物品"), price, rate, refund: sellRefund(price, rate), message: "", updatedAt: time };
       tx.update(reference, { status: "processing", bot, updatedAt: time });
-      return { sell: { ...sell, status: "processing", bot }, order, target: { assetId: String(delivered?.assetId || ""), marketHashName } };
+      return { lockedUntil: sell.bot?.state === "retry" ? Number(sell.bot.lockedUntil) || 0 : 0, sell: { ...sell, status: "processing", bot }, order, target: { assetId: String(delivered?.assetId || ""), marketHashName } };
     });
     if (!claim) return;
     const { sell } = claim;
@@ -686,6 +728,19 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     const attempts = Number(sell.bot.attempts) || 0;
     const offerText = `ShareACC ${sellLabel({ id })}：${sell.bot.name}`;
     const partner = partnerSteamId(claim.order.tradeUrl);
+    // v2.8.28：租借帳號還在交易限制期間就先等
+    let lockUntil = 0;
+    try {
+      lockUntil = await tradeLockUntil(partner);
+    } catch (error) {
+      log(`讀不到租借帳號的交易限制（${sellLabel({ id })}）：`, error.message);
+    }
+    if (lockUntil) {
+      const bot = await waitForLock(reference, { ...sell.bot, lockedUntil: claim.lockedUntil }, lockUntil, sellLabel({ id }));
+      sells.set(id, { ...sell, bot });
+      considerSell(id, sells.get(id));
+      return;
+    }
     let assetId = claim.target.assetId;
     let result = null;
     if (steam.findSentOffer) {
@@ -733,7 +788,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       try {
         result = await steam.sendOffer({ tradeUrl: claim.order.tradeUrl, give: [], receive: [assetId], message: offerText });
       } catch (error) {
-        if (error.partnerRestricted) await cancelSell(id, sell, "failed", `租借帳號現在不能交易，賣回送不出去。Steam 說：「${error.steamMessage || ""}」（常見原因：手機驗證器開不到 15 天、最近改密碼或換裝置登入）`, { notifyAdmin: true });
+        if (error.partnerRestricted) await cancelSell(id, sell, "failed", `租借帳號現在不能交易，賣回送不出去。Steam 說：「${error.steamMessage || ""}」（常見原因：手機驗證器開不到 15 天、最近改密碼或換裝置登入）。請到「管理 → 租借帳號」幫這個帳號填「交易限制到」`, { notifyAdmin: true });
         else if (!error.userFault && isTemporary(error)) await retrySellLater(id, sell, attempts, error);
         else await cancelSell(id, sell, "failed", `送出交易報價失敗：${error.message}`, { notifyAdmin: !error.userFault });
         return;

@@ -200,6 +200,17 @@
     }
   }
 
+  // v2.8.28「交易限制到」：輸入框是台灣時間（datetime-local），存成毫秒；空白＝沒有限制
+  const TAIPEI_MS = 8 * 60 * 60 * 1000;
+  function lockToInput(ms) {
+    return ms > 0 ? new Date(ms + TAIPEI_MS).toISOString().slice(0, 16) : "";
+  }
+  function lockFromInput(value) {
+    if (!value) return 0;
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return NaN;
+    return Date.parse(`${value.slice(0, 16)}:00+08:00`);
+  }
+
   function setFormStatus(key, kind, values) {
     const status = $("#account-form-status");
     status.textContent = key ? text(key, values) : "";
@@ -250,6 +261,7 @@
     if (account.privacy && account.privacy !== "public") alerts.push(["error", text("accounts.notPublic")]);
     if (account.vacBanned === true) alerts.push(["error", text("accounts.vacBanned")]);
     if (!account.tradeUrl) alerts.push(["error", text("accounts.noTradeUrl")]);
+    if (Number(account.tradeLockUntil) > Date.now()) alerts.push(["error", text("accounts.tradeLocked", { time: window.eloTenantGate?.lockText?.(account.tradeLockUntil) || new Date(account.tradeLockUntil).toLocaleString("zh-TW") })]);
     if (pending(account)) alerts.push(["info", text(helperOnline() ? "accounts.reading" : "accounts.readingOffline")]);
     else if (account.profileError) alerts.push(["error", text("accounts.readError", { message: account.profileError })]);
     else if (account.profileCheckedAt) alerts.push(["info", text("accounts.checkedAt", { time: formatTime(account.profileCheckedAt), vac: account.vacBanned === false ? text("accounts.vacClean") : "" })]);
@@ -286,7 +298,9 @@
     const steamId = $("#account-steamid").value.trim();
     const note = $("#account-note").value.trim();
     const tradeUrl = $("#account-trade-url").value.trim();
+    const tradeLockUntil = lockFromInput($("#account-trade-lock").value);
     if (!STEAM_ID.test(steamId)) return setFormStatus("accounts.errorId", "error");
+    if (!Number.isFinite(tradeLockUntil)) return setFormStatus("accounts.errorTradeLock", "error");
     if (tradeUrl && !tradeUrlSteamId(tradeUrl)) return setFormStatus("accounts.errorTradeUrl", "error");
     if (tradeUrl && tradeUrlSteamId(tradeUrl) !== steamId) return setFormStatus("accounts.errorTradeUrlOther", "error");
     if (accounts.some((account) => account.steamId === steamId && account.id !== editingId)) return setFormStatus("accounts.errorDuplicate", "error");
@@ -296,7 +310,7 @@
     try {
       const now = Date.now();
       const old = editingId ? get(editingId) : null;
-      const data = { steamId, note: note.slice(0, 100), tradeUrl, updatedAt: now };
+      const data = { steamId, note: note.slice(0, 100), tradeUrl, tradeLockUntil, updatedAt: now };
       // 新帳號、或換了 SteamID64：清掉舊的讀取結果，請小助理讀
       if (!old || old.steamId !== steamId) {
         Object.assign(data, { steamName: "", avatar: "", profileError: "", refreshRequestedAt: now });
@@ -328,6 +342,7 @@
       $("#account-steamid").value = account.steamId;
       $("#account-note").value = account.note || "";
       $("#account-trade-url").value = account.tradeUrl || "";
+      $("#account-trade-lock").value = lockToInput(Number(account.tradeLockUntil) || 0);
       // 有人租著的帳號不能改 SteamID64（要改就先換帳號或結束租借），不然偵測會對不上
       $("#account-steamid").readOnly = Boolean(rentals().some((rental) => rental.accountId === account.id));
       $("#account-form-title").textContent = text("accounts.editTitle", { name: nameOf(account) });

@@ -192,7 +192,8 @@
     if (!row || !currentUser || !db()) return;
     const action = target.dataset.sellbackAction;
     // v2.8.5：賣回（含重試）要開始租借帳號後才能用；取消不用
-    if (action !== "cancel" && window.eloTenantGate && !window.eloTenantGate.check()) return;
+    // v2.8.28：租的帳號被 Steam 限制交易時，賣回、皮膚儲值先暫停
+    if (action !== "cancel" && window.eloTenantGate && !window.eloTenantGate.tradeCheck()) return;
     if (!armConfirm(target)) return;
     target.disabled = true;
     const reference = db().collection("sellBacks").doc(row.dataset.sellId);

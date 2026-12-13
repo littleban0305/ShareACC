@@ -148,8 +148,8 @@
   async function submitPurchase() {
     const status = $("#cart-status");
     if (!requireSignedIn(status)) return;
-    // v2.8.5：開始租借帳號後才能下單（Firestore 規則也會擋）
-    if (window.eloTenantGate && !window.eloTenantGate.check()) return;
+    // v2.8.5：開始租借帳號後才能下單（Firestore 規則也會擋）；v2.8.28：租的帳號被 Steam 限制交易時先暫停
+    if (window.eloTenantGate && !window.eloTenantGate.tradeCheck()) return;
     const entries = app().cartEntries();
     if (!entries.length) return;
     // v2.6.2：Firestore 規則一筆訂單最多檢查 10 種商品

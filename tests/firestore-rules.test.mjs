@@ -4,7 +4,7 @@
 // （firebase.json 要設定 firestore 模擬器 port 8085）
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where, writeBatch } from "firebase/firestore";
 
 const env = await initializeTestEnvironment({
   projectId: "demo-shareacc",
@@ -254,6 +254,52 @@ for (const category of ["smg", "shotgun", "machinegun", "agent", "sticker", "gra
 }
 await check("不認得的類別不行", false, () => setDoc(doc(admin(), "listings/N_bad"), newListing("weapons")));
 await check("管理員可以把舊類別換成新類別", true, () => updateDoc(doc(admin(), "listings/L1"), { category: "smg", updatedAt: now }));
+
+// ----- v2.8.28 歡迎視窗自己領首次租借點數、交易限制日期 -----
+// 一次寫三筆：送點紀錄、錢包 +20、明細（跟網站 welcome.js 一樣）
+const claim = (db, uid, { before = 50, amount = 20, balance, entryId, rewardAmount } = {}) => {
+  const batch = writeBatch(db);
+  const after = balance ?? before + amount;
+  batch.set(doc(db, `pointRewards/${uid}_welcome`), { uid, kind: "welcome", month: "", amount: rewardAmount ?? amount, createdAt: now });
+  batch.set(doc(db, `wallets/${uid}`), { balance: after, updatedAt: now });
+  batch.set(doc(db, `walletTransactions/${entryId || `${uid}_welcome`}`), { uid, amount, balanceAfter: after, type: "reward", refId: `${uid}_welcome`, note: "首次租借贈點", createdAt: now });
+  return batch.commit();
+};
+await seed();
+await check("租戶看得到自己還沒領的首次點數紀錄（不存在）", true, () => getDoc(doc(alice(), "pointRewards/alice_welcome")));
+await check("看不到別人的首次點數紀錄", false, () => getDoc(doc(alice(), "pointRewards/bob_welcome")));
+await check("不是租戶不能領首次點數", false, () => claim(bob(), "bob", { before: 70 }));
+await check("不能自己設成 +500", false, () => claim(alice(), "alice", { amount: 500 }));
+await check("紀錄寫 20 但錢包加 500 也不行", false, () => claim(alice(), "alice", { balance: 550 }));
+await check("只寫錢包不寫送點紀錄不行", false, () => setDoc(doc(alice(), "wallets/alice"), { balance: 70, updatedAt: now }));
+await check("明細的 id 要固定（不能多開一筆）", false, () => claim(alice(), "alice", { entryId: "random1" }));
+await check("租戶領首次 20 點", true, () => claim(alice(), "alice"));
+await check("領過不能再領", false, () => claim(alice(), "alice", { before: 70 }));
+await check("看得到自己的首次點數紀錄", true, () => getDoc(doc(alice(), "pointRewards/alice_welcome")));
+await seed(async (db) => {
+  await setDoc(doc(db, "pointRewards/alice_welcome"), { uid: "alice", kind: "welcome", month: "", amount: 20, createdAt: now });
+});
+await check("管理員手動送過，租戶就不能再自己領", false, () => claim(alice(), "alice"));
+await seed();
+await check("租戶自己領過，管理員也不能再送", true, () => claim(alice(), "alice"));
+await check("（接上）管理員再送首次點數會被擋", false, () => setDoc(doc(admin(), "pointRewards/alice_welcome"), { uid: "alice", kind: "welcome", month: "", amount: 20, createdAt: now }));
+await seed(async (db) => {
+  await setDoc(doc(db, "disabledUsers/alice"), { reason: "x", disabledAt: now });
+});
+await check("被撤銷不能領首次點數", false, () => claim(alice(), "alice"));
+await seed(async (db) => {
+  await setDoc(doc(db, "siteSettings/site"), { maintenance: true });
+});
+await check("維護中不能領首次點數", false, () => claim(alice(), "alice"));
+await seed();
+await check("可以記歡迎視窗看過了", true, () => setDoc(doc(alice(), "welcomeSeen/alice"), { seenAt: now }));
+await check("看過的紀錄不能改回沒看過", false, () => deleteDoc(doc(alice(), "welcomeSeen/alice")));
+await check("不能替別人記看過", false, () => setDoc(doc(alice(), "welcomeSeen/bob"), { seenAt: now }));
+await check("看過紀錄不能塞其他欄位", false, () => setDoc(doc(bob(), "welcomeSeen/bob"), { seenAt: now, points: 99 }));
+await check("管理員可以在名冊填交易限制到", true, () => setDoc(doc(admin(), "rentalAccounts/acc9"), { steamId: "76561198591653291", note: "", tradeLockUntil: now + 86400000, createdAt: now, updatedAt: now }));
+await check("交易限制要是數字", false, () => setDoc(doc(admin(), "rentalAccounts/acc8"), { steamId: "76561198591653291", note: "", tradeLockUntil: "明天", createdAt: now, updatedAt: now }));
+await check("管理員可以把帳號名稱、頭像、交易限制同步到租約", true, () => setDoc(doc(admin(), "rentals/carol"), { uid: "carol", name: "C", startMonth: "2026-12", firstBillMonth: "2027-01", endMonth: "", rent: 100, sentNotices: [], accountId: "acc3", accountSteamId: "76561198591653291", accountTradeUrl: RENT_URL, accountName: "Don't attack me", accountAvatar: "https://avatars.steamstatic.com/x.jpg", accountTradeLockUntil: now + 86400000, createdAt: now, updatedAt: now }));
+await check("租戶不能自己清掉交易限制", false, () => updateDoc(doc(alice(), "rentals/alice"), { accountTradeLockUntil: 0, updatedAt: now }));
 
 await env.cleanup();
 for (const r of results) console.log(r.join(" | "));

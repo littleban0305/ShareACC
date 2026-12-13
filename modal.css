@@ -282,3 +282,79 @@ body.ui-modal-open .toast { z-index: 85 !important; }
   .ui-modal-ghost:not(#_),
   .ui-modal-ghost .ui-modal:not(#_) { animation: none !important; }
 }
+
+/* ---------- v2.8.28 歡迎視窗（租借申請通過後跳一次） ---------- */
+.welcome-body:not(#_) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 28px 24px 24px !important;
+  text-align: center;
+}
+.welcome-title:not(#_) {
+  margin: 0 !important;
+  color: #eef3f4 !important;
+  font-size: 34px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0 !important;
+}
+.welcome-account {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.welcome-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  overflow: hidden;
+  color: #0b1316;
+  font-size: 34px;
+  font-weight: 800;
+  background: #50dbc5;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #10171e, 0 0 0 5px rgba(80, 219, 197, .55);
+}
+.welcome-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.welcome-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: #eef3f4;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-note:not(#_) {
+  width: 100%;
+  margin: 0 !important;
+  padding: 10px 12px;
+  color: #c6d0d4;
+  font-size: 15px;
+  line-height: 1.6;
+  background: #162127;
+  border: 1px solid #25343c;
+  border-radius: 12px;
+}
+.welcome-claim:not(#_),
+.welcome-done:not(#_) { width: 100% !important; min-height: 44px !important; }
+.welcome-claim.is-claimed:not(#_) { opacity: .6; cursor: default; }
+.welcome-status:not(#_) { min-height: 0; margin: -4px 0 0 !important; color: #9fb0b6; font-size: 14px; }
+.welcome-status:empty { display: none; }
+.welcome-status[data-kind="success"] { color: #50dbc5; }
+.welcome-status[data-kind="error"] { color: #ff8a8a; }
+@media (max-width: 480px) {
+  .welcome-backdrop.ui-modal-backdrop:not(#_) { padding: 16px !important; }
+}

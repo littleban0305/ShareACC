@@ -587,8 +587,14 @@
         if (!ended && item.accountId && !account) continue;
         const steamId = account?.steamId || "";
         const tradeUrl = steamId ? String(account.tradeUrl || "") : "";
-        if ((item.accountSteamId || "") === steamId && (item.accountTradeUrl || "") === tradeUrl) continue;
-        await db().collection("rentals").doc(item.uid).update({ accountSteamId: steamId, accountTradeUrl: tradeUrl, updatedAt: Date.now() });
+        // v2.8.28：也同步帳號名稱、頭像（歡迎視窗）和交易限制到什麼時候
+        const name = steamId ? String(account.steamName || "").slice(0, 100) : "";
+        const avatar = steamId && /^https:\/\//.test(account.avatar || "") ? String(account.avatar).slice(0, 300) : "";
+        const lockUntil = steamId ? Math.max(0, Math.round(Number(account.tradeLockUntil) || 0)) : 0;
+        if ((item.accountSteamId || "") === steamId && (item.accountTradeUrl || "") === tradeUrl
+          && (item.accountName || "") === name && (item.accountAvatar || "") === avatar
+          && (Number(item.accountTradeLockUntil) || 0) === lockUntil) continue;
+        await db().collection("rentals").doc(item.uid).update({ accountSteamId: steamId, accountTradeUrl: tradeUrl, accountName: name, accountAvatar: avatar, accountTradeLockUntil: lockUntil, updatedAt: Date.now() });
       }
     } catch (error) {
       console.warn("Sync rental account failed:", error);

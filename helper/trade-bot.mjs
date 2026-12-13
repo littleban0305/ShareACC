@@ -106,7 +106,7 @@ export function tradeErrorText(html) {
 
 // 對方帳號現在不能交易：不重試（再試也一樣），交給管理員，訊息講清楚
 export function partnerError(steamMessage) {
-  return Object.assign(new Error(`租借帳號現在不能交易，Steam 說：「${steamMessage}」。常見原因是 Steam 手機驗證器開不到 15 天、最近改過密碼或換裝置登入。等限制解除（可以用主帳號在 Steam App 手動發一次交易給租借帳號試試看），再按「重新交給小助理」；或直接取消這筆訂單，還沒扣點數`), { partnerRestricted: true, steamMessage });
+  return Object.assign(new Error(`租借帳號現在不能交易，Steam 說：「${steamMessage}」。常見原因是 Steam 手機驗證器開不到 15 天、最近改過密碼或換裝置登入。請到「管理 → 租借帳號」幫這個帳號填「交易限制到」（Steam 有寫可以交易的日期），再按「重新交給小助理」，小助理會等到那時候自動送出；或直接取消這筆訂單，還沒扣點數`), { partnerRestricted: true, steamMessage });
 }
 
 function explainSendError(error) {

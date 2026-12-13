@@ -1060,10 +1060,18 @@
   // v2.8.1：租戶現在租的帳號（管理員在名冊填的 SteamID64 和交易連結，locks.js 同步到 rentals/{uid}；租約結束會清空）。
   // 物品欄、商店出貨都用這個，不用租戶自己填的交易連結。還在讀＝null。
   function rentalAccount() {
-    if (!window.eloAuthUser) return { tenant: false, steamId: "", tradeUrl: "" };
+    if (!window.eloAuthUser) return { tenant: false, steamId: "", tradeUrl: "", name: "", avatar: "", tradeLockUntil: 0 };
     if (!currentUser || currentUser.uid !== window.eloAuthUser.uid || !myRentalLoaded) return null;
     const steamId = /^\d{17}$/.test(myRental?.accountSteamId || "") ? myRental.accountSteamId : "";
-    return { tenant: Boolean(steamId), steamId, tradeUrl: steamId ? String(myRental.accountTradeUrl || "") : "" };
+    // v2.8.28：帳號名稱、頭像（歡迎視窗用）、交易限制到什麼時候（locks.js 從名冊同步）
+    return {
+      tenant: Boolean(steamId),
+      steamId,
+      tradeUrl: steamId ? String(myRental.accountTradeUrl || "") : "",
+      name: steamId ? String(myRental.accountName || "") : "",
+      avatar: steamId && /^https:\/\//.test(myRental.accountAvatar || "") ? myRental.accountAvatar : "",
+      tradeLockUntil: steamId ? Number(myRental.accountTradeLockUntil) || 0 : 0
+    };
   }
 
   let lastStatus;
