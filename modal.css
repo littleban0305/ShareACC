@@ -549,3 +549,22 @@ body.ui-modal-open .toast { z-index: 85 !important; }
   #item-modal-actions:not(#_) { display: grid; grid-auto-flow: row; }
   #item-modal-actions > button:not(#_) { width: 100%; }
 }
+
+/* v2.8.53 全站「現在不能按」的按鈕統一成同一種灰色（跟規則視窗的「繼續」一樣） */
+:is(.admin-primary-button, .admin-ghost-button, .admin-secondary-button, .admin-faq-delete, .admin-icon-button,
+    .checkout-button, .add-button, .card-action, .plan-card-button, .auth-submit, .google-auth-button,
+    .steam-auth-button, .avatar-upload-button, .admin-toggle-button, .admin-verify-button, .login-method-button,
+    .sellback-actions button, .rules-admin-actions button, .plan-block button):disabled:not(#_):not(#_) {
+  color: #7d8c92 !important;
+  background: #26333a !important;
+  border-color: #26333a !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+  cursor: not-allowed !important;
+}
+:is(.admin-primary-button, .admin-ghost-button, .admin-secondary-button, .admin-faq-delete, .checkout-button,
+    .add-button, .card-action, .plan-card-button, .auth-submit, .login-method-button):disabled:not(#_):not(#_) :is(img, svg) {
+  opacity: .5;
+}

@@ -4,8 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#090d12">
-    <meta name="description" data-copy-content="meta.description">
-    <title data-copy="meta.title"></title>
+    <meta name="description" content="同學專屬的 CS2 Premier 帳號月租與點數商店" data-copy-content="meta.description">
+    <title data-copy="meta.title">ShareACC | CS2 Premier 帳號月租</title>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="ShareACC">
+    <meta property="og:title" content="ShareACC">
+    <meta property="og:description" content="CS2 帳號租借與點數商店">
+    <meta property="og:url" content="https://littleban0305.github.io/ShareACC/">
+    <meta property="og:image" content="https://littleban0305.github.io/ShareACC/assets/share.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:locale" content="zh_TW">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="ShareACC">
+    <meta name="twitter:description" content="CS2 帳號租借與點數商店">
+    <meta name="twitter:image" content="https://littleban0305.github.io/ShareACC/assets/share.png">
     <link rel="icon" type="image/png" href="assets/logo/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,9 +35,9 @@
     <link rel="stylesheet" href="ui.css?v=19">
     <link rel="stylesheet" href="site.css?v=3">
     <link rel="stylesheet" href="plans.css?v=3">
-    <link rel="stylesheet" href="modal.css?v=7">
+    <link rel="stylesheet" href="modal.css?v=8">
     <link rel="stylesheet" href="brand-anim.css?v=3">
-    <script src="content.js?v=140" defer></script>
+    <script src="content.js?v=141" defer></script>
     <script src="modal.js?v=3" defer></script>
     <script src="item-details.js?v=5" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -68,15 +81,15 @@
       </nav>
       <div class="header-actions header-utility-card">
         <a class="wallet-chip" id="wallet-chip" href="#wallet" data-copy-aria="wallet.chipAria" hidden>
-          <span class="wallet-chip-value"><span class="wallet-chip-amount" id="wallet-chip-amount">0</span><span class="wallet-chip-unit">點</span></span><span class="wallet-chip-plus" aria-hidden="true">+</span>
+          <span class="wallet-chip-value"><span class="wallet-chip-amount" id="wallet-chip-amount"></span><span class="wallet-chip-unit">點</span></span><span class="wallet-chip-plus" aria-hidden="true">+</span>
         </a>
         <button class="cart-button notification-button" id="open-notifications" type="button" data-copy-aria="nav.notificationsAria" aria-haspopup="dialog" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" fill="currentColor"/></svg>
-          <span class="cart-count" id="notification-count" hidden>0</span>
+          <span class="cart-count" id="notification-count" hidden></span>
         </button>
         <button class="cart-button" id="open-cart" type="button" data-copy-aria="nav.cartAria" hidden>
           <img src="assets/icon_new/shopping_cart_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true">
-          <span class="cart-count" id="cart-count">0</span>
+          <span class="cart-count" id="cart-count"></span>
         </button>
         <button class="account-button" id="profile-shortcut" type="button" data-copy-aria="nav.accountAria" data-copy="nav.account"></button>
       </div>
@@ -124,12 +137,12 @@
         <div class="section-heading page-heading">
           <div class="shop-title-row"><h1 data-copy="shop.title"></h1></div>
           <label class="search-box"><img src="assets/icon_new/search_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true"><input id="search" type="search" data-copy-placeholder="shop.searchPlaceholder" data-copy-aria="shop.searchAria"></label>
-          <button class="shop-filter-open" id="shop-filter-open" type="button" aria-haspopup="dialog" aria-controls="filter-modal"><svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M427-120v-225h60v83h353v60H487v82h-60Zm-307-82v-60h247v60H120Zm187-166v-82H120v-60h187v-84h60v226h-60Zm120-82v-60h413v60H427Zm166-165v-225h60v82h187v60H653v83h-60Zm-473-83v-60h413v60H120Z" fill="currentColor"/></svg><span data-copy="shop.filterButton"></span><span class="shop-filter-count" id="shop-filter-count" hidden>0</span></button>
+          <button class="shop-filter-open" id="shop-filter-open" type="button" aria-haspopup="dialog" aria-controls="filter-modal"><svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M427-120v-225h60v83h353v60H487v82h-60Zm-307-82v-60h247v60H120Zm187-166v-82H120v-60h187v-84h60v226h-60Zm120-82v-60h413v60H427Zm166-165v-225h60v82h187v60H653v83h-60Zm-473-83v-60h413v60H120Z" fill="currentColor"/></svg><span data-copy="shop.filterButton"></span><span class="shop-filter-count" id="shop-filter-count" hidden></span></button>
         </div>
         <p class="trade-lock-banner" data-trade-lock role="status" hidden></p>
         <div class="product-grid" id="product-grid" aria-live="polite"></div>
         <div class="empty-state" id="empty-state" hidden data-copy="shop.empty"></div>
-        <div class="catalog-foot"><span><span data-copy="shop.countPrefix"></span> <strong id="product-total">0</strong> <span data-copy="shop.countSuffix"></span></span></div>
+        <div class="catalog-foot"><span><span data-copy="shop.countPrefix"></span> <strong id="product-total"></strong> <span data-copy="shop.countSuffix"></span></span></div>
       </section>
 
       <section class="page-view section-wrap profile-page" id="page-profile" data-page-view="profile" hidden>
@@ -141,7 +154,7 @@
         <div class="account-layout profile-overview" id="profile-signed-in" hidden>
           <section class="account-card account-identity">
             <div class="account-avatar" id="profile-avatar" data-copy-aria="profile.avatarAria">
-              <span class="account-avatar-initial" id="profile-avatar-initial">E</span>
+              <span class="account-avatar-initial" id="profile-avatar-initial"></span>
               <img class="account-avatar-image" id="profile-avatar-image" alt="" hidden>
             </div>
             <input class="avatar-file-input" id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
@@ -165,18 +178,18 @@
             <a class="admin-primary-button profile-status-goto" href="#settings" data-copy="profile.gotoSettings"></a>
           </section>
           <section class="account-favorites profile-preview">
-            <div class="account-section-heading"><h2 data-copy="library.title"></h2><span id="preview-library-count">0</span><a class="preview-more" href="#library" data-copy="profile.viewAll"></a></div>
+            <div class="account-section-heading"><h2 data-copy="library.title"></h2><span id="preview-library-count"></span><a class="preview-more" href="#library" data-copy="profile.viewAll"></a></div>
             <p class="library-total" id="preview-library-total"></p>
             <div class="library-grid" id="preview-library-grid"></div>
             <p class="admin-empty" id="preview-library-empty" hidden></p>
           </section>
           <section class="account-favorites profile-preview">
-            <div class="account-section-heading"><h2 data-copy="orders.myOrders"></h2><span id="preview-orders-count">0</span><a class="preview-more" href="#orders" data-copy="profile.viewAll"></a></div>
+            <div class="account-section-heading"><h2 data-copy="orders.myOrders"></h2><span id="preview-orders-count"></span><a class="preview-more" href="#orders" data-copy="profile.viewAll"></a></div>
             <div class="order-list" id="preview-orders-list"></div>
             <p class="admin-empty" id="preview-orders-empty" data-copy="orders.empty" hidden></p>
           </section>
           <section class="account-favorites profile-preview">
-            <div class="account-section-heading"><h2 data-copy="profile.favoritesTitle"></h2><span id="preview-favorites-count">0</span><a class="preview-more" href="#favorites" data-copy="profile.viewAll"></a></div>
+            <div class="account-section-heading"><h2 data-copy="profile.favoritesTitle"></h2><span id="preview-favorites-count"></span><a class="preview-more" href="#favorites" data-copy="profile.viewAll"></a></div>
             <div class="product-grid" id="preview-favorites-grid" aria-live="polite"></div>
             <p class="admin-empty" id="preview-favorites-empty" data-copy="profile.favoritesEmpty" hidden></p>
           </section>
@@ -252,7 +265,7 @@
         </div>
         <div class="profile-subpage-body" data-auth-member hidden>
           <section class="account-favorites account-library" id="library-section">
-            <div class="account-section-heading"><h2 data-copy="library.title"></h2><span id="library-count">0</span></div>
+            <div class="account-section-heading"><h2 data-copy="library.title"></h2><span id="library-count"></span></div>
             <p class="library-total" id="library-total"></p>
             <div class="library-toolbar">
               <input class="trade-inv-search" id="library-search" type="search" data-copy-placeholder="library.search" data-copy-aria="library.search">
@@ -275,7 +288,7 @@
         </div>
         <div class="profile-subpage-body" data-auth-member hidden>
           <section class="account-favorites account-orders">
-            <div class="account-section-heading"><h2 data-copy="orders.myOrders"></h2><span id="profile-orders-count">0</span></div>
+            <div class="account-section-heading"><h2 data-copy="orders.myOrders"></h2><span id="profile-orders-count"></span></div>
             <div class="order-list" id="profile-orders-list"></div>
             <p class="admin-empty" id="profile-orders-empty" data-copy="orders.empty" hidden></p>
           </section>
@@ -290,7 +303,7 @@
         </div>
         <div class="profile-subpage-body" data-auth-member hidden>
           <section class="account-favorites">
-            <div class="account-section-heading"><h2 data-copy="profile.favoritesTitle"></h2><span id="profile-favorites-count">0</span></div>
+            <div class="account-section-heading"><h2 data-copy="profile.favoritesTitle"></h2><span id="profile-favorites-count"></span></div>
             <div class="product-grid" id="profile-favorites-grid" aria-live="polite"></div>
             <p class="admin-empty" id="profile-favorites-empty" data-copy="profile.favoritesEmpty" hidden></p>
           </section>
@@ -306,11 +319,11 @@
         <div class="wallet-layout" id="wallet-content" hidden>
           <section class="account-card wallet-balance-card">
             <span class="wallet-label" data-copy="wallet.balance"></span>
-            <strong class="wallet-balance"><span id="wallet-balance">0</span> <small>點</small></strong>
+            <strong class="wallet-balance"><span id="wallet-balance"></span> <small>點</small></strong>
             <span class="wallet-sub" id="wallet-balance-twd"></span>
             <div class="wallet-available">
-              <span><span data-copy="wallet.available"></span><strong><span id="wallet-available">0</span> 點</strong></span>
-              <span id="wallet-reserved-row"><span data-copy="wallet.reserved"></span><strong><span id="wallet-reserved">0</span> 點</strong></span>
+              <span><span data-copy="wallet.available"></span><strong><span id="wallet-available"></span> 點</strong></span>
+              <span id="wallet-reserved-row"><span data-copy="wallet.reserved"></span><strong><span id="wallet-reserved"></span> 點</strong></span>
             </div>
           </section>
           <section class="account-card tenant-gate-card" data-tenant-gate hidden>
@@ -381,7 +394,7 @@
         </div>
         <div class="bills-layout" id="bills-content" hidden>
           <section class="account-card bills-summary-card" id="bills-summary-card">
-            <strong class="bills-total bills-due-line"><span data-copy="bills.dueNow"></span> <span id="bills-total">0</span> <span data-copy="bills.currency"></span></strong>
+            <strong class="bills-total bills-due-line"><span data-copy="bills.dueNow"></span> <span id="bills-total"></span> <span data-copy="bills.currency"></span></strong>
             <span class="wallet-sub" id="bills-summary-sub"></span>
           </section>
           <section class="account-favorites">
@@ -460,7 +473,7 @@
         </div>
         <div class="admin-tabs" role="tablist" data-copy-aria="admin.tabsAria">
           <button class="admin-tab active" id="admin-tab-products" type="button" role="tab" aria-selected="true" aria-controls="admin-products-panel" data-admin-tab="products" data-copy="admin.tabProducts"></button>
-          <button class="admin-tab" id="admin-tab-tenants" type="button" role="tab" aria-selected="false" aria-controls="admin-tenants-panel" data-admin-tab="tenants"><span data-copy="tenants.tab"></span><span class="admin-tab-badge" id="admin-tenants-badge" hidden>0</span></button>
+          <button class="admin-tab" id="admin-tab-tenants" type="button" role="tab" aria-selected="false" aria-controls="admin-tenants-panel" data-admin-tab="tenants"><span data-copy="tenants.tab"></span><span class="admin-tab-badge" id="admin-tenants-badge" hidden></span></button>
           <button class="admin-tab" id="admin-tab-users" type="button" role="tab" aria-selected="false" aria-controls="admin-users-panel" data-admin-tab="users" data-copy="users.tab"></button>
           <button class="admin-tab" id="admin-tab-rules" type="button" role="tab" aria-selected="false" aria-controls="admin-rules-panel" data-admin-tab="rules" data-copy="rulesAdmin.tab"></button>
           <button class="admin-tab" id="admin-tab-settings" type="button" role="tab" aria-selected="false" aria-controls="admin-settings-panel" data-admin-tab="settings" data-copy="settingsAdmin.tab"></button>
@@ -871,7 +884,7 @@
         <header class="ui-modal-head"><h2 class="ui-modal-title" id="cart-title" data-copy="cart.title"></h2><button class="ui-modal-close" id="close-cart" type="button" data-copy-aria="cart.closeAria"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
         <div class="ui-modal-body"><div class="cart-items" id="cart-items"></div><div class="cart-empty" id="cart-empty" data-copy="cart.empty"></div>
         <p class="account-status cart-status" id="cart-status" role="status" aria-live="polite"></p></div>
-        <div class="cart-footer ui-modal-foot"><div class="cart-total"><span data-copy="cart.total"></span><strong><span id="cart-total">0</span><span class="currency-symbol" data-copy="product.currency"></span></strong></div><button class="checkout-button" id="checkout" type="button" data-copy="cart.checkout"></button></div>
+        <div class="cart-footer ui-modal-foot"><div class="cart-total"><span data-copy="cart.total"></span><strong><span id="cart-total"></span><span class="currency-symbol" data-copy="product.currency"></span></strong></div><button class="checkout-button" id="checkout" type="button" data-copy="cart.checkout"></button></div>
       </section>
     </div>
   </body>
