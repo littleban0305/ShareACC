@@ -22,9 +22,9 @@
     <link rel="stylesheet" href="ui.css?v=19">
     <link rel="stylesheet" href="site.css?v=3">
     <link rel="stylesheet" href="plans.css?v=3">
-    <link rel="stylesheet" href="modal.css?v=4">
+    <link rel="stylesheet" href="modal.css?v=5">
     <link rel="stylesheet" href="brand-anim.css?v=3">
-    <script src="content.js?v=134" defer></script>
+    <script src="content.js?v=135" defer></script>
     <script src="modal.js?v=2" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -851,8 +851,7 @@
         <header class="ui-modal-head"><h2 class="ui-modal-title" id="rules-agree-title" data-copy="modal.rulesTitle"></h2><button class="ui-modal-close" id="rules-agree-close" type="button" data-copy-aria="modal.close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
         <div class="ui-modal-body rules-agree-body">
           <div class="rules-agree-list" id="rules-agree-list"></div>
-          <fieldset class="rules-agree-choice">
-            <legend data-copy="modal.rulesHint"></legend>
+          <fieldset class="rules-agree-choice" data-copy-aria="modal.rulesTitle">
             <label class="rules-agree-option"><input type="radio" name="rules-agree" value="no" id="rules-agree-no" checked><span data-copy="modal.rulesDisagree"></span></label>
             <label class="rules-agree-option"><input type="radio" name="rules-agree" value="yes" id="rules-agree-yes"><span data-copy="modal.rulesAgree"></span></label>
           </fieldset>

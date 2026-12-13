@@ -484,15 +484,6 @@ body.ui-modal-open .toast { z-index: 85 !important; }
   border-top: 1px solid #22313a !important;
   min-width: 0 !important;
 }
-.rules-agree-choice legend:not(#_) {
-  grid-column: 1 / -1;
-  float: left;
-  width: 100%;
-  margin: 0 0 10px !important;
-  padding: 0 !important;
-  color: #9fb0b6 !important;
-  font-size: 14px !important;
-}
 .rules-agree-option:not(#_) {
   display: flex !important;
   align-items: center !important;
