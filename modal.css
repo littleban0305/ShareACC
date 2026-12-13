@@ -358,3 +358,112 @@ body.ui-modal-open .toast { z-index: 85 !important; }
 @media (max-width: 480px) {
   .welcome-backdrop.ui-modal-backdrop:not(#_) { padding: 16px !important; }
 }
+
+/* ---------- v2.8.31 購物車每一列重新排版（電腦、手機都一樣乾淨） ----------
+   電腦：縮圖｜名稱、CS2、價格｜數量（上下置中）
+   手機（≤480px）：縮圖在左，右邊上面是名稱和 CS2（整行寬，長名稱會換行），下面左邊價格、右邊數量 */
+#cart-items .cart-row:not(#_) {
+  display: grid !important;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-areas: "visual info qty" "visual price qty";
+  align-items: center;
+  column-gap: 14px !important;
+  row-gap: 4px !important;
+  padding: 14px 0 !important;
+}
+#cart-items .cart-row:first-child { padding-top: 4px !important; }
+#cart-items .cart-row:last-child { border-bottom: 0 !important; }
+#cart-items .cart-row-visual:not(#_) {
+  grid-area: visual;
+  align-self: center;
+  box-sizing: border-box;
+  width: 64px !important;
+  height: 64px !important;
+  margin: 0 !important;
+  padding: 6px !important;
+}
+#cart-items .cart-row-visual img:not(#_),
+#cart-items .cart-row-visual svg:not(#_) {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+}
+#cart-items .cart-row-info:not(#_) { grid-area: info; align-self: end; min-width: 0; margin: 0 !important; }
+#cart-items .cart-row-info strong:not(#_) {
+  display: block;
+  overflow: visible !important;
+  color: #e8eef1 !important;
+  font-size: 15px !important;
+  font-weight: 700;
+  line-height: 1.4 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+#cart-items .cart-row-info span:not(#_) {
+  display: block;
+  margin-top: 2px !important;
+  color: #8a99a0 !important;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+#cart-items .cart-row-price:not(#_) {
+  grid-area: price;
+  align-self: start;
+  justify-self: start;
+  margin: 0 !important;
+  color: #50dbc5 !important;
+  font-size: 15px !important;
+  font-weight: 700;
+  line-height: 1.4 !important;
+  white-space: nowrap;
+}
+#cart-items .cart-row .quantity-control:not(#_) {
+  grid-area: qty;
+  align-self: center;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0 !important;
+  overflow: hidden;
+  background: #141f25;
+  border: 1px solid #2c3c44;
+  border-radius: 10px;
+}
+#cart-items .quantity-control button:not(#_) {
+  display: grid;
+  place-items: center;
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  color: #e8eef1 !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  cursor: pointer;
+}
+#cart-items .quantity-control button:not(#_):hover:not(:disabled) { background: #1d2b32 !important; }
+#cart-items .quantity-control button:not(#_):disabled { color: #4c5b62 !important; cursor: not-allowed; }
+#cart-items .quantity-control span:not(#_) {
+  min-width: 28px;
+  color: #e8eef1 !important;
+  font-size: 15px !important;
+  font-weight: 700;
+  line-height: 34px !important;
+  text-align: center;
+}
+#cart-modal .cart-status:empty { display: none !important; }
+#cart-modal .cart-total strong:not(#_) { gap: 4px !important; align-items: baseline !important; }
+#cart-modal .cart-total strong .currency-symbol:not(#_) { font-size: 14px !important; color: #a9b7bc !important; }
+
+@media (max-width: 480px) {
+  #cart-items .cart-row:not(#_) {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-areas: "visual info info" "visual price qty";
+    column-gap: 12px !important;
+    row-gap: 8px !important;
+  }
+  #cart-items .cart-row-visual:not(#_) { width: 56px !important; height: 56px !important; align-self: start; }
+  #cart-items .cart-row-price:not(#_) { align-self: center; }
+}
