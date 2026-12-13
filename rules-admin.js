@@ -14,7 +14,7 @@
   const MAX_TEXT = 3000;
   // v2.8.7：「更新條文」一鍵把網站自己管的幾句改成最新版本（從預設條文拿同一句）。
   // 每句用「條號＋認得新舊版本的特徵」找：找到不一樣就原地換掉，找不到就加在該條最後。
-  // 管的有：VIP（v2.4）、鎖定（v2.8.5）、點數數字和 6 個付費月、NT475（v2.8.7）。
+  // 管的有：VIP（v2.4）、鎖定（v2.8.5）、點數數字和 6 個付費月、NT475（v2.8.7）、整條第四條（v2.8.9）。
   const MANAGED = [
     ["第一條", (item) => item.includes("Premier 成本")],
     ["第一條", (item) => item.includes("不計入") && item.includes("付費月")],
@@ -24,11 +24,6 @@
     ["第三條", (item) => item.startsWith("首次租借帳號贈送")],
     ["第三條", (item) => item.startsWith("VIP 方案每月")],
     ["第三條", (item) => item.includes("只有租約有效的乙方")],
-    ["第四條", (item) => item.startsWith("乙方若想提出帳號內造型")],
-    ["第四條", (item) => item.startsWith("鎖定：")],
-    ["第四條", (item) => item.includes("自動算已鎖定")],
-    ["第四條", (item) => item.includes("申請鎖定，扣除")],
-    ["第四條", (item) => item.startsWith("用申請鎖定取得的造型")],
     ["第五條", (item) => item.startsWith("VIP 方案的乙方")],
     ["第八條", (item) => item.includes("Premier 價格")],
     ["第十條", (item) => item.startsWith("付滿") && item.includes("付費月")]
@@ -39,9 +34,21 @@
     })
     .filter((entry) => entry.line);
 
+  // v2.8.9：第四條整條改寫過（拿掉三把預先入帳、指定 NT50 以內，其他合併），
+  // 存過的第四條只要還有舊版句子，就整條換成新的預設內容。
+  const ARTICLE_4 = defaults.find((article) => String(article.title || "").startsWith("第四條"));
+  const OLD_ARTICLE_4 = ["預先入帳", "NT50 以內", "隨機武器造型", "隨時消失", "依造型市價", "乙方若想提出帳號內造型", "甲方放入帳號、未鎖定的造型"];
+
   // 把 articles 裡管的句子改成最新版，回傳改了幾句（會直接改 articles）
   function applyManaged(articles) {
     let changed = 0;
+    const article4 = (articles || []).find((entry) => String(entry.title || "").startsWith("第四條"));
+    if (ARTICLE_4 && article4 && Array.isArray(article4.items)
+      && article4.items.some((item) => OLD_ARTICLE_4.some((marker) => item.includes(marker)))) {
+      changed += article4.items.length;
+      article4.title = ARTICLE_4.title;
+      article4.items = [...ARTICLE_4.items];
+    }
     MANAGED.forEach(({ prefix, match, line }) => {
       const article = (articles || []).find((entry) => String(entry.title || "").startsWith(prefix));
       if (!article || !Array.isArray(article.items) || article.items.includes(line)) return;
