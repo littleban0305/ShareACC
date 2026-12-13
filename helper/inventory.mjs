@@ -19,13 +19,14 @@ const MAX_SAVED_ITEMS = 1000; // Firestore 一份文件 1 MB 上限
 
 // ---------- 讀取 Steam 庫存 ----------
 
-export function toItems(assets, descriptions, assetProperties = [], steamId = "") {
+// includeUntradable：v2.8 鎖定功能偵測物品有沒有放進租借帳號時用。剛交易過來的物品可能暫時不能交易，也要算進去
+export function toItems(assets, descriptions, assetProperties = [], steamId = "", { includeUntradable = false } = {}) {
   const byKey = new Map(descriptions.map((description) => [`${description.classid}_${description.instanceid}`, description]));
   const properties = itemDetails.propertiesByAsset(assetProperties);
   const items = [];
   for (const asset of assets) {
     const description = byKey.get(`${asset.classid}_${asset.instanceid}`);
-    if (!description || Number(description.tradable) !== 1) continue;
+    if (!description || (!includeUntradable && Number(description.tradable) !== 1)) continue;
     const marketHashName = String(description.market_hash_name || description.name || "");
     if (!marketHashName) continue;
     items.push({
@@ -47,7 +48,7 @@ export class SteamError extends Error {
   }
 }
 
-export async function fetchInventory(steamId, { fetchImpl = fetch } = {}) {
+export async function fetchInventory(steamId, { fetchImpl = fetch, includeUntradable = false, sample = true } = {}) {
   const assets = [];
   const descriptions = [];
   const assetProperties = [];
@@ -66,7 +67,7 @@ export async function fetchInventory(steamId, { fetchImpl = fetch } = {}) {
     const data = await response.json().catch(() => null);
     if (!data) throw new SteamError("private", "Steam 庫存不是公開的，請到 Steam 隱私設定把「庫存」改成公開");
     if (data.success === false || data.success === 0) throw new SteamError("steam_error", "Steam 讀取失敗，請確認帳號與隱私設定");
-    if (page === 0) saveRawSample(data);
+    if (page === 0 && sample) saveRawSample(data);
     assets.push(...(data.assets || []));
     assetProperties.push(...(data.asset_properties || []));
     descriptions.push(...(data.descriptions || []));
@@ -74,7 +75,7 @@ export async function fetchInventory(steamId, { fetchImpl = fetch } = {}) {
     startAssetId = data.last_assetid;
     await sleep(STEAM_GAP_MS);
   }
-  return { items: toItems(assets, descriptions, assetProperties, steamId), total: assets.length };
+  return { items: toItems(assets, descriptions, assetProperties, steamId, { includeUntradable }), total: assets.length };
 }
 
 // 把最近一次 Steam 回傳的原始資料存一份（只留前 20 件），方便檢查欄位

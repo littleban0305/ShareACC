@@ -1,10 +1,11 @@
 // ShareACC 網站小助理
 // 放在家用網路（Wi-Fi 或行動網路）的舊手機上，用 Termux 跑：node helper.mjs（平常用 ./start.sh）
-// 一支程式做兩件事：
+// 一支程式做這幾件事：
 //   1. 讀 Steam 庫存（網站按「立即讀取」、管理頁上架時）
 //   2. Steam 交易機器人，自動送交易報價出貨（選用：有 bot-config.json 才會開）
 //   3. 每 10 分鐘檢查租借帳號有沒有被偷改設定（管理頁「帳單」填了租借帳號 SteamID64 才會開始）
 //   4. v2.7 租借帳號名冊：只填 SteamID64，小助理自動讀名稱、頭像、公開狀態、VAC 紀錄、建立時間（accounts.mjs）
+//   5. v2.8 鎖定物品：偵測登記的物品有沒有從主帳號放進租借帳號、處理租戶的「申請鎖定」（扣點、鎖定、通知）（locks.mjs）
 // 讀庫存是整個網站唯一的讀法：平常閒著等請求，網站一送請求就醒來讀；offline 時送的請求會排隊，啟動後先處理。
 // 每分鐘把在線狀態寫到 Firestore 的 helperStatus/main，網站看到就會顯示綠點 online，超過 3 分鐘沒更新就顯示紅點 offline。
 // 需要同資料夾的 serviceAccount.json，取得方式見 README.md。
@@ -13,10 +14,11 @@ import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import os from "node:os";
-import { startInventory } from "./inventory.mjs";
+import { startInventory, fetchInventory } from "./inventory.mjs";
 import { startTradeBot, BOT_CONFIG_PATH, ntfyPush } from "./trade-bot.mjs";
 import { startWatch, createQueue } from "./watch.mjs";
 import { startAccounts } from "./accounts.mjs";
+import { startLocks } from "./locks.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HEARTBEAT_MS = 60 * 1000;
@@ -55,6 +57,8 @@ async function main() {
   startWatch({ db, push, queue: steamQueue, log: (...args) => log("[帳號監控]", ...args), onWatchError: restartSoon });
   startAccounts({ db, queue: steamQueue, log: (...args) => log("[租借帳號]", ...args), onWatchError: restartSoon });
   log("租借帳號名冊自動讀取就緒");
+  startLocks({ db, fetchInventory, queue: steamQueue, log: (...args) => log("[鎖定]", ...args), onWatchError: restartSoon });
+  log("鎖定物品功能就緒");
   log(push ? "帳號監控就緒（抓到變動會推播到 ntfy）" : "帳號監控就緒（沒有設定 ntfyTopic，不推播）");
 
   let tradeBot = null;

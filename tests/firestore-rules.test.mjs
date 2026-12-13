@@ -1,10 +1,10 @@
-// ShareACC Firestore 規則測試（v2.6.2）
+// ShareACC Firestore 規則測試（v2.6.2，v2.8 加上鎖定物品）
 // 用法：在另一個資料夾 npm i firebase-tools @firebase/rules-unit-testing firebase，把 firestore.rules 和這個檔案放一起，
 // 再跑：npx firebase emulators:exec --only firestore --project demo-shareacc "node firestore-rules.test.mjs firestore.rules"
 // （firebase.json 要設定 firestore 模擬器 port 8085）
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where } from "firebase/firestore";
 
 const env = await initializeTestEnvironment({
   projectId: "demo-shareacc",
@@ -148,6 +148,41 @@ await check("暫停營運時管理員照樣可以下單", true, () => setDoc(doc
 await check("暫停營運不能下單", false, () => setDoc(doc(alice(), "orders/m1"), order()));
 await check("暫停營運時管理員照樣可以", true, () => setDoc(doc(admin(), "listings/L3"), { name: "X", game: "CS2", category: "item", description: "", price: 1, stock: 1, tags: [], imageUrl: "", source: "custom", listed: true, createdAt: now }));
 await check("暫停營運不能賣回", false, () => setDoc(doc(alice(), "sellBacks/aliceDone_0_0x"), { uid: "alice", orderId: "aliceDone", itemIndex: 0, unit: 0, status: "pending", createdAt: now, updatedAt: now }));
+
+// ----- v2.8 鎖定物品 -----
+const lockSeed = async (db) => {
+  await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100, endMonth: "", accountId: "acc1", accountSteamId: "76561198591653291" });
+  await setDoc(doc(db, "rentals/bob"), { uid: "bob", name: "B", rent: 100, endMonth: "2026-11", accountId: "acc2" });
+  await setDoc(doc(db, "rentalItems/r1"), { accountId: "acc1", name: "AK", marketHashName: "AK", price: 30, status: "ready", assetId: "900", createdAt: now, updatedAt: now });
+  await setDoc(doc(db, "rentalItems/r2"), { accountId: "acc2", name: "M4", marketHashName: "M4", price: 30, status: "ready", assetId: "901", createdAt: now, updatedAt: now });
+  await setDoc(doc(db, "lockRequests/alice_800"), { uid: "alice", accountId: "acc1", steamId: "76561198591653291", assetId: "800", name: "x", marketHashName: "x", iconUrl: "", status: "done", price: 30, createdAt: now, updatedAt: now });
+};
+const lockReq = (o = {}) => ({ uid: "alice", accountId: "acc1", steamId: "76561198591653291", assetId: "900", name: "AK", marketHashName: "AK", iconUrl: "", status: "pending", createdAt: now, updatedAt: now, ...o });
+const rentalItem = (o = {}) => ({ accountId: "acc1", name: "AK", marketHashName: "AK", iconUrl: "", details: { f: 0.25 }, price: 30, status: "moving", fromSteamId: "76561199883868233", mainAssetId: "500", assetId: "", lockedBy: "", lockedAt: 0, checkMessage: "", checkedAt: 0, checkRequestedAt: now, source: "register", createdAt: now, updatedAt: now, ...o });
+await seed(lockSeed);
+await check("租戶可以申請鎖定自己租的帳號裡的物品", true, () => setDoc(doc(alice(), "lockRequests/alice_900"), lockReq()));
+await check("租戶申請時不能自己寫價格", false, () => setDoc(doc(alice(), "lockRequests/alice_901"), lockReq({ assetId: "901", price: 0 })));
+await check("租戶不能直接把申請改成已完成", false, () => setDoc(doc(alice(), "lockRequests/alice_902"), lockReq({ assetId: "902", status: "done" })));
+await check("租戶不能改申請狀態", false, () => updateDoc(doc(alice(), "lockRequests/alice_900"), { status: "done", updatedAt: now }));
+await check("不能替別人申請", false, () => setDoc(doc(alice(), "lockRequests/bob_903"), lockReq({ uid: "bob", assetId: "903" })));
+await check("文件 id 要對上物品", false, () => setDoc(doc(alice(), "lockRequests/alice_999"), lockReq({ assetId: "904" })));
+await check("不能申請別的帳號", false, () => setDoc(doc(alice(), "lockRequests/alice_905"), lockReq({ assetId: "905", accountId: "acc2" })));
+await check("租借結束的不能申請", false, () => setDoc(doc(bob(), "lockRequests/bob_906"), lockReq({ uid: "bob", assetId: "906", accountId: "acc2" })));
+await check("不是租戶不能申請", false, () => setDoc(doc(steamFake(), "lockRequests/steam:1_907"), lockReq({ uid: "steam:1", assetId: "907" })));
+await check("租戶可以撤回還沒完成的申請", true, () => deleteDoc(doc(alice(), "lockRequests/alice_900")));
+await check("已經鎖定的申請不能刪", false, () => deleteDoc(doc(alice(), "lockRequests/alice_800")));
+await check("租戶看得到自己帳號的登記", true, () => getDocs(query(collection(alice(), "rentalItems"), where("accountId", "==", "acc1"))));
+await check("租戶看不到別的帳號的登記", false, () => getDoc(doc(alice(), "rentalItems/r2")));
+await check("租戶不能自己把物品改成已鎖定", false, () => updateDoc(doc(alice(), "rentalItems/r1"), { status: "locked", lockedBy: "alice", updatedAt: now }));
+await check("租戶不能改價格", false, () => updateDoc(doc(alice(), "rentalItems/r1"), { price: 0, updatedAt: now }));
+await check("租戶不能自己新增登記", false, () => setDoc(doc(alice(), "rentalItems/r9"), rentalItem({ status: "locked", lockedBy: "alice", price: 0 })));
+await check("租戶不能寫自己的鎖定點數紀錄", false, () => setDoc(doc(alice(), "walletTransactions/lock_x"), { uid: "alice", amount: 30, balanceAfter: 999, type: "lock", refId: "x", note: "", createdAt: now }));
+await check("管理員可以登記物品", true, () => setDoc(doc(admin(), "rentalItems/r3"), rentalItem()));
+await check("管理員登記價格不能是負數", false, () => setDoc(doc(admin(), "rentalItems/r4"), rentalItem({ price: -1 })));
+await check("假管理員不能登記", false, () => setDoc(doc(fakeAdmin(), "rentalItems/r5"), rentalItem()));
+await check("管理員可以同意鎖定（改申請）", true, () => updateDoc(doc(admin(), "lockRequests/alice_800"), { status: "done", price: 40, message: "", updatedAt: now }));
+await check("管理員可以記鎖定扣點", true, () => setDoc(doc(admin(), "walletTransactions/lock_y"), { uid: "alice", amount: -30, balanceAfter: 20, type: "lock", refId: "y", note: "鎖定：AK", createdAt: now }));
+await check("管理員可以把租借帳號 SteamID 補到租戶資料", true, () => setDoc(doc(admin(), "rentals/carol"), { uid: "carol", name: "C", startMonth: "2026-12", firstBillMonth: "2027-01", endMonth: "", rent: 100, sentNotices: [], accountId: "acc3", accountSteamId: "76561198591653291", createdAt: now, updatedAt: now }));
 
 await env.cleanup();
 for (const r of results) console.log(r.join(" | "));

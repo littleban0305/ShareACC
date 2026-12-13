@@ -237,6 +237,10 @@
     else if (account.profileCheckedAt) alerts.push(["info", text("accounts.checkedAt", { time: formatTime(account.profileCheckedAt), vac: account.vacBanned === false ? text("accounts.vacClean") : "" })]);
     alerts.forEach(([kind, message]) => card.append(element("p", `watch-alert${kind === "error" ? " watch-alert-error" : ""}`, message)));
 
+    // v2.8 這個帳號登記放入的物品（locks.js）
+    const lockSection = window.eloLocks?.accountSection?.(account);
+    if (lockSection) card.append(lockSection);
+
     const actions = element("div", "order-actions");
     const edit = element("button", "admin-ghost-button", text("accounts.edit"));
     edit.type = "button";
@@ -496,6 +500,7 @@
     renderAccounts();
     renderApplications();
   });
+  window.addEventListener("elolockschange", renderAccounts);
 
   window.eloAccounts = {
     get,

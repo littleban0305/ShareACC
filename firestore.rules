@@ -311,7 +311,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["uid", "amount", "balanceAfter", "type", "refId", "note", "createdAt"])
         && request.resource.data.amount is int
         && request.resource.data.balanceAfter is int && request.resource.data.balanceAfter >= 0
-        && request.resource.data.type in ["topup", "purchase", "adjust", "reward"]
+        && request.resource.data.type in ["topup", "purchase", "adjust", "reward", "lock"]
         && request.resource.data.note is string && request.resource.data.note.size() <= 200
         && request.resource.data.createdAt is int;
       allow update, delete: if false;
@@ -478,7 +478,7 @@ service cloud.firestore {
     }
 
     function validRental(data, userId) {
-      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "createdAt", "updatedAt"])
         && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
         && data.uid == userId
         && data.name is string && data.name.size() > 0 && data.name.size() <= 30
@@ -489,6 +489,8 @@ service cloud.firestore {
         && data.sentNotices is list && data.sentNotices.size() <= 60
         && (!("planHistory" in data) || (data.planHistory is list && data.planHistory.size() <= 24))
         && (!("accountId" in data) || (data.accountId is string && data.accountId.size() <= 64))
+        // v2.8：租的帳號的 SteamID64，租戶網站用來判斷物品欄是不是那個帳號（顯示「申請鎖定」）
+        && (!("accountSteamId" in data) || (data.accountSteamId is string && data.accountSteamId.matches("^([0-9]{17})?$")))
         && data.createdAt is int && data.updatedAt is int;
     }
 
@@ -540,6 +542,71 @@ service cloud.firestore {
         && (!("refreshRequestedAt" in request.resource.data) || request.resource.data.refreshRequestedAt is int)
         && (!("avatar" in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 300))
         && request.resource.data.createdAt is int && request.resource.data.updatedAt is int;
+    }
+
+    // v2.8 鎖定物品
+    //   rentalItems：管理員登記放進租借帳號的物品（moving 等待放入 → ready 已放入、可鎖定 → locked 已鎖定）。
+    //     只有管理員能新增、修改；網站小助理（服務帳戶）偵測放入、處理鎖定。租戶只看得到自己租的帳號裡的。
+    //   lockRequests/{uid}_{assetId}：租戶按「申請鎖定」。租戶只能新增 pending、撤回沒成功的；
+    //     價格、扣點、改成已鎖定都只有小助理或管理員能做，租戶不能自己免費鎖定或改價格。
+    function rentalPath(userId) {
+      return /databases/$(database)/documents/rentals/$(userId);
+    }
+
+    function validRentalItem(data) {
+      return data.keys().hasOnly(["accountId", "name", "marketHashName", "iconUrl", "details", "price", "status", "fromSteamId",
+          "mainAssetId", "assetId", "lockedBy", "lockedAt", "checkMessage", "checkedAt", "checkRequestedAt", "source", "createdAt", "updatedAt"])
+        && data.keys().hasAll(["accountId", "name", "marketHashName", "price", "status", "createdAt", "updatedAt"])
+        && data.accountId is string && data.accountId.size() > 0 && data.accountId.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.marketHashName is string && data.marketHashName.size() <= 200
+        && (!("iconUrl" in data) || (data.iconUrl is string && data.iconUrl.size() <= 500 && (data.iconUrl == "" || data.iconUrl.matches("^https://.*"))))
+        && (!("details" in data) || data.details is map)
+        && data.price is int && data.price >= 0 && data.price <= 10000000
+        && data.status in ["moving", "ready", "locked"]
+        && (!("fromSteamId" in data) || (data.fromSteamId is string && data.fromSteamId.matches("^([0-9]{17})?$")))
+        && (!("mainAssetId" in data) || (data.mainAssetId is string && data.mainAssetId.matches("^[0-9]{0,20}$")))
+        && (!("assetId" in data) || (data.assetId is string && data.assetId.matches("^[0-9]{0,20}$")))
+        && (!("lockedBy" in data) || (data.lockedBy is string && data.lockedBy.size() <= 128))
+        && (!("checkRequestedAt" in data) || data.checkRequestedAt is int)
+        && data.createdAt is int && data.updatedAt is int;
+    }
+
+    match /rentalItems/{itemId} {
+      allow read: if isAdmin()
+        || (request.auth != null
+          && exists(rentalPath(request.auth.uid))
+          && resource.data.accountId == get(rentalPath(request.auth.uid)).data.get("accountId", ""));
+      allow create, update: if isAdmin() && validRentalItem(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /lockRequests/{requestId} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null && userAllowed()
+        && request.resource.data.keys().hasOnly(["uid", "accountId", "steamId", "assetId", "name", "marketHashName", "iconUrl", "status", "createdAt", "updatedAt"])
+        && request.resource.data.keys().hasAll(["uid", "accountId", "steamId", "assetId", "name", "marketHashName", "iconUrl", "status", "createdAt", "updatedAt"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.assetId is string && request.resource.data.assetId.matches("^[0-9]{1,20}$")
+        && requestId == request.auth.uid + "_" + request.resource.data.assetId
+        && request.resource.data.steamId is string && request.resource.data.steamId.matches("^[0-9]{17}$")
+        && request.resource.data.accountId is string && request.resource.data.accountId.size() > 0
+        && exists(rentalPath(request.auth.uid))
+        && get(rentalPath(request.auth.uid)).data.endMonth == ""
+        && get(rentalPath(request.auth.uid)).data.get("accountId", "") == request.resource.data.accountId
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.marketHashName is string && request.resource.data.marketHashName.size() <= 200
+        && request.resource.data.iconUrl is string && request.resource.data.iconUrl.size() <= 500
+        && (request.resource.data.iconUrl == "" || request.resource.data.iconUrl.matches("^https://.*"))
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt is int && request.resource.data.updatedAt is int;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "price", "message", "updatedAt"])
+        && request.resource.data.status in ["pending", "needsAdmin", "done", "declined", "failed"]
+        && (!("price" in request.resource.data) || (request.resource.data.price is int && request.resource.data.price >= 0 && request.resource.data.price <= 10000000))
+        && (!("message" in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 200))
+        && request.resource.data.updatedAt is int;
+      allow delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid && resource.data.status != "done");
     }
 
     // v2.4 租借 → 方案 → 修改方案：租戶申請改成 VIP／標準，管理員同意或拒絕後刪掉

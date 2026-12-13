@@ -441,3 +441,155 @@ body.notifications-open { overflow: hidden; }
 }
 .hero-actions .primary-button.hero-outline-button::after,
 .hero-actions .primary-button.hero-outline-button::before { display: none !important; animation: none !important; }
+
+/* ===== v2.8 鎖定物品 ===== */
+#lock-request-block[hidden],
+#lock-register-empty[hidden] { display: none !important; }
+
+/* 物品欄卡片上的「已鎖定」小標籤 */
+.lock-badge {
+  justify-self: start;
+  padding: 2px 8px;
+  color: #07120f;
+  background: #50dbc5;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* 物品詳細資料裡的申請鎖定 */
+.lock-slot {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.lock-slot:empty { display: none; }
+.lock-line {
+  flex: 1 1 100%;
+  margin: 0;
+  color: #a5b4b8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.lock-line.is-locked { color: #50dbc5; font-weight: 700; }
+.lock-line.is-error { color: #ff8f8f; }
+.lock-slot .admin-primary-button,
+.lock-slot .admin-ghost-button { min-height: 42px; padding-inline: 16px; }
+
+/* 租借帳號卡片裡的登記清單、鎖定申請卡片 */
+.lock-account {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #1c2b30;
+}
+.lock-account-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lock-account-head strong { color: #e9eff1; font-size: 14px; }
+.lock-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.lock-item-art {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: #10171d;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.lock-item-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.lock-row-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: #a5b4b8;
+}
+.lock-row-info strong {
+  overflow: hidden;
+  color: #e9eff1;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lock-row-status.is-ready,
+.lock-row-status.is-locked { color: #50dbc5; }
+.lock-row-time { color: #829098; }
+.lock-row-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.lock-row-actions button { min-height: 34px; padding-inline: 10px; white-space: nowrap; }
+.lock-request-fields { display: grid; gap: 6px; }
+.lock-request-card .order-head { align-items: center; }
+.lock-request-card .order-head > .lock-row { flex: 1 1 auto; }
+
+/* 登記放入的物品：從主帳號挑一件 */
+.lock-register { width: min(720px, 100%); display: grid; gap: 10px; }
+.lock-register-search { width: 100%; }
+.lock-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lock-pick {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  color: #dce5e8;
+  font: inherit;
+  text-align: left;
+  background: #151f25;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.lock-pick .lock-item-art { width: 100%; height: 60px; }
+.lock-pick.is-picked { border-color: #50dbc5; }
+.lock-pick-name {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lock-pick-detail { color: #829098; font-size: 11px; }
+.lock-register-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #1c2b30;
+}
+.lock-picked { flex: 1 1 100%; margin: 0; color: #a5b4b8; font-size: 13px; }
+.lock-register-form .admin-field { flex: 1 1 160px; }
+.lock-register-form .admin-primary-button { min-height: 44px; padding-inline: 20px; }
+.lock-register-form .admin-primary-button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 720px) {
+  .lock-pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 40vh; }
+  .lock-row { flex-wrap: wrap; }
+  .lock-row-actions { flex: 1 1 100%; justify-content: flex-start; }
+  .lock-request-card .order-head > .lock-row { flex-wrap: nowrap; }
+}

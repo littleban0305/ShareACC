@@ -922,7 +922,13 @@ function renderInventoryCard() {
 function renderOwnInventory() {
   renderInventoryCard();
   renderLibrary();
+  // v2.8 鎖定物品（locks.js）要知道物品欄換了
+  window.dispatchEvent(new Event("eloinventorychange"));
 }
+window.eloOwnInventory = () => ownInventory;
+window.addEventListener("elolockschange", () => {
+  if (window.eloAuthUser) renderLibrary();
+});
 
 // ---------- 個人頁：我的物品庫 ----------
 
@@ -960,6 +966,7 @@ function libraryCardMarkup(item) {
   return `<button class="library-item" type="button" data-library-open="${escapeHtml(item.assetId)}" aria-label="${escapeHtml(t("itemModal.openAria", { name: item.name }))}"${color ? ` style="--rarity:#${color}"` : ""}>
       <span class="library-art">${item.iconUrl ? `<img src="${escapeHtml(item.iconUrl)}" alt="" loading="lazy">` : ""}</span>
       <strong title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong>
+      ${window.eloLocks?.badgeMarkup(item.assetId) || ""}
     </button>`;
 }
 
@@ -1221,7 +1228,8 @@ function closeItemModal() {
 function openInventoryItemModal(assetId) {
   const item = ownInventory.items.find((entry) => entry.assetId === assetId);
   if (!item) return;
-  const actionButtons = [inspectLinkMarkup(item.details, item.name)];
+  // v2.8：租戶自己租的帳號裡的物品，下面有「申請鎖定」（locks.js）
+  const actionButtons = [window.eloLocks?.actionMarkup(item) || "", inspectLinkMarkup(item.details, item.name)];
   showItemModal({
     name: item.name,
     type: item.type,
