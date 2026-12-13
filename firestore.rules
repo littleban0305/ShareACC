@@ -36,7 +36,20 @@ service cloud.firestore {
     function activeTenant() {
       return request.auth != null
         && exists(/databases/$(database)/documents/rentals/$(request.auth.uid))
-        && get(/databases/$(database)/documents/rentals/$(request.auth.uid)).data.get("accountSteamId", "") != "";
+        && get(/databases/$(database)/documents/rentals/$(request.auth.uid)).data.get("accountSteamId", "") != ""
+        && rentalNotOver(get(/databases/$(database)/documents/rentals/$(request.auth.uid)).data);
+    }
+
+    // v2.8.51：台灣時間這個月 "YYYY-MM"
+    function monthNow() {
+      let t = request.time + duration.value(8, "h");
+      return string(t.year()) + "-" + (t.month() < 10 ? "0" : "") + string(t.month());
+    }
+
+    // v2.8.51：租約的最後一個月（endMonth，或核准不續租的 leaveMonth）過了就算結束，管理員還沒打開網站清掉帳號也一樣
+    function rentalNotOver(rental) {
+      return (rental.get("endMonth", "") == "" || rental.get("endMonth", "") >= monthNow())
+        && (rental.get("leaveMonth", "") == "" || rental.get("leaveMonth", "") >= monthNow());
     }
 
     function tenantSteamId() {
@@ -306,7 +319,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["to", "from", "title", "body", "link", "orderId", "read", "createdAt"])
         && request.resource.data.keys().hasAll(["to", "from", "title", "body", "link", "orderId", "read", "createdAt"])
         && request.resource.data.from == request.auth.uid
-        && (request.resource.data.to == "admin" || isAdmin())
+        // v2.8.51：被撤銷的帳號不能再發通知
+        && (isAdmin() || (request.resource.data.to == "admin" && notDisabled()))
         && request.resource.data.to is string && request.resource.data.to.size() <= 200
         && request.resource.data.title is string && request.resource.data.title.size() <= 100
         && request.resource.data.body is string && request.resource.data.body.size() <= 300
@@ -486,7 +500,8 @@ service cloud.firestore {
 
     match /productFavoriteCounts/{productId} {
       allow read: if true;
-      allow create: if request.auth != null
+      // v2.8.51：被撤銷的帳號不能再新增收藏（取消收藏還是可以）
+      allow create: if notDisabled()
         && request.resource.data.keys().hasOnly(["count"])
         && request.resource.data.count is int
         && request.resource.data.count == 1
@@ -498,6 +513,7 @@ service cloud.firestore {
         && resource.data.count is int
         && (
           (request.resource.data.count == resource.data.count + 1
+            && notDisabled()
             && !exists(favoriteVoterPath(productId, request.auth.uid))
             && existsAfter(favoriteVoterPath(productId, request.auth.uid))
             && getAfter(favoriteVoterPath(productId, request.auth.uid)).data.uid == request.auth.uid)
@@ -512,7 +528,7 @@ service cloud.firestore {
 
     match /productFavorites/{productId}/voters/{userId} {
       allow read: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null
+      allow create: if notDisabled()
         && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(["uid"])
         && request.resource.data.uid == request.auth.uid
@@ -588,6 +604,7 @@ service cloud.firestore {
     match /cancelRequests/{userId} {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
       allow create: if request.auth != null && request.auth.uid == userId
+        && notDisabled()
         && exists(/databases/$(database)/documents/rentals/$(userId))
         && request.resource.data.keys().hasOnly(["uid", "requestedAt", "kind", "penalty"])
         && request.resource.data.keys().hasAll(["uid", "requestedAt"])

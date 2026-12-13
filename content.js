@@ -52,7 +52,7 @@ window.ELOSKIN2_TEXT = {
           "月租 100 元。",
           "帳號 Premier 成本約 475 元，因此試用期結束後若續租，乙方承諾至少租借 6 個付費月。",
           "起始月為免費試用期，不計入 6 個付費月。",
-          "未滿 6 個付費月就提前退出，須支付違約金：每少 1 個月 50 元，最多 250 元；帳單逾期超過 30 天視同提前退出。",
+          "未滿 6 個付費月就提前退出，須支付違約金：每少 1 個付費月 50 元，最多 250 元。第八條第三款、第十條第二款的情況免付違約金。",
           "乙方可申請 VIP 方案，月租 200 元，經甲方同意後於下個月 1 號起生效；VIP 月份計入 6 個付費月。"
         ]
       },
@@ -62,8 +62,9 @@ window.ELOSKIN2_TEXT = {
           "每月 1 號至該月最後一天計為一個月。",
           "除試用月外，租金於每月 1 號繳納，在學校當面交給甲方。",
           "繳費寬限期為 7 天（每月 1 號至 7 號）。",
-          "逾期每天加收 5 元，每期最多加收 100 元。",
-          "逾期超過 14 天仍未繳清，甲方可停止乙方的使用權，直到繳清為止。"
+          "逾期每天加收 5 元，每張帳單最多加收 100 元。",
+          "逾期超過 14 天仍未繳清，甲方可停止乙方的使用權，直到繳清為止。",
+          "逾期超過 30 天仍未繳清，視為提前退出，依第一條第四款支付違約金。"
         ]
       },
       {
@@ -953,6 +954,7 @@ window.ELOSKIN2_TEXT = {
     approved: "已鎖定「{item}」，扣了 {price} 點",
     alreadyHandled: "這筆申請已經處理過了",
     alreadyLocked: "這件已經鎖定了",
+    shopBought: "這件是他在商店買的，本來就算已鎖定，不用再扣點；可以按拒絕",
     short: "點數不夠（有 {balance} 點，要 {price} 點）",
     ledgerNote: "鎖定：{name}",
     errorPrice: "請填 0 以上的整數點數",
@@ -994,6 +996,7 @@ window.ELOSKIN2_TEXT = {
   tenantGate: {
     message: "開始租借帳號後才能使用",
     setup: "管理員還在設定你租的帳號，設定好就能使用",
+    ended: "租約已經結束，不能再使用",
     loading: "讀取中，請稍等再試一次",
     go: "去租借",
     tradeLocked: "這個帳號 {time} 後才能交易"
@@ -1171,9 +1174,9 @@ window.ELOSKIN2_TEXT = {
     approveLeave: "核准下個月不續租",
     stay: "取消不續租",
     notifyEarlyTitle: "提前解約已核准",
-    notifyEarlyBody: "租借已經結束，違約金 {amount} 元會列在帳單裡。",
+    notifyEarlyBody: "租到 {end}底，違約金 {amount} 元會列在帳單裡。",
     notifyEarlyWaivedTitle: "提前解約已核准",
-    notifyEarlyWaivedBody: "租借已經結束，這次免付違約金。",
+    notifyEarlyWaivedBody: "租到 {end}底，這次免付違約金。",
     notifyLeaveTitle: "已核准下個月不續租",
     notifyLeaveBody: "{month} 1 號起不再續租，這個月可以照常使用。",
     notifyCancelDeclinedTitle: "取消的申請沒有通過",
@@ -1405,7 +1408,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.50",
+    copyright: "© 2026 ShareACC v2.8.51",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

@@ -443,7 +443,18 @@
     $("#lock-request-list").replaceChildren(...list.map(requestCard));
   }
 
+  // v2.8.51：在商店買的物品本來就算已鎖定，管理員核准前先查訂單，免得同一件扣兩次點數
+  async function boughtInShop(request) {
+    const snapshot = await db().collection("orders").where("uid", "==", request.uid).get();
+    return snapshot.docs.some((document) => {
+      const order = document.data();
+      return order.type === "purchase" && order.status === "completed"
+        && (order.delivered || []).some((entry) => String(entry.assetId || "") === String(request.assetId));
+    });
+  }
+
   async function approve(request, price, status) {
+    if (await boughtInShop(request)) throw new Error(text("locks.shopBought"));
     const reference = db().collection("lockRequests").doc(request.id);
     const walletRef = db().collection("wallets").doc(request.uid);
     const existing = records.find((item) => item.accountId === request.accountId && item.assetId === request.assetId && item.status !== "moving");

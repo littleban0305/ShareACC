@@ -9,13 +9,15 @@
   let noticeTimer = 0;
   let lockTimer = 0;
 
-  // ok：可以用；guest：沒登入；loading：還在讀租借資料；setup：是租戶但管理員還沒設定好帳號；none：不是租戶
+  // ok：可以用；guest：沒登入；loading：還在讀租借資料；setup：是租戶但管理員還沒設定好帳號；ended：租約結束了；none：不是租戶
   function status() {
     if (window.eloIsAdmin) return "ok";
     if (!window.eloAuthUser) return "guest";
     const rental = window.eloBills?.rentalAccount ? window.eloBills.rentalAccount() : { tenant: false };
     if (!rental) return "loading";
     if (rental.tenant) return "ok";
+    // v2.8.51：租約已經結束的人不是「設定中」，跟他說租約結束了
+    if (rental.ended) return "ended";
     return window.eloBills?.isTenant?.() ? "setup" : "none";
   }
 
@@ -40,6 +42,7 @@
   function messageKey(current = status()) {
     if (current === "loading") return "tenantGate.loading";
     if (current === "setup") return "tenantGate.setup";
+    if (current === "ended") return "tenantGate.ended";
     return "tenantGate.message";
   }
 
@@ -76,7 +79,7 @@
     if (current === "ok") return true;
     noticeText.textContent = text(messageKey(current));
     noticeButton.textContent = text("tenantGate.go");
-    noticeButton.hidden = current === "loading" || current === "setup";
+    noticeButton.hidden = ["loading", "setup", "ended"].includes(current);
     notice.dataset.kind = "";
     notice.hidden = false;
     window.clearTimeout(noticeTimer);
@@ -108,7 +111,7 @@
       const message = element.querySelector("[data-tenant-gate-text]");
       if (message) message.textContent = text(messageKey(current));
       const button = element.querySelector("[data-tenant-gate-go]");
-      if (button) button.hidden = current === "loading" || current === "setup";
+      if (button) button.hidden = ["loading", "setup", "ended"].includes(current);
     });
     if (ok && notice.dataset.kind !== "lock") hideNotice();
     // 交易限制的一行提示（商店上方），時間到自動消失

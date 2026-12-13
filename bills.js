@@ -342,7 +342,8 @@
       return index ? [" · ", span] : [span];
     }));
     const ended = MONTH_PATTERN.test(myRental.endMonth || "");
-    renderPlanChange(plan, nextPlan, ended);
+    // v2.8.51：已經核准不續租的，下個月就沒有租約了，不給換方案
+    renderPlanChange(plan, nextPlan, ended || MONTH_PATTERN.test(myRental.leaveMonth || ""));
     const button = $("#plan-cancel");
     if (button.classList.contains("is-confirming")) return;
     if (ended) {
@@ -959,6 +960,7 @@
       if (rentalAction === "end") {
         await rentalReference.update({ endMonth: monthOf(todayYmd()), updatedAt: Date.now() });
         if (adminCancels.has(rental.uid)) await db().collection("cancelRequests").doc(rental.uid).delete().catch(() => {});
+        await dropPlanRequest(rental.uid);
         return;
       }
       if (rentalAction === "cancelApprove" || rentalAction === "cancelDecline") {
@@ -1095,6 +1097,11 @@
     }
   });
 
+  // v2.8.51：租約結束（或核准不續租）時，還沒處理的換方案申請一起拿掉，下個月已經沒有租約了
+  async function dropPlanRequest(uid) {
+    if (adminPlanRequests.has(uid)) await db().collection("planRequests").doc(uid).delete().catch(() => {});
+  }
+
   // v2.8.45 核准／拒絕取消訂閱：違約金照現在重算。未滿 6 個月＝提前解約（馬上結束、開違約金，可免除）；滿了＝這個月底結束
   async function answerCancel(rental, approve, card) {
     if (!adminCancels.has(rental.uid)) return;
@@ -1103,7 +1110,7 @@
     const penalty = penaltyFor(rental, today);
     const now = Date.now();
     let key = "plan.notifyCancelDeclined";
-    const values = { amount: penalty.amount, month: monthLabel(addMonths(current, 1)) };
+    const values = { amount: penalty.amount, month: monthLabel(addMonths(current, 1)), end: monthLabel(current) };
     if (approve) {
       if (penalty.amount > 0) {
         const waived = Boolean(card.querySelector("[data-waive]")?.checked);
@@ -1121,6 +1128,7 @@
       }
     }
     await db().collection("cancelRequests").doc(rental.uid).delete();
+    if (approve) await dropPlanRequest(rental.uid);
     await notify(rental.uid, text(`${key}Title`, values), text(`${key}Body`, values), `${rental.uid}_cancel_${current}`);
   }
 
@@ -1147,6 +1155,7 @@
         updatedAt: now
       });
       if (adminCancels.has(rental.uid)) await db().collection("cancelRequests").doc(rental.uid).delete().catch(() => {});
+      await dropPlanRequest(rental.uid);
       const values = { month: monthLabel(late.month), days: late.lateDays, amount: penalty.amount, name: window.eloTenants?.nameOf?.(rental.uid) || rental.name || "" };
       await notify(rental.uid, text("bills.breachTitle", values), text(penalty.amount > 0 ? "bills.breachBody" : "bills.breachBodyNoFee", values), `${rental.uid}_breach`);
       await notify("admin", text("bills.breachAdminTitle", values), text("bills.breachAdminBody", values), `${rental.uid}_breach`);
@@ -1325,9 +1334,13 @@
     if (!window.eloAuthUser) return { tenant: false, steamId: "", tradeUrl: "", name: "", avatar: "", tradeLockUntil: 0, key: "", since: 0 };
     if (!currentUser || currentUser.uid !== window.eloAuthUser.uid || !myRentalLoaded) return null;
     const steamId = /^\d{17}$/.test(myRental?.accountSteamId || "") ? myRental.accountSteamId : "";
+    // v2.8.51：租約的最後一個月已經過了（管理員還沒打開網站把帳號清掉）也算結束，不能再用點數功能
+    const end = endOf(myRental);
+    const over = MONTH_PATTERN.test(end) && end < monthOf(todayYmd());
     // v2.8.28：帳號名稱、頭像（歡迎視窗用）、交易限制到什麼時候（locks.js 從名冊同步）
     return {
-      tenant: Boolean(steamId),
+      tenant: Boolean(steamId) && !over,
+      ended: over || (Boolean(myRental) && !steamId && MONTH_PATTERN.test(end)),
       steamId,
       tradeUrl: steamId ? String(myRental.accountTradeUrl || "") : "",
       name: steamId ? String(myRental.accountName || "") : "",

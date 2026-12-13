@@ -147,11 +147,31 @@ await check("被撤銷不能申請 VIP", false, () => setDoc(doc(alice(), "planR
 await check("被撤銷不能重試賣回", false, () => updateDoc(doc(alice(), "sellBacks/aliceDone_0_0"), { status: "pending", updatedAt: now }));
 await check("被撤銷不能上傳儲值截圖", false, () => setDoc(doc(alice(), "topups/aliceTop/attachments/0"), { dataUrl: "data:image/png;base64,AAAA", name: "a.png", createdAt: now }));
 await check("被撤銷不能申請儲值", false, () => setDoc(doc(alice(), "topups/t3"), { uid: "alice", userName: "A", message: "hi", requestedAmount: 100, attachmentCount: 0, status: "pending", creditedAmount: 0, adminNote: "", createdAt: now, updatedAt: now }));
+// v2.8.51：被撤銷的帳號不能發通知、新增收藏、申請取消
+const note = (from) => ({ to: "admin", from, title: "x", body: "", link: "", orderId: "", read: false, createdAt: now });
+await check("被撤銷不能發通知給管理員", false, () => addDoc(collection(alice(), "notifications"), note("alice")));
+await check("沒被撤銷可以發通知給管理員", true, () => addDoc(collection(bob(), "notifications"), note("bob")));
+const favorite = (db, uid, id) => { const batch = writeBatch(db); batch.set(doc(db, `productFavorites/${id}/voters/${uid}`), { uid }); batch.set(doc(db, `productFavoriteCounts/${id}`), { count: 1 }); return batch.commit(); };
+await check("被撤銷不能新增收藏", false, () => favorite(alice(), "alice", "fav1"));
+await check("沒被撤銷可以新增收藏", true, () => favorite(bob(), "bob", "fav2"));
+await check("被撤銷不能申請取消", false, () => setDoc(doc(alice(), "cancelRequests/alice"), { uid: "alice", requestedAt: now, kind: "normal", penalty: 0 }));
 await seed(async (db) => { await setDoc(doc(db, "siteSettings/site"), { maintenance: true, maintenanceMessage: "", announcement: "", updatedAt: now }); });
 await check("暫停營運時管理員照樣可以下單", true, () => setDoc(doc(admin(), "orders/m0"), order({ uid: "adminUid" })));
 await check("暫停營運不能下單", false, () => setDoc(doc(alice(), "orders/m1"), order()));
 await check("暫停營運時管理員照樣可以", true, () => setDoc(doc(admin(), "listings/L3"), { name: "X", game: "CS2", category: "item", description: "", price: 1, stock: 1, tags: [], imageUrl: "", source: "custom", listed: true, createdAt: now }));
 await check("暫停營運不能賣回", false, () => setDoc(doc(alice(), "sellBacks/aliceDone_0_0x"), { uid: "alice", orderId: "aliceDone", itemIndex: 0, unit: 0, status: "pending", createdAt: now, updatedAt: now }));
+
+// ----- v2.8.51 租約最後一個月過了就不能再用點數功能 -----
+const endedSeed = (extra) => seed(async (db) => { await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100, accountSteamId: "76561198591653291", accountTradeUrl: "", endMonth: "", ...extra }); });
+await endedSeed({ endMonth: "2020-01" });
+await check("租約月份過了不能下單", false, () => setDoc(doc(alice(), "orders/e1"), order()));
+await endedSeed({ leaveMonth: "2020-01" });
+await check("不續租的月份過了不能下單", false, () => setDoc(doc(alice(), "orders/e2"), order()));
+const thisMonth = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 7);
+await endedSeed({ endMonth: thisMonth });
+await check("最後一個月當月還能下單", true, () => setDoc(doc(alice(), "orders/e4"), order()));
+await endedSeed({ endMonth: "2099-12" });
+await check("租約還沒到最後一個月可以下單", true, () => setDoc(doc(alice(), "orders/e3"), order()));
 
 // ----- v2.8 鎖定物品 -----
 const lockSeed = async (db) => {
