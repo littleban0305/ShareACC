@@ -272,12 +272,11 @@
       link.setAttribute("aria-label", text("inspect.aria", { name: item.name }));
       name.append(link);
     }
-    const meta = element("span", "order-item-meta");
     const value = Number.isInteger(item.price) ? item.price : Number(item.value) || 0;
-    meta.textContent = [
+    const meta = window.eloMeta.make("span", "order-item-meta", [
       quantityLabel && item.quantity > 1 ? text("orders.quantity", { count: item.quantity }) : "",
       value ? `${value.toLocaleString()} 點` : ""
-    ].filter(Boolean).join(" · ");
+    ]);
     row.append(art, name, meta);
     return row;
   }

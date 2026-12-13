@@ -254,7 +254,7 @@
     if (account.memberSinceMs) info.push(text("accounts.since", { date: formatDay(account.memberSinceMs) }));
     else if (account.memberSince) info.push(text("accounts.sinceRaw", { date: account.memberSince }));
     if (account.note) info.push(account.note);
-    card.append(element("div", "order-buyer", info.join(" · ")));
+    card.append(window.eloMeta.make("div", "order-buyer", info));
 
     // 小助理讀到的狀況：沒公開、VAC 紀錄、讀取中、讀取失敗
     const alerts = [];
@@ -372,9 +372,9 @@
     head.append(
       window.eloTenants?.avatar?.(uid) || element("span", ""),
       element("strong", "order-number", window.eloTenants?.nameOf?.(uid) || `…${uid.slice(-6)}`),
-      element("span", "order-time", [text(application.plan ? "applications.appliedAtPlan" : "applications.appliedAt", {
-        date: dateLabel(application.appliedAt), name: window.eloBills?.planName?.(application.plan) || ""
-      }), application.rulesAgreedAt ? text("modal.rulesAgreedAt", { time: formatTime(application.rulesAgreedAt) }) : ""].filter(Boolean).join(" · "))
+      window.eloMeta.make("span", "order-time", [text("applications.appliedAt", { date: dateLabel(application.appliedAt) }),
+        application.plan ? text("applications.pickedPlan", { name: window.eloBills?.planName?.(application.plan) || "" }) : "",
+        application.rulesAgreedAt ? text("modal.rulesAgreedAt", { time: formatTime(application.rulesAgreedAt) }) : ""])
     );
     card.append(head);
 

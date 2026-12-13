@@ -249,11 +249,11 @@
     else body.append(changeNode(item.field, item.from, item.to));
     card.append(body);
     const amount = Number(item.amount) || 0;
-    const meta = element("p", "order-note", text(mode === "admin" ? "watch.metaAdmin" : "watch.metaUser", {
-      time: formatTime(item.detectedAt),
-      name: item.name || text("watch.noTenant"),
-      amount: amount ? text("watch.amount", { amount: amount.toLocaleString() }) : text("watch.amountPending")
-    }));
+    const meta = window.eloMeta.make("p", "order-note", [
+      text("watch.metaTime", { time: formatTime(item.detectedAt) }),
+      mode === "admin" ? text("watch.metaTenant", { name: item.name || text("watch.noTenant") }) : "",
+      amount ? text("watch.amount", { amount: amount.toLocaleString() }) : text("watch.amountPending")
+    ]);
     card.append(meta);
     if (mode !== "admin") return card;
 

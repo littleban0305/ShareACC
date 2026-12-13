@@ -58,7 +58,7 @@
     if (state.isAdmin && state.site.maintenance) lines.push(text("siteAdmin.maintenanceBanner"));
     if (state.site.announcement) lines.push(state.site.announcement);
     const banner = $("#site-banner");
-    banner.textContent = lines.join("　·　");
+    banner.textContent = lines.join("\n");
     banner.hidden = !lines.length;
     banner.dataset.kind = state.isAdmin && state.site.maintenance ? "warning" : "info";
   }

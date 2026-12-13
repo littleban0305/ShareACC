@@ -523,12 +523,11 @@
     const title = document.createElement("strong");
     title.textContent = listing.name;
     title.title = listing.name;
-    const details = document.createElement("span");
-    details.textContent = [
+    const details = window.eloMeta.make("span", "", [
       gameLabel(listing.game),
       categoryLabel(listing.category),
       listing.source === "steam" ? text("admin.sourceSteam") : text("admin.sourceCustom")
-    ].filter(Boolean).join(" · ");
+    ]);
     const state = document.createElement("span");
     state.className = "admin-row-state";
     meta.append(title, details, state);
@@ -1287,7 +1286,7 @@
       const entry = steamItems.find((candidate) => candidate.key === detailButton.dataset.steamDetail);
       if (entry) window.eloApp?.openItemModal({
         name: entry.name,
-        type: [entry.type, entry.count > 1 ? text("admin.steamCount", { count: entry.count }) : ""].filter(Boolean).join(" · "),
+        type: [entry.type, entry.count > 1 ? text("admin.steamCount", { count: entry.count }) : ""].filter(Boolean).join("　"),
         iconUrl: entry.iconUrl,
         details: entry.details,
         marketHashName: entry.marketHashName

@@ -467,7 +467,7 @@ function renderCart() {
     const product = products.find((item) => item.id === id);
     return `<div class="cart-row">
       <div class="cart-row-visual has-thumb">${product.iconUrl ? `<img src="${escapeHtml(product.iconUrl)}" alt="" loading="lazy">` : productArtwork(product)}</div>
-      <div class="cart-row-info"><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(copy.games.cs2)}${product.wear === copy.product.notApplicable ? "" : ` · ${escapeHtml(product.wear)}`}</span></div>
+      <div class="cart-row-info"><strong>${escapeHtml(product.name)}</strong><span class="meta-line"><span class="meta-part">${escapeHtml(copy.games.cs2)}</span>${product.wear === copy.product.notApplicable ? "" : `<span class="meta-part">${escapeHtml(product.wear)}</span>`}</span></div>
       <strong class="cart-row-price">${product.price.toLocaleString()} ${escapeHtml(t("product.currency"))}</strong>
       <div class="quantity-control">
         <button type="button" data-quantity="${id}" data-change="-1" aria-label="${escapeHtml(t("cart.remove", { name: product.name }))}">-</button>
@@ -784,10 +784,10 @@ function inspectLinkMarkup(details, name = "", short = false) {
 }
 
 function itemDetailMarkup(details) {
-  const summary = window.eloItemDetails.summary(details);
+  const parts = details ? window.eloItemDetails.summaryParts(details) : [];
   const extras = window.eloItemDetails.extras(details);
-  if (!summary && !extras.length) return "";
-  return `<span class="item-detail${details?.q === "st" ? " is-stattrak" : ""}${details?.q === "sv" ? " is-souvenir" : ""}">${summary ? `<span>${escapeHtml(summary)}</span>` : ""}${extras.map((line) => `<span class="item-detail-extra" title="${escapeHtml(line)}">${escapeHtml(line)}</span>`).join("")}</span>`;
+  if (!parts.length && !extras.length) return "";
+  return `<span class="item-detail${details?.q === "st" ? " is-stattrak" : ""}${details?.q === "sv" ? " is-souvenir" : ""}">${parts.length ? `<span class="meta-line">${parts.map((part) => `<span class="meta-part">${escapeHtml(part)}</span>`).join("")}</span>` : ""}${extras.map((line) => `<span class="item-detail-extra" title="${escapeHtml(line)}">${escapeHtml(line)}</span>`).join("")}</span>`;
 }
 
 // 監聽網站小助理寫回來的庫存；只存在雲端，所以換裝置看到的都一樣

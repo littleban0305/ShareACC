@@ -523,3 +523,29 @@ body.ui-modal-open .toast { z-index: 85 !important; }
 
 /* v2.8.49：已經領過首次點數的租借成功視窗不放領取按鈕 */
 .welcome-claim[hidden] { display: none !important; }
+
+/* ---------- v2.8.51 一行好幾段資訊：用間距分開，不用「·」 ---------- */
+.meta-line:not(#_) { display: inline-flex !important; flex-wrap: wrap !important; align-items: baseline; column-gap: 14px !important; row-gap: 2px !important; }
+:is(div, p).meta-line:not(#_) { display: flex !important; }
+.meta-line > .meta-part { white-space: nowrap; min-width: 0; }
+.meta-line > .meta-part:not(#_) { font-size: inherit !important; font-weight: inherit; }
+.meta-line > .meta-part.is-long { white-space: normal; overflow-wrap: anywhere; }
+.meta-stack:not(#_) { flex-direction: column !important; align-items: flex-start !important; row-gap: 4px !important; }
+.meta-stack > .meta-part { white-space: normal; }
+
+/* v2.8.51 頁面標題位置統一 */
+:is(.wallet-page, .admin-page, .apply-page):not(#_) { padding-top: 53px; }
+@media (max-width: 720px) {
+  :is(.wallet-page, .admin-page, .apply-page):not(#_) { padding-top: 20px !important; }
+}
+.account-delete .account-form-footer:not(#_) { margin-top: 14px; }
+.admin-rental-fields + .account-sub:not(#_) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.6; }
+.site-admin-block > h2:not(:first-child):not(#_) { margin-top: 18px; }
+.order-status.watch-status-open:not(#_) { color: #ff8a8a; background: rgba(255, 107, 107, .13); }
+.order-status.watch-status-paid:not(#_) { color: #50dbc5; background: rgba(80, 219, 197, .12); }
+.order-status.watch-status-revoked:not(#_) { color: #94a0a8; background: #1c2b30; }
+.bills-layout:not(#_) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 720px) {
+  #item-modal-actions:not(#_) { display: grid; grid-auto-flow: row; }
+  #item-modal-actions > button:not(#_) { width: 100%; }
+}

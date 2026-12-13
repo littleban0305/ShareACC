@@ -335,12 +335,7 @@
     const sub = [text("plan.monthly", { rent: rentFor(myRental, current) }), text("plan.since", { month: monthLabel(myRental.startMonth) }), progressText(myRental, myBills)];
     if (nextPlan !== plan) sub.push(text("plan.switching", { month: monthLabel(next), name: planName(nextPlan) }));
     // v2.8.50：每一段自己不換行，放不下時整段換到下一行（例如「已付 1 / 6 個月」不會被拆開）
-    $("#plan-sub").replaceChildren(...sub.flatMap((part, index) => {
-      const span = document.createElement("span");
-      span.className = "plan-sub-part";
-      span.textContent = part;
-      return index ? [" · ", span] : [span];
-    }));
+    window.eloMeta.fill($("#plan-sub"), sub);
     const ended = MONTH_PATTERN.test(myRental.endMonth || "");
     // v2.8.51：已經核准不續租的，下個月就沒有租約了，不給換方案
     renderPlanChange(plan, nextPlan, ended || MONTH_PATTERN.test(myRental.leaveMonth || ""));
@@ -760,7 +755,7 @@
     if (nextPlan !== plan && !ended) info.push(text("plan.switching", { month: monthLabel(addMonths(current, 1)), name: planName(nextPlan) }));
     const planRequest = adminPlanRequests.get(rental.uid);
     if (planRequest && !ended) info.push([text("plan.adminChangeRequested", { date: dateLabel(todayYmd(Number(planRequest.requestedAt) || Date.now())), name: planName(planRequest.plan) }),
-      Number(planRequest.rulesAgreedAt) ? text("modal.rulesAgreedAt", { time: agreedTime(planRequest.rulesAgreedAt) }) : ""].filter(Boolean).join(" · "));
+      Number(planRequest.rulesAgreedAt) ? text("modal.rulesAgreedAt", { time: agreedTime(planRequest.rulesAgreedAt) }) : ""].filter(Boolean).join("，"));
     if (current === rental.startMonth) info.push(text("bills.infoTrial"));
     if (ended) info.push(text("bills.infoEnded", { month: monthLabel(rental.endMonth) }));
     const leaving = !ended && MONTH_PATTERN.test(rental.leaveMonth || "");
@@ -775,7 +770,7 @@
     if (rental.penalty?.waived) info.push(text("bills.penaltyWaived", { reason: text(`bills.waive_${rental.penalty.waiveReason}`) }));
     const welcome = adminRewards.get(`${rental.uid}_welcome`);
     if (welcome) info.push(text("bills.infoWelcome", { points: Number(welcome.amount) || 0 }));
-    card.append(element("div", "order-buyer", info.join(" · ")));
+    card.append(window.eloMeta.make("div", "order-buyer", info, { stack: true }));
 
     if (unpaid.length) {
       const rows = element("div", "bill-rows");

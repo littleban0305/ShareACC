@@ -133,8 +133,8 @@
     return map;
   }
 
-  // 給畫面用的文字，例如「戰場實測 · 0.165214 · 圖案 134」
-  function summary(details) {
+  // 給畫面用的幾段文字，例如 ["戰場實測", "0.165214", "圖案 134"]
+  function summaryParts(details) {
     if (!details) return "";
     const parts = [];
     if (details.q === "st") parts.push("StatTrak™");
@@ -142,7 +142,11 @@
     if (details.w) parts.push(details.w);
     if (Number.isFinite(details.f)) parts.push(details.f.toFixed(6));
     if (Number.isFinite(details.p)) parts.push(`圖案 ${details.p}`);
-    return parts.join(" · ");
+    return parts;
+  }
+
+  function summary(details) {
+    return details ? summaryParts(details).join(" ") : "";
   }
 
   function extras(details) {
@@ -169,7 +173,7 @@
     return /^steam:\/\/(run|rungame)\/730\/[A-Za-z0-9%:/+._-]*$/.test(link) && link.length <= 400 ? link : "";
   }
 
-  const api = { extract, propertiesByAsset, summary, extras, pick, inspectLink, safeInspect };
+  const api = { extract, propertiesByAsset, summary, summaryParts, extras, pick, inspectLink, safeInspect };
   root.eloItemDetails = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

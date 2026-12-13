@@ -208,6 +208,28 @@
   });
   document.getElementById("rules-agree-close")?.addEventListener("click", () => finishRules(null));
 
+  // v2.8.51 共用：一行裡有好幾段資訊時，用間距分開（不用「·」）
+  // fill(el, parts) 把 el 變成 .meta-line，每段一個 .meta-part；stack: true 就每段一行
+  function fillMeta(el, parts, options = {}) {
+    const list = (parts || []).filter((part) => part !== null && part !== undefined && String(part).trim() !== "");
+    el.classList.add("meta-line");
+    el.classList.toggle("meta-stack", Boolean(options.stack));
+    el.replaceChildren(...list.map((part) => {
+      const span = document.createElement("span");
+      span.className = "meta-part";
+      if (String(part).length > 18) span.classList.add("is-long");
+      span.textContent = String(part);
+      return span;
+    }));
+    return el;
+  }
+  function makeMeta(tag, className, parts, options) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    return fillMeta(el, parts, options);
+  }
+  window.eloMeta = { fill: fillMeta, make: makeMeta };
+
   window.eloModal = { confirm: confirmDialog, rulesAgree };
   syncBodyLock();
 })();

@@ -393,11 +393,11 @@
     const head = element("div", "order-head");
     const person = element("span", "lock-row");
     const info = element("div", "lock-row-info");
-    info.append(element("strong", "", request.name || ""), element("span", "", text("locks.requestBy", {
-      name: tenantName(request.uid) || text("locks.someone"),
-      account: accountName(request.accountId),
-      time: formatTime(request.createdAt)
-    })));
+    info.append(element("strong", "", request.name || ""), window.eloMeta.make("span", "", [
+      tenantName(request.uid) || text("locks.someone"),
+      accountName(request.accountId),
+      formatTime(request.createdAt)
+    ]));
     person.append(iconOf(request.iconUrl), info);
     head.append(person);
     card.append(head);

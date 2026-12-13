@@ -173,7 +173,7 @@
     head.setAttribute("aria-expanded", String(openUid === user.uid));
     const info = element("span", "user-info");
     const name = element("strong", "user-name", user.name || text("users.unnamed"));
-    const meta = element("span", "user-meta", `${user.createdAt ? text("users.joined", { date: formatDate(user.createdAt) }) : text("users.joinedUnknown")} · ${user.uid.slice(-6)}`);
+    const meta = window.eloMeta.make("span", "user-meta", [user.createdAt ? text("users.joined", { date: formatDate(user.createdAt) }) : text("users.joinedUnknown"), user.uid.slice(-6)]);
     info.append(name, meta);
     const tags = element("span", "user-tags");
     if (user.isAdmin) tags.append(tag(text("users.tagAdmin"), "admin"));
