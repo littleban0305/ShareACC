@@ -14,6 +14,7 @@
 //   3. 對方接受 → 退當初點數價格的 rate%（siteSettings/sellBack，預設 80%）；拒絕／逾時 → 不退
 
 import { isRateLimit } from "./steam-gate.mjs";
+import { bestFirst, displayUpdate } from "./stack.mjs";
 
 export { isRateLimit };
 export const ACTIVE_STATES = ["sending", "confirming", "sent", "escrow"];
@@ -146,7 +147,8 @@ export function pickAssets(order, listings, inventory, reserved = new Set()) {
   for (const [listingId, quantity] of quantities(order)) {
     const listing = listings.get(listingId);
     const picked = [];
-    for (const assetId of listing.steam.assetIds.map(String)) {
+    // v2.8.44：同名疊加的商品，先送磨損值最低的那件
+    for (const assetId of bestFirst(listing)) {
       if (picked.length >= quantity) break;
       if (available.has(assetId) && !used.has(assetId)) picked.push(assetId);
       used.add(assetId);
@@ -496,6 +498,12 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
         const stock = Number(listingSnapshot.data().stock) || 0;
         const update = { stock: Math.max(0, stock - totals.get(listingRefs[index].id)), updatedAt: time };
         if (give.length) update["steam.assetIds"] = FieldValue.arrayRemove(...give);
+        // v2.8.44：賣掉的那幾件從 copies 拿掉，商店改顯示剩下磨損值最低的那件
+        const listingData = listingSnapshot.data();
+        const sold = new Set(give);
+        const copies = listingData.steam?.copies;
+        if (copies && typeof copies === "object") give.filter((assetId) => assetId in copies).forEach((assetId) => { update[`steam.copies.${assetId}`] = FieldValue.delete(); });
+        Object.assign(update, displayUpdate(listingData, (listingData.steam?.assetIds || []).map(String).filter((assetId) => !sold.has(assetId))));
         tx.update(listingRefs[index], update);
       });
       if (charge > 0) {

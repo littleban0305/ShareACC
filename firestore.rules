@@ -153,7 +153,7 @@ service cloud.firestore {
     }
 
     function validListing(data) {
-      return data.keys().hasOnly(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "steam", "listed", "missing", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "steam", "listed", "missing", "stockAdjust", "createdAt", "updatedAt"])
         && data.keys().hasAll(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "listed", "createdAt"])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
         && data.game == "CS2"
@@ -172,6 +172,10 @@ service cloud.firestore {
         && (!("missing" in data) || data.missing == null
           || (data.missing is map && data.missing.keys().hasOnly(["since", "auto", "kept"])
             && data.missing.since is int && data.missing.auto is bool && data.missing.kept is bool))
+        // v2.8.44：小助理自動調低庫存時記下原本的數量（物品回來再調回去）
+        && (!("stockAdjust" in data) || data.stockAdjust == null
+          || (data.stockAdjust is map && data.stockAdjust.keys().hasOnly(["from"]) && data.stockAdjust.from is int
+            && data.stockAdjust.from >= 0 && data.stockAdjust.from <= 100000))
         && data.createdAt is int;
     }
 

@@ -1067,3 +1067,15 @@ body.admin-modal-open .toast { z-index: 70; }
 }
 .admin-missing[hidden] { display: none; }
 .admin-missing-note { flex: 1 1 220px; }
+
+/* v2.8.44：上架時已有同名商品，提示會疊加到原本那筆 */
+.admin-stack-note {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 10px;
+  background: rgba(45, 212, 191, 0.08);
+  color: #b9f5ea;
+  font-size: 13px;
+}
+.admin-stack-note[hidden] { display: none; }

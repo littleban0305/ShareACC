@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css?v=65">
-    <link rel="stylesheet" href="admin.css?v=19">
+    <link rel="stylesheet" href="admin.css?v=20">
     <link rel="stylesheet" href="profile.css?v=19">
     <link rel="stylesheet" href="orders.css?v=6">
     <link rel="stylesheet" href="wallet.css?v=2">
@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="plans.css?v=3">
     <link rel="stylesheet" href="modal.css?v=3">
     <link rel="stylesheet" href="brand-anim.css?v=3">
-    <script src="content.js?v=130" defer></script>
+    <script src="content.js?v=131" defer></script>
     <script src="modal.js?v=1" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -33,7 +33,7 @@
     <script src="app.js?v=77" defer></script>
     <script src="auth.js?v=36" defer></script>
     <script src="pricing.js?v=1" defer></script>
-    <script src="admin.js?v=27" defer></script>
+    <script src="admin.js?v=28" defer></script>
     <script src="orders.js?v=25" defer></script>
     <script src="sellback.js?v=6" defer></script>
     <script src="wallet.js?v=7" defer></script>
@@ -514,6 +514,7 @@
                 <p id="admin-create-source"></p>
               </div>
               <div class="admin-create-fields">
+                <p class="admin-stack-note admin-field-wide" id="admin-stack-note" hidden></p>
                 <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldName"></span><input id="admin-create-name" type="text" maxlength="100" required></label>
                 <label class="admin-field" id="admin-create-category-field"><span class="admin-field-label" data-copy="admin.fieldCategory"></span><select class="admin-select" id="admin-create-category"></select></label>
                 <label class="admin-field"><span class="admin-field-label" data-copy="admin.fieldTwd"></span><input id="admin-create-twd" type="number" min="0" step="any" inputmode="decimal" data-copy-placeholder="admin.twdPlaceholder"></label>

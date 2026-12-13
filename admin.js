@@ -24,6 +24,7 @@
   const createForm = $("#admin-create-form");
   const createStatus = $("#admin-create-status");
   const createSubmit = $("#admin-create-submit");
+  const stackNote = $("#admin-stack-note");
   const createArt = $("#admin-create-art");
   const createSourceLabel = $("#admin-create-source");
   const steamPicker = $("#admin-steam-picker");
@@ -682,6 +683,8 @@
       updateSaveIndicator();
       return;
     }
+    // v2.8.44：管理員自己改了庫存，就清掉小助理自動調整的記號（以後不會再調回原本的數量）
+    if (Number(listingById(id).stock) !== result.data.stock && listingById(id).stockAdjust) result.data.stockAdjust = null;
     setRowStatus(row, "admin.rowSaving", "info");
     const outcome = await trackSave(() => db().collection("listings").doc(id).update(result.data));
     const latestRow = rowFor(id);
@@ -851,7 +854,78 @@
     createTags.setTags([]);
     selectedSteamItem = null;
     steamGrid.querySelectorAll(".is-selected").forEach((element) => element.classList.remove("is-selected"));
+    showStackNote();
     updateCreatePreview();
+  }
+
+  // ---------- v2.8.44：同名物品疊加到原本那筆 ----------
+  // 名稱一樣 = 市場名稱去掉最後的磨損等級括號（不同磨損也疊在一起）；StatTrak™、紀念品是名稱的一部分，不會跟一般版疊
+  const WEAR_SUFFIX = /\s*\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)\s*$/;
+  function baseName(marketHashName) {
+    return String(marketHashName || "").replace(WEAR_SUFFIX, "").trim();
+  }
+
+  // 要疊加到哪一筆：從 Steam 上架、名稱一樣的商品（有好幾筆就用最早上架的）
+  function stackTarget(item) {
+    const name = baseName(item?.marketHashName);
+    if (!name) return null;
+    return listings.filter((listing) => listing.source === "steam" && baseName(listing.steam?.marketHashName) === name)
+      .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0))[0] || null;
+  }
+
+  function newStackIds(item, target) {
+    const have = new Set((target?.steam?.assetIds || []).map(String));
+    return item.assetIds.map(String).filter((id) => !have.has(id));
+  }
+
+  function showStackNote() {
+    const target = createMode === "steam" && selectedSteamItem ? stackTarget(selectedSteamItem) : null;
+    stackNote.hidden = !target;
+    if (!target) return;
+    const count = Math.min(newStackIds(selectedSteamItem, target).length, parseStock(createFields.stock.value).value || 0);
+    stackNote.textContent = newStackIds(selectedSteamItem, target).length
+      ? text("admin.stackNote", { name: target.name, count })
+      : text("admin.stackAlready", { name: target.name });
+  }
+
+  // 每一件的資料：v2.8.44 以前上架的沒有 copies，就用商品本身的資料
+  function copyOf(listing, id) {
+    const copy = listing.steam?.copies?.[id];
+    if (copy && typeof copy === "object") return { m: String(copy.m || ""), d: copy.d || {}, i: String(copy.i || "") };
+    return { m: String(listing.steam?.marketHashName || ""), d: listing.steam?.details || {}, i: String(listing.imageUrl || "") };
+  }
+
+  async function stackOnto(targetId, item, wanted) {
+    const reference = db().collection("listings").doc(targetId);
+    return db().runTransaction(async (tx) => {
+      const snapshot = await tx.get(reference);
+      if (!snapshot.exists) throw new Error(text("admin.stackGone"));
+      const listing = snapshot.data();
+      const oldIds = (listing.steam?.assetIds || []).map(String);
+      const add = newStackIds(item, listing).slice(0, Math.max(0, Math.min(wanted, 100 - oldIds.length)));
+      if (!add.length) throw new Error(text("admin.stackAlready", { name: listing.name }));
+      const copies = {};
+      oldIds.forEach((id) => { copies[id] = copyOf(listing, id); });
+      const details = window.eloItemDetails.pick(item.details);
+      const icon = /^https:\/\//.test(item.iconUrl || "") ? item.iconUrl : "";
+      add.forEach((id) => { copies[id] = { m: item.marketHashName, d: details, i: icon }; });
+      const assetIds = [...oldIds, ...add];
+      // 商店顯示磨損值最低的那件（不知道磨損值的排後面）
+      const floatOf = (id) => (Number.isFinite(Number(copies[id].d?.f)) ? Number(copies[id].d.f) : Infinity);
+      const shown = assetIds.map((id, index) => ({ id, index, f: floatOf(id) })).sort((a, b) => (a.f - b.f) || (a.index - b.index))[0].id;
+      const best = copies[shown];
+      const update = {
+        stock: (Number(listing.stock) || 0) + add.length,
+        steam: { ...listing.steam, marketHashName: best.m || listing.steam?.marketHashName || "", details: best.d || {}, assetIds, copies, shown },
+        missing: null,
+        updatedAt: Date.now()
+      };
+      if (/^https:\/\//.test(best.i)) update.imageUrl = best.i;
+      if (listing.stockAdjust) update.stockAdjust = { from: (Number(listing.stockAdjust.from) || 0) + add.length };
+      if (createFields.listed.checked) update.listed = true;
+      tx.update(reference, update);
+      return { name: listing.name, count: add.length };
+    });
   }
 
   function setCreateMode(mode) {
@@ -880,6 +954,7 @@
     });
   }
   createFields.category.addEventListener("change", updateCreatePreview);
+  createFields.stock.addEventListener("input", showStackNote);
 
   createForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -889,6 +964,30 @@
     }
     if (createMode === "steam" && !selectedSteamItem) {
       setCreateStatus("admin.steamSelectFirst", "error");
+      return;
+    }
+    const target = createMode === "steam" ? stackTarget(selectedSteamItem) : null;
+    if (target) {
+      const wanted = parseStock(createFields.stock.value);
+      if (wanted.error || wanted.value < 1) {
+        setCreateStatus(wanted.error || "admin.stockInvalid", "error");
+        createFields.stock.focus();
+        return;
+      }
+      createSubmit.disabled = true;
+      setCreateStatus("admin.createSaving", "info");
+      let stacked = null;
+      const outcome = await trackSave(async () => { stacked = await stackOnto(target.id, selectedSteamItem, wanted.value); });
+      createSubmit.disabled = false;
+      if (outcome === true && stacked) {
+        failedSaves = 0;
+        setCreateStatus("admin.stackSuccess", "success", stacked);
+        resetCreateForm();
+      } else {
+        failedSaves += 1;
+        setCreateStatus("admin.createError", "error", { message: outcome?.message || "unknown" });
+      }
+      updateSaveIndicator();
       return;
     }
     const name = createFields.name.value.trim();
@@ -1122,7 +1221,7 @@
 
   function listedMarketNames() {
     return new Set(listings.filter((listing) => listing.source === "steam" && listing.steam?.marketHashName)
-      .map((listing) => listing.steam.marketHashName));
+      .map((listing) => baseName(listing.steam.marketHashName)));
   }
 
   function renderSteamGrid() {
@@ -1151,7 +1250,7 @@
         count.textContent = text("admin.steamCount", { count: item.count });
         card.append(count);
       }
-      if (listed.has(item.marketHashName)) {
+      if (listed.has(baseName(item.marketHashName))) {
         const badge = document.createElement("span");
         badge.className = "admin-steam-badge";
         badge.textContent = text("admin.steamAlreadyListed");
@@ -1210,7 +1309,16 @@
     createFields.twd.value = "";
     createFields.price.value = "";
     createFields.twd.dispatchEvent(new Event("input", { bubbles: true }));
+    // v2.8.44：已經有同名商品就疊加上去，表單顯示原本那筆的名稱和價格，庫存欄是這次要加幾件
+    const target = stackTarget(item);
+    if (target) {
+      createFields.name.value = target.name || item.name;
+      if (CATEGORY_KEYS.includes(target.category)) createFields.category.value = target.category;
+      createFields.price.value = target.price == null ? "" : String(target.price);
+      createFields.stock.value = String(newStackIds(item, target).length);
+    }
     setCreateStatus("");
+    showStackNote();
     updateCreatePreview();
     createFields.twd.focus();
   });

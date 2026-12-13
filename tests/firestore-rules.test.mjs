@@ -349,6 +349,13 @@ await check("管理員手動上架時清掉標記", true, () => updateDoc(doc(ad
 await check("標記不能塞其他欄位", false, () => updateDoc(doc(admin(), "listings/L2"), { missing: { since: now, auto: true, kept: false, x: 1 }, updatedAt: now }));
 await check("標記欄位型別要對", false, () => updateDoc(doc(admin(), "listings/L2"), { missing: { since: "昨天", auto: true, kept: false }, updatedAt: now }));
 await check("一般使用者不能改標記", false, () => updateDoc(doc(alice(), "listings/L2"), { missing: null }));
+// v2.8.44：自動調庫存的記號、同名疊加（steam.copies）
+await check("管理員可以記下原本庫存", true, () => updateDoc(doc(admin(), "listings/L2"), { stock: 1, stockAdjust: { from: 3 }, updatedAt: now }));
+await check("管理員改庫存時清掉記號", true, () => updateDoc(doc(admin(), "listings/L2"), { stock: 2, stockAdjust: null, updatedAt: now }));
+await check("記號不能塞其他欄位", false, () => updateDoc(doc(admin(), "listings/L2"), { stockAdjust: { from: 3, x: 1 }, updatedAt: now }));
+await check("記號要是整數", false, () => updateDoc(doc(admin(), "listings/L2"), { stockAdjust: { from: "3" }, updatedAt: now }));
+await check("一般使用者不能改記號", false, () => updateDoc(doc(alice(), "listings/L2"), { stockAdjust: null }));
+await check("管理員疊加同名物品", true, () => updateDoc(doc(admin(), "listings/L2"), { stock: 3, "steam.assetIds": ["1", "2"], "steam.copies": { 1: { m: "AK (Field-Tested)", d: { f: 0.2 }, i: "" }, 2: { m: "AK (Minimal Wear)", d: { f: 0.1 }, i: "" } }, "steam.shown": "2", updatedAt: now }));
 await check("看不到下架中的商品", false, () => getDoc(doc(alice(), "listings/L2")) .then(() => updateDoc(doc(admin(), "listings/L2"), { listed: false, updatedAt: now })).then(() => getDoc(doc(alice(), "listings/L2"))));
 
 await env.cleanup();

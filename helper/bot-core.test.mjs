@@ -5,7 +5,7 @@ import { createBot, partnerSteamId, pickAssets, sellRefund, findSellAsset, TRADE
 
 // ---------- 假的 Firestore（只做機器人用到的部分） ----------
 
-const FieldValue = { arrayRemove: (...values) => ({ __remove: values }) };
+const FieldValue = { arrayRemove: (...values) => ({ __remove: values }), delete: () => ({ __delete: true }) };
 
 function getPath(data, path) {
   return path.split(".").reduce((value, key) => (value == null ? undefined : value[key]), data);
@@ -18,6 +18,7 @@ function applyUpdate(data, update) {
     let target = next;
     keys.slice(0, -1).forEach((key) => { target[key] = target[key] && typeof target[key] === "object" ? target[key] : {}; target = target[key]; });
     const last = keys[keys.length - 1];
+    if (value?.__delete) { delete target[last]; continue; }
     target[last] = value?.__remove ? (target[last] || []).filter((item) => !value.__remove.includes(item)) : value;
   }
   return next;
@@ -642,4 +643,44 @@ test("交易限制：過期的日期不影響；賣回也會等到時間到", as
   sell = context.fake.get("sellBacks", "o1_0_0");
   assert.equal(sell.bot.state, "sent");
   assert.deepEqual(context.steam.sent.at(-1).receive, ["9111"]);
+});
+
+test("同名疊加：先送磨損值最低的，賣掉後商店改顯示下一件最好的", async () => {
+  const inventory = [
+    { assetid: "301", marketHashName: "AK-47 | Redline (Field-Tested)" },
+    { assetid: "302", marketHashName: "AK-47 | Redline (Minimal Wear)" },
+    { assetid: "303", marketHashName: "AK-47 | Redline (Field-Tested)" }
+  ];
+  const context = setup({ inventory });
+  const icon = (n) => `https://img.example/${n}`;
+  context.fake.put("listings", "stack", {
+    name: "AK-47 | Redline", price: 300, stock: 3, listed: true, source: "steam", imageUrl: icon(2),
+    steam: {
+      marketHashName: "AK-47 | Redline (Minimal Wear)", assetIds: ["301", "302", "303"], details: { f: 0.09 }, shown: "302",
+      copies: {
+        301: { m: "AK-47 | Redline (Field-Tested)", d: { f: 0.3 }, i: icon(1) },
+        302: { m: "AK-47 | Redline (Minimal Wear)", d: { f: 0.09 }, i: icon(2) },
+        303: { m: "AK-47 | Redline (Field-Tested)", d: { f: 0.16 }, i: icon(3) }
+      }
+    }
+  });
+  context.fake.put("orders", "o1", purchase([{ listingId: "stack", name: "AK-47 | Redline", price: 300, quantity: 1 }]));
+  await start(context);
+  assert.deepEqual(context.steam.sent[0].give, ["302"]);
+  await context.bot.onOfferChanged(context.fake.get("orders", "o1").bot.offerId, "accepted");
+  await context.bot.idle();
+  let listing = context.fake.get("listings", "stack");
+  assert.equal(listing.stock, 2);
+  assert.deepEqual(listing.steam.assetIds, ["301", "303"]);
+  assert.equal(listing.steam.copies["302"], undefined);
+  assert.equal(listing.steam.shown, "303");
+  assert.equal(listing.steam.marketHashName, "AK-47 | Redline (Field-Tested)");
+  assert.equal(listing.steam.details.f, 0.16);
+  assert.equal(listing.imageUrl, icon(3));
+  assert.equal(listing.price, 300);
+
+  // 第二筆買兩件：先 303 再 301
+  context.fake.put("orders", "o2", purchase([{ listingId: "stack", name: "AK-47 | Redline", price: 300, quantity: 1 }], { createdAt: 2 }));
+  await context.bot.idle();
+  assert.deepEqual(context.steam.sent[1].give, ["303"]);
 });
