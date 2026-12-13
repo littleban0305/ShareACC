@@ -232,18 +232,12 @@
   border-radius: 50%;
 }
 .plan-card.is-selected .plan-pick { color: #07120f; background: #50dbc5; border-color: #50dbc5; }
-.plan-card.is-selected .plan-pick::before {
-  border-color: #07120f;
-  background: radial-gradient(circle, #07120f 0 4px, transparent 4.5px);
-}
+/* v2.8.16：選好的方案按鈕只寫「已選擇」，前面不放圓點 */
+.plan-card.is-selected .plan-pick::before { display: none; }
 .plan-card.is-vip.is-selected .plan-pick {
   color: #2b1d00;
   background: linear-gradient(135deg, #c9962c, #f4c95d 45%, #fff0b8 60%, #e0b24a);
   border-color: transparent;
-}
-.plan-card.is-vip.is-selected .plan-pick::before {
-  border-color: #2b1d00;
-  background: radial-gradient(circle, #2b1d00 0 4px, transparent 4.5px);
 }
 /* 選中的標準卡：綠框變亮變粗 */
 .plan-card.is-standard.is-selected { padding: 2px; background: #50dbc5; box-shadow: 0 0 22px rgba(80, 219, 197, .25); }
