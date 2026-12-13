@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="plans.css?v=3">
     <link rel="stylesheet" href="modal.css?v=3">
     <link rel="stylesheet" href="brand-anim.css?v=3">
-    <script src="content.js?v=122" defer></script>
+    <script src="content.js?v=123" defer></script>
     <script src="modal.js?v=1" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -372,8 +372,7 @@
         </div>
         <div class="bills-layout" id="bills-content" hidden>
           <section class="account-card bills-summary-card" id="bills-summary-card">
-            <span class="wallet-label" data-copy="bills.dueNow"></span>
-            <strong class="bills-total">NT<span id="bills-total">0</span></strong>
+            <strong class="bills-total bills-due-line"><span data-copy="bills.dueNow"></span> <span id="bills-total">0</span> <span data-copy="bills.currency"></span></strong>
             <span class="wallet-sub" id="bills-summary-sub"></span>
           </section>
           <section class="account-favorites">
