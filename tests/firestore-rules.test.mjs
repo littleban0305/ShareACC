@@ -339,6 +339,18 @@ const dave = () => env.authenticatedContext("dave", { email: "d@x.com", email_ve
 await check("被擋下的申請可以改回 pending 重試", true, () => setDoc(doc(carol(), "accountDeletions/carol"), del("carol")));
 await check("租約已結束的人可以刪自己", true, () => setDoc(doc(dave(), "accountDeletions/dave"), del("dave")));
 
+// ---------- v2.8.43 商品不在物品欄 ----------
+await seed(async (db) => {
+  await setDoc(doc(db, "listings/L2"), { name: "AK", game: "CS2", category: "rifle", description: "", price: 20, stock: 1, tags: [], imageUrl: "", source: "steam", steam: { marketHashName: "AK", assetIds: ["1"] }, listed: false, missing: { since: now, auto: true, kept: false }, createdAt: now });
+});
+await check("管理員可以按保留", true, () => updateDoc(doc(admin(), "listings/L2"), { "missing.kept": true, updatedAt: now }));
+await check("被下架的商品管理員還能改價格", true, () => updateDoc(doc(admin(), "listings/L2"), { price: 30, updatedAt: now }));
+await check("管理員手動上架時清掉標記", true, () => updateDoc(doc(admin(), "listings/L2"), { listed: true, missing: null, updatedAt: now }));
+await check("標記不能塞其他欄位", false, () => updateDoc(doc(admin(), "listings/L2"), { missing: { since: now, auto: true, kept: false, x: 1 }, updatedAt: now }));
+await check("標記欄位型別要對", false, () => updateDoc(doc(admin(), "listings/L2"), { missing: { since: "昨天", auto: true, kept: false }, updatedAt: now }));
+await check("一般使用者不能改標記", false, () => updateDoc(doc(alice(), "listings/L2"), { missing: null }));
+await check("看不到下架中的商品", false, () => getDoc(doc(alice(), "listings/L2")) .then(() => updateDoc(doc(admin(), "listings/L2"), { listed: false, updatedAt: now })).then(() => getDoc(doc(alice(), "listings/L2"))));
+
 await env.cleanup();
 for (const r of results) console.log(r.join(" | "));
 const failed = results.filter((r) => r[0] === "FAIL").length;

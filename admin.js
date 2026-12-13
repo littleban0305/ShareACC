@@ -445,6 +445,7 @@
       case "listed": return listing.listed === true;
       case "unlisted": return listing.listed !== true;
       case "unpriced": return !Number.isInteger(listing.price);
+      case "missing": return Boolean(listing.missing);
       default: return true;
     }
   }
@@ -477,8 +478,36 @@
     toggle.setAttribute("aria-pressed", String(listed));
     row.classList.toggle("is-unlisted", !listed);
     const state = row.querySelector(".admin-row-state");
-    state.textContent = listed ? text("admin.listed") : text("admin.unlisted");
+    const missing = !listed && listing.missing ? listing.missing : null;
+    state.textContent = missing ? text("admin.missingState") : listed ? text("admin.listed") : text("admin.unlisted");
     state.dataset.kind = listed ? "on" : "off";
+    // v2.8.43：小助理發現物品不在主帳號物品欄 → 暫時下架，讓管理員選保留或刪除
+    const box = row.querySelector(".admin-missing");
+    box.hidden = !missing;
+    if (missing) {
+      const note = document.createElement("span");
+      note.className = "admin-missing-note";
+      note.textContent = text(missing.kept ? "admin.missingKept" : "admin.missingNote");
+      const actions = [];
+      if (!missing.kept) {
+        const keep = document.createElement("button");
+        keep.type = "button";
+        keep.className = "admin-ghost-button";
+        keep.dataset.missingKeep = "";
+        keep.textContent = text("admin.missingKeep");
+        actions.push(keep);
+      }
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "admin-faq-delete";
+      remove.dataset.listingDelete = "";
+      remove.textContent = text("admin.deleteListing");
+      actions.push(remove);
+      box.replaceChildren(note, ...actions);
+      box.querySelectorAll("button").forEach((button) => { button.disabled = !canEdit(); });
+    } else {
+      box.replaceChildren();
+    }
   }
 
   function buildProductRow(listing) {
@@ -568,7 +597,11 @@
     status.setAttribute("role", "status");
     actions.append(toggle, remove, status);
 
-    row.append(summary, fields, actions);
+    const missingBox = document.createElement("div");
+    missingBox.className = "admin-missing";
+    missingBox.setAttribute("role", "status");
+
+    row.append(summary, fields, actions, missingBox);
     fillRowValues(row, listing);
     const editable = canEdit();
     row.querySelectorAll("input, button, select").forEach((element) => { element.disabled = !editable; });
@@ -712,14 +745,33 @@
     if (toggle) {
       toggle.disabled = true;
       setRowStatus(row, "admin.rowSaving", "info");
+      // 手動上架就清掉「不在物品欄」標記（物品還是不在的話，小助理下次檢查會再下架）
+      const publish = listing.listed !== true;
       const outcome = await trackSave(() => db().collection("listings").doc(id)
-        .update({ listed: listing.listed !== true, updatedAt: Date.now() }));
+        .update({ listed: publish, ...(publish && listing.missing ? { missing: null } : {}), updatedAt: Date.now() }));
       toggle.disabled = false;
       if (outcome === true) {
         failedSaves = 0;
         setRowStatus(rowFor(id), "admin.rowSaved", "success");
       } else {
         failedSaves += 1;
+        setRowStatus(rowFor(id), "admin.rowSaveFailed", "error");
+      }
+      updateSaveIndicator();
+      return;
+    }
+
+    const keep = event.target.closest("[data-missing-keep]");
+    if (keep) {
+      keep.disabled = true;
+      setRowStatus(row, "admin.rowSaving", "info");
+      const outcome = await trackSave(() => db().collection("listings").doc(id).update({ "missing.kept": true, updatedAt: Date.now() }));
+      if (outcome === true) {
+        failedSaves = 0;
+        setRowStatus(rowFor(id), "admin.rowSaved", "success");
+      } else {
+        failedSaves += 1;
+        keep.disabled = false;
         setRowStatus(rowFor(id), "admin.rowSaveFailed", "error");
       }
       updateSaveIndicator();

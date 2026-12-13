@@ -1050,3 +1050,20 @@ body.admin-modal-open .toast { z-index: 70; }
 .admin-field-label { display: block; height: 1.5em; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .admin-field { align-content: start; }
 .admin-field > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .admin-field > select { box-sizing: border-box; height: 42px; }
+
+/* v2.8.43 商品的物品不在主帳號物品欄 */
+.admin-missing {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  color: #ffd2c4;
+  font-size: 13px;
+  background: rgba(255, 143, 120, .1);
+  border: 1px solid rgba(255, 143, 120, .35);
+  border-radius: 10px;
+}
+.admin-missing[hidden] { display: none; }
+.admin-missing-note { flex: 1 1 220px; }

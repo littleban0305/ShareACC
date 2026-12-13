@@ -153,7 +153,7 @@ service cloud.firestore {
     }
 
     function validListing(data) {
-      return data.keys().hasOnly(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "steam", "listed", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "steam", "listed", "missing", "createdAt", "updatedAt"])
         && data.keys().hasAll(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "listed", "createdAt"])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
         && data.game == "CS2"
@@ -168,6 +168,10 @@ service cloud.firestore {
         && (data.imageUrl == "" || data.imageUrl.matches("^https://.+"))
         && data.source in ["custom", "steam"]
         && data.listed is bool
+        // v2.8.43：小助理發現物品不在主帳號物品欄時暫時下架的標記（since 什麼時候、auto 是小助理下架的、kept 管理員按了保留）
+        && (!("missing" in data) || data.missing == null
+          || (data.missing is map && data.missing.keys().hasOnly(["since", "auto", "kept"])
+            && data.missing.since is int && data.missing.auto is bool && data.missing.kept is bool))
         && data.createdAt is int;
     }
 

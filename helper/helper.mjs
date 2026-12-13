@@ -7,6 +7,7 @@
 //   4. v2.7 租借帳號名冊：只填 SteamID64，小助理自動讀名稱、頭像、公開狀態、VAC 紀錄、建立時間（accounts.mjs）
 //   5. v2.8 鎖定物品：偵測登記的物品有沒有從主帳號放進租借帳號、處理租戶的「申請鎖定」（扣點、鎖定、通知）（locks.mjs）
 //   6. v2.8.41 永久刪除帳號：刪登入帳號和他在網站上的所有資料（deletions.mjs）
+//   7. v2.8.43 每 10 分鐘檢查從 Steam 上架的商品還在不在主帳號物品欄，不在就暫時下架並通知管理員（listing-check.mjs）
 // 讀庫存是整個網站唯一的讀法：平常閒著等請求，網站一送請求就醒來讀；offline 時送的請求會排隊，啟動後先處理。
 // 每分鐘把在線狀態寫到 Firestore 的 helperStatus/main，網站看到就會顯示綠點 online，超過 3 分鐘沒更新就顯示紅點 offline。
 // 需要同資料夾的 serviceAccount.json，取得方式見 README.md。
@@ -21,6 +22,7 @@ import { startWatch, createQueue } from "./watch.mjs";
 import { startAccounts, startRentalDetailSync } from "./accounts.mjs";
 import { startLocks } from "./locks.mjs";
 import { startDeletions } from "./deletions.mjs";
+import { startListingCheck } from "./listing-check.mjs";
 import { steamGate } from "./steam-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -82,6 +84,16 @@ async function main() {
   } else {
     log("沒有 bot-config.json，只開讀庫存功能");
   }
+
+  // 主帳號 SteamID64：交易機器人登入的帳號；沒開機器人就用管理頁上次讀庫存的帳號
+  const mainSteamId = async () => {
+    const botId = tradeBot?.status()?.steamId || "";
+    if (/^\d{17}$/.test(botId)) return botId;
+    const request = await db.collection("inventoryRequests").doc("admin").get().catch(() => null);
+    return String(request?.data()?.steamId || "");
+  };
+  startListingCheck({ db, fetchInventory, getSteamId: mainSteamId, push, queue: steamQueue, log: (...args) => log("[商品檢查]", ...args) });
+  log("上架商品檢查就緒（每 10 分鐘）");
 
   let failedBeats = 0;
   const beat = async () => {
