@@ -418,3 +418,25 @@ body.notifications-open { overflow: hidden; }
     border-radius: 16px 16px 0 0 !important;
   }
 }
+
+/* v2.7.1：頁尾版本號 */
+.site-footer .footer-version { margin: 0 0 0 auto; opacity: .8; white-space: nowrap; }
+@media (max-width: 720px) {
+  .site-footer { flex-wrap: wrap; row-gap: 6px; }
+  .site-footer .footer-version { flex: 0 0 100%; grid-column: 1 / -1; grid-row: auto; margin: 0; white-space: normal; }
+}
+
+/* v2.7.1：首頁兩顆按鈕文字垂直置中；「進入商店」改成綠框、深色底、綠字，沒有發光 */
+.hero-actions .primary-button { line-height: 1 !important; }
+.hero-actions .primary-button span { display: block; line-height: 1.2; }
+.hero-actions .primary-button.hero-outline-button,
+.hero-actions .primary-button.hero-outline-button:hover {
+  color: #50dbc5 !important;
+  background: transparent !important;
+  border: 1px solid #50dbc5 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+.hero-actions .primary-button.hero-outline-button::after,
+.hero-actions .primary-button.hero-outline-button::before { display: none !important; animation: none !important; }
