@@ -911,6 +911,7 @@ function renderInventoryCard() {
   const card = $("#inventory-card");
   card.hidden = !signedIn;
   if (!signedIn) return;
+  renderProfileStatus();
   const steamId = ownInventory.steamId;
   const hasItems = ownInventory.items.length > 0;
   const online = relayOnline();
@@ -999,10 +1000,12 @@ function renderProfileStatus() {
     element.textContent = label;
     element.dataset.done = String(done);
   };
+  // v2.8.13：這張卡只給租戶看（data-tenant-only）；還沒讀到庫存時是灰色，不用紅字嚇人
   const count = ownInventory.items.length;
+  const busy = ["pending", "working"].includes(relayState.request?.status);
   setStatus("#status-inventory", count > 0, count
     ? t("profile.statusInventoryLoaded", { count, time: inventoryTime(ownInventory.savedAt) })
-    : t("profile.statusInventoryNone"));
+    : t(busy ? "profile.statusInventoryBusy" : "profile.statusInventoryNone"));
 }
 
 // 子頁面（設定、物品庫、訂單、收藏）：沒登入時顯示登入提示
