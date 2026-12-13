@@ -21,8 +21,8 @@
     <link rel="stylesheet" href="mobile.css?v=5">
     <link rel="stylesheet" href="ui.css?v=9">
     <link rel="stylesheet" href="site.css?v=1">
-    <link rel="stylesheet" href="plans.css?v=1">
-    <script src="content.js?v=90" defer></script>
+    <link rel="stylesheet" href="plans.css?v=2">
+    <script src="content.js?v=91" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
@@ -32,14 +32,14 @@
     <script src="orders.js?v=20" defer></script>
     <script src="sellback.js?v=3" defer></script>
     <script src="wallet.js?v=6" defer></script>
-    <script src="bills.js?v=9" defer></script>
+    <script src="bills.js?v=10" defer></script>
     <script src="rules.js?v=3" defer></script>
     <script src="watch.js?v=6" defer></script>
     <script src="tenants.js?v=5" defer></script>
     <script src="rules-admin.js?v=2" defer></script>
-    <script src="rental-accounts.js?v=4" defer></script>
+    <script src="rental-accounts.js?v=5" defer></script>
     <script src="locks.js?v=3" defer></script>
-    <script src="rental-apply.js?v=1" defer></script>
+    <script src="rental-apply.js?v=2" defer></script>
     <script src="users.js?v=1" defer></script>
     <script src="site-settings.js?v=1" defer></script>
   </head>
@@ -390,7 +390,8 @@
 
       <section class="page-view section-wrap apply-page" id="page-apply" data-page-view="apply" hidden>
         <div class="page-heading"><div><h1 data-copy="apply.title"></h1></div></div>
-        <div class="plan-cards apply-plans" id="apply-plans"></div>
+        <div class="plan-cards apply-plans" id="apply-plans" role="radiogroup" data-copy-aria="apply.pickFirst"></div>
+        <p class="plan-point-note" data-copy="apply.pointNote"></p>
         <section class="account-card plan-block apply-card">
           <p id="apply-text"></p>
           <button class="admin-primary-button" id="apply-button" type="button"></button>

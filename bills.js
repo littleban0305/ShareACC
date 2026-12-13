@@ -343,6 +343,17 @@
       list.append(item);
     });
     inner.append(list);
+    if (options.selectable) {
+      // v2.8.3 申請頁：整張卡可以點來選方案（rental-apply.js 管選了哪張）
+      card.classList.add("is-selectable");
+      card.setAttribute("role", "radio");
+      card.setAttribute("aria-checked", "false");
+      card.tabIndex = 0;
+      const pick = document.createElement("span");
+      pick.className = "plan-pick";
+      pick.textContent = text("apply.pick");
+      inner.append(pick);
+    }
     if (options.button) {
       const button = document.createElement("button");
       button.type = "button";
@@ -356,12 +367,13 @@
     return card;
   }
 
-  // 申請頁（還不是租戶）：只展示兩張卡，申請還是用下面原本的按鈕
+  // 申請頁（還不是租戶）：兩張卡可以選，選好按下面的申請按鈕（v2.8.3）
   function renderApplyPlans() {
     const box = $("#apply-plans");
     if (!box) return;
     const data = planCardsData(DEFAULT_RENT);
-    box.replaceChildren(buildPlanCard("vip", data.vip), buildPlanCard("standard", data.standard));
+    box.replaceChildren(buildPlanCard("vip", data.vip, { selectable: true }), buildPlanCard("standard", data.standard, { selectable: true }));
+    window.dispatchEvent(new Event("eloapplyplans"));
   }
 
   // 租戶的方案頁：目前方案灰按鈕；另一張是申請升級（金色）或改回標準；申請中可以撤回。管理員同意後下個月 1 號生效

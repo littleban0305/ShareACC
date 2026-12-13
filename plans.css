@@ -203,3 +203,52 @@
   .plan-card.is-vip:active,
   .plan-card.is-vip:focus-within { transform: none; transition: none; }
 }
+
+/* ===== v2.8.3 申請頁：點卡片選方案 ===== */
+.plan-point-note { margin: -6px 0 18px; color: #8a9aa1; font-size: 13px !important; line-height: 1.5; }
+.plan-card.is-selectable { cursor: pointer; }
+.plan-card.is-locked { cursor: default; }
+.plan-card.is-selectable:focus-visible { outline: 2px solid #50dbc5; outline-offset: 3px; }
+.plan-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: auto;
+  color: #9fb0b6;
+  background: #161f26;
+  border: 1px solid #26323a;
+  border-radius: 10px;
+  font-size: 14px !important;
+  font-weight: 700;
+}
+.plan-pick[hidden] { display: none !important; }
+.plan-pick::before {
+  width: 16px;
+  height: 16px;
+  content: "";
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.plan-card.is-selected .plan-pick { color: #07120f; background: #50dbc5; border-color: #50dbc5; }
+.plan-card.is-selected .plan-pick::before {
+  border-color: #07120f;
+  background: radial-gradient(circle, #07120f 0 4px, transparent 4.5px);
+}
+.plan-card.is-vip.is-selected .plan-pick {
+  color: #2b1d00;
+  background: linear-gradient(135deg, #c9962c, #f4c95d 45%, #fff0b8 60%, #e0b24a);
+  border-color: transparent;
+}
+.plan-card.is-vip.is-selected .plan-pick::before {
+  border-color: #2b1d00;
+  background: radial-gradient(circle, #2b1d00 0 4px, transparent 4.5px);
+}
+/* 選中的標準卡：綠框變亮變粗 */
+.plan-card.is-standard.is-selected { padding: 2px; background: #50dbc5; box-shadow: 0 0 22px rgba(80, 219, 197, .25); }
+/* 選中的 VIP 卡：再亮一點 */
+.plan-card.is-vip.is-selected { filter: brightness(1.06); box-shadow: 0 16px 38px rgba(0, 0, 0, .5), 0 0 40px rgba(244, 201, 93, .38); }
+/* 另一張沒選的卡淡一點，選了哪張一眼就看得出來 */
+.apply-plans:has(.is-selected) .plan-card:not(.is-selected) { opacity: .62; }
+.apply-plans:has(.is-selected) .plan-card:not(.is-selected):hover { opacity: .85; }

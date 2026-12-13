@@ -25,7 +25,7 @@
   let accounts = []; // [{ id, steamName, steamId, note, avatar, privacy, vacBanned, ... }]
   let helperSeen = 0;
   let accountsLoaded = false;
-  let applications = []; // [{ uid, appliedAt }]
+  let applications = []; // [{ uid, appliedAt, plan }]（v2.8.3：plan 是申請人自己選的方案，舊申請沒有）
   let watchSettings = null; // uid → data
   let editingId = "";
   let migrating = false;
@@ -357,7 +357,9 @@
     head.append(
       window.eloTenants?.avatar?.(uid) || element("span", ""),
       element("strong", "order-number", window.eloTenants?.nameOf?.(uid) || `…${uid.slice(-6)}`),
-      element("span", "order-time", text("applications.appliedAt", { date: dateLabel(application.appliedAt) }))
+      element("span", "order-time", text(application.plan ? "applications.appliedAtPlan" : "applications.appliedAt", {
+        date: dateLabel(application.appliedAt), name: window.eloBills?.planName?.(application.plan) || ""
+      }))
     );
     card.append(head);
 
@@ -371,7 +373,8 @@
       planSelect.append(option);
     });
     const chosen = choices.get(uid) || {};
-    if (chosen.plan) planSelect.value = chosen.plan;
+    // 先用管理員剛選的，沒有就用申請人自己選的方案（管理員還是可以改）
+    if (chosen.plan || application.plan) planSelect.value = chosen.plan || application.plan;
     const accountSelect = element("select", "admin-select");
     accountSelect.dataset.applicationAccount = "";
     accountSelect.setAttribute("aria-label", text("tenants.pickAccount"));
@@ -484,7 +487,7 @@
     }, (error) => console.warn("Rental accounts unavailable:", error)));
     listeners.push(db().collection("rentalApplications").onSnapshot((snapshot) => {
       const next = [];
-      snapshot.forEach((document) => next.push({ uid: document.id, appliedAt: Number(document.data().appliedAt) || 0 }));
+      snapshot.forEach((document) => next.push({ uid: document.id, appliedAt: Number(document.data().appliedAt) || 0, plan: ["standard", "vip"].includes(document.data().plan) ? document.data().plan : "" }));
       applications = next;
       changed();
     }, (error) => console.warn("Rental applications unavailable:", error)));

@@ -865,6 +865,7 @@ window.ELOSKIN2_TEXT = {
   applications: {
     title: "租借申請",
     appliedAt: "{date} 申請",
+    appliedAtPlan: "{date} 申請 · 選了{name}",
     approve: "同意並指派",
     decline: "拒絕",
     approved: "已同意，已新增租戶",
@@ -990,15 +991,20 @@ window.ELOSKIN2_TEXT = {
     title: "租借",
     guest: "登入後就能申請租借帳號。",
     loading: "讀取中…",
-    hint: "想租帳號的話按下面申請，管理員同意後會幫你指派一個帳號。",
     button: "申請租借",
-    pending: "{date} 已送出申請，等管理員處理。",
+    buttonPlan: "申請{name}",
+    pickFirst: "先選一個方案",
+    pick: "選這個方案",
+    picked: "已選擇",
+    appliedPlan: "已申請這個方案",
+    pointNote: "1 點 = 1 台幣，點數只能在網站上用，不能換回現金。",
+    pending: "{date} 已送出申請（{name}），等管理員處理。",
     withdraw: "撤回申請",
     sent: "已送出申請",
     withdrawn: "已撤回申請",
     error: "沒有成功：{message}",
     notifyAdminTitle: "新的租借申請",
-    notifyAdminBody: "{name} 申請租借帳號，到管理頁「租戶」處理。"
+    notifyAdminBody: "{name} 申請租借帳號，選了{plan}，到管理頁「租戶」處理。"
   },
   rulesAdmin: {
     tab: "規則",
@@ -1276,7 +1282,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.2"
+    copyright: "© 2026 ShareACC v2.8.3"
   },
   messages: {
     favoriteAdded: "已加入收藏",
