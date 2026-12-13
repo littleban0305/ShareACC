@@ -1045,3 +1045,8 @@ body.admin-modal-open .toast { z-index: 70; }
   font-size: 11px;
   line-height: 1.3;
 }
+
+/* v2.8.18：欄位標題不換行，三個欄位對齊 */
+.admin-field-label { display: block; height: 1.5em; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-field { align-content: start; }
+.admin-field > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .admin-field > select { box-sizing: border-box; height: 42px; }
