@@ -770,3 +770,10 @@ body.notifications-open { overflow: hidden; }
   box-shadow: inset 3px 0 0 #f0a640;
 }
 .trade-lock-banner[hidden] { display: none; }
+
+/* v2.8.35：規則／帳單／方案的標題跟上面的切分頁按鈕留出一樣的間距（之前帳單、方案只差 8px） */
+.rental-tabs:not([hidden]) ~ .page-view:is(#page-rules, #page-bills, #page-plan) { padding-top: 32px !important; }
+.rental-tabs:not([hidden]) ~ .page-view:is(#page-rules, #page-bills, #page-plan) .page-heading h1 { margin-top: 0 !important; }
+@media (max-width: 720px) {
+  .rental-tabs:not([hidden]) ~ .page-view:is(#page-rules, #page-bills, #page-plan) { padding-top: 22px !important; }
+}
