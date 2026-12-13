@@ -253,7 +253,7 @@ await check("被撤銷不能請小助理讀物品欄", false, () => setDoc(doc(a
 // ----- v2.8.17 新類別 -----
 await seed();
 const newListing = (category) => ({ name: "X", game: "CS2", category, description: "", price: 5, stock: 1, tags: [], imageUrl: "", source: "custom", listed: true, createdAt: now });
-for (const category of ["smg", "shotgun", "machinegun", "agent", "sticker", "graffiti", "patch", "charm", "musickit"]) {
+for (const category of ["smg", "shotgun", "machinegun", "zeus", "agent", "sticker", "graffiti", "patch", "charm", "musickit"]) {
   await check(`管理員可以上架${category}`, true, () => setDoc(doc(admin(), `listings/N_${category}`), newListing(category)));
 }
 await check("不認得的類別不行", false, () => setDoc(doc(admin(), "listings/N_bad"), newListing("weapons")));
