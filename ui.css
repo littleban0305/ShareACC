@@ -707,3 +707,20 @@ body.notifications-open { overflow: hidden; }
 }
 
 .lock-pick .lock-item-art { height: 80px; }
+
+/* v2.8.21 手機版上方的點數：跟電腦版一樣顯示「數字 點」和右邊的 + 按鈕 */
+@media (max-width: 720px) {
+  .header-utility-card .wallet-chip {
+    gap: 3px;
+    padding: 0 4px 0 10px !important;
+    white-space: nowrap;
+  }
+  .header-utility-card .wallet-chip-unit { display: inline !important; }
+  .header-utility-card .wallet-chip-plus {
+    display: grid !important;
+    width: 24px;
+    height: 24px;
+    margin-left: 3px;
+    line-height: 1;
+  }
+}
