@@ -77,7 +77,9 @@
     const user = window.eloAuthUser;
     if (claimed || !user || !db()) return;
     claimButton.disabled = true;
-    setStatus(text("welcome.claiming"));
+    // v2.8.35：領取時不在下面顯示灰字，直接在按鈕上顯示，成功就變「已領取」；只有失敗才顯示錯誤
+    claimButton.textContent = text("welcome.claiming");
+    setStatus();
     const rewardReference = db().collection("pointRewards").doc(`${user.uid}_welcome`);
     const walletReference = db().collection("wallets").doc(user.uid);
     const entryReference = db().collection("walletTransactions").doc(`${user.uid}_welcome`);
@@ -96,7 +98,7 @@
         });
       });
       claimed = true;
-      setStatus(text("welcome.claimedDone", { points: WELCOME_POINTS }), "success");
+      setStatus();
     } catch (error) {
       if (error.already) {
         claimed = true;
