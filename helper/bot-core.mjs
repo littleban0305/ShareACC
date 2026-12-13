@@ -308,7 +308,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
   // Steam 限流：等 1、3、10 分鐘各再試一次，都不行才交給管理員
   async function retryOrderLater(id, order, attempts, error) {
     if (attempts >= retryDelays.length) {
-      await markManual(id, order, `Steam 一直限流或連不上，自動重試 ${attempts} 次都沒成功（${error.message}）。請等幾分鐘後按「重新交給小助理」`);
+      await markManual(id, order, `Steam 一直限流或連不上，自動重試 ${attempts} 次都沒成功（${error.message}）。如果一直這樣，可能是租借帳號目前不能交易（例如 Steam 手機驗證器開不到 15 天）：用主帳號在 Steam App 手動發一次交易給租借帳號看看，能發了再按「重新交給小助理」`);
       return;
     }
     const delay = retryDelays[attempts];
@@ -393,6 +393,7 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
         result = await steam.sendOffer({ tradeUrl: order.tradeUrl, give, receive, message });
       } catch (error) {
         if (error.userFault) await cancelOrder(id, order, "failed", error.message);
+        else if (error.partnerRestricted) await markManual(id, order, error.message); // 對方不能交易：不重試，直接講清楚
         else if (isTemporary(error)) await retryOrderLater(id, order, attempts, error);
         else await markManual(id, order, `送出交易報價失敗：${error.message}`);
         return;
@@ -732,7 +733,8 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
       try {
         result = await steam.sendOffer({ tradeUrl: claim.order.tradeUrl, give: [], receive: [assetId], message: offerText });
       } catch (error) {
-        if (!error.userFault && isTemporary(error)) await retrySellLater(id, sell, attempts, error);
+        if (error.partnerRestricted) await cancelSell(id, sell, "failed", `租借帳號現在不能交易，賣回送不出去。Steam 說：「${error.steamMessage || ""}」（常見原因：手機驗證器開不到 15 天、最近改密碼或換裝置登入）`, { notifyAdmin: true });
+        else if (!error.userFault && isTemporary(error)) await retrySellLater(id, sell, attempts, error);
         else await cancelSell(id, sell, "failed", `送出交易報價失敗：${error.message}`, { notifyAdmin: !error.userFault });
         return;
       }

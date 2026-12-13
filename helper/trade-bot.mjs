@@ -98,6 +98,17 @@ function userError(message) {
   return Object.assign(new Error(message), { userFault: true });
 }
 
+// Steam 錯誤頁裡那句話（<div id="error_msg">…</div>），例如「XXX is not available to trade」
+export function tradeErrorText(html) {
+  const match = String(html || "").match(/<div id="error_msg">\s*([\s\S]*?)\s*<\/div>/);
+  return match ? match[1].replace(/<[^>]*>/g, " ").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().slice(0, 200) : "";
+}
+
+// 對方帳號現在不能交易：不重試（再試也一樣），交給管理員，訊息講清楚
+export function partnerError(steamMessage) {
+  return Object.assign(new Error(`租借帳號現在不能交易，Steam 說：「${steamMessage}」。常見原因是 Steam 手機驗證器開不到 15 天、最近改過密碼或換裝置登入。等限制解除（可以用主帳號在 Steam App 手動發一次交易給租借帳號試試看），再按「重新交給小助理」；或直接取消這筆訂單，還沒扣點數`), { partnerRestricted: true, steamMessage });
+}
+
 function explainSendError(error) {
   const eresult = Number(error?.eresult);
   if (eresult === 15) return userError("機器人沒辦法送交易給你：交易連結可能失效、Steam 帳號被限制交易，或庫存不是公開的。請到「設定」確認交易連結後再試一次");
@@ -165,6 +176,39 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
     return false;
   }
 
+  // 把 Steam 回的錯誤完整印出來（哪一步、HTTP 代碼、eresult、回應開頭），才看得出真正原因
+  function logSendError(stage, error) {
+    const body = typeof error?.body === "string" ? error.body : error?.body ? JSON.stringify(error.body) : "";
+    const extra = [error?.eresult ? `eresult=${error.eresult}` : "", body ? `回應：${body.replace(/\s+/g, " ").slice(0, 160)}` : ""].filter(Boolean).join("，");
+    log(`送報價失敗（${stage}）：${error?.message || error}${extra ? `（${extra}）` : ""}`);
+  }
+
+  // v2.8.20：送之前先打開「新交易報價」頁面，看對方現在能不能交易、交易會被暫留幾天。
+  // 對方被 Steam 限制交易時（例如手機驗證器開不到 15 天），Steam 會回 HTTP 429 加一頁「XXX is not available to trade」，
+  // 以前只看到 429 以為是限流、一直重試；現在讀出那句話，直接停下來告訴管理員。
+  function checkPartner(offer, token) {
+    const url = `https://steamcommunity.com/tradeoffer/new/?partner=${offer.partner.accountid}${token ? `&token=${encodeURIComponent(token)}` : ""}`;
+    return steamGate.run(() => new Promise((resolve, reject) => {
+      community.httpRequestGet(url, { checkTradeError: false }, (error, response, body) => {
+        const page = typeof body === "string" ? body : "";
+        const steamMessage = tradeErrorText(page);
+        if (steamMessage) {
+          log(`對方現在不能交易（HTTP ${response?.statusCode || "?"}）：${steamMessage}`);
+          reject(partnerError(steamMessage));
+          return;
+        }
+        if (error || response?.statusCode !== 200) {
+          const failure = Object.assign(new Error(error?.message || `HTTP error ${response?.statusCode}`), { code: error?.code || response?.statusCode });
+          logSendError("讀新交易報價頁面", Object.assign(failure, { body: page.slice(0, 300) }));
+          reject(failure);
+          return;
+        }
+        const days = (name) => Number((page.match(new RegExp(`${name}\\s*=\\s*(\\d+)`)) || [])[1]) || 0;
+        resolve({ me: days("g_daysMyEscrow"), them: days("g_daysTheirEscrow") });
+      }, "tradeoffermanager");
+    }));
+  }
+
   const steam = {
     ready: () => ready,
     steamId: () => client.steamID?.getSteamID64() || "",
@@ -190,12 +234,9 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
       } catch {
         throw userError("Steam 交易連結格式不正確，請到「設定」重新貼上交易連結後再試一次");
       }
-      let me, them;
-      try {
-        [me, them] = await steamGate.run(() => call((done) => offer.getUserDetails(done)));
-      } catch (error) {
-        throw explainSendError(error);
-      }
+      const hold = await checkPartner(offer, new URL(tradeUrl).searchParams.get("token") || "");
+      const them = { escrowDays: hold.them };
+      const me = { escrowDays: hold.me };
       if (them?.escrowDays > 0) {
         throw userError(`你的 Steam 帳號交易會被暫留 ${them.escrowDays} 天（通常是 Steam 手機驗證器還沒開滿 7 天）。開好驗證器之後再試一次就能馬上完成`);
       }
@@ -207,6 +248,7 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
       try {
         [status] = await steamGate.run(() => call((done) => offer.send(done)));
       } catch (error) {
+        logSendError("送出報價", error);
         throw explainSendError(error);
       }
       if (status === "pending") {
@@ -339,7 +381,11 @@ export async function startTradeBot({ db, FieldValue, log, onWatchError }) {
     client.setPersona(SteamUser.EPersonaState.Online);
   });
 
+  let webSessions = 0;
   client.on("webSession", (sessionId, cookies) => {
+    webSessions += 1;
+    // 正常只會在啟動和每天換一次；一小時內出現很多次代表一直重新登入（Steam 也會因為這樣限流）
+    log(`取得 Steam 網頁登入（啟動後第 ${webSessions} 次）`);
     community.setCookies(cookies);
     manager.setCookies(cookies, (error) => {
       if (error) {

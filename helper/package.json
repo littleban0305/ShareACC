@@ -5,7 +5,7 @@
   "description": "ShareACC 網站小助理：在家用網路的舊手機上跑，幫網站讀 Steam 庫存，也可以當 Steam 交易機器人",
   "scripts": {
     "start": "node helper.mjs",
-    "test": "node --test steam-gate.test.mjs bot-core.test.mjs watch.test.mjs accounts.test.mjs locks.test.mjs inventory.test.mjs"
+    "test": "node --test steam-gate.test.mjs trade-bot.test.mjs bot-core.test.mjs watch.test.mjs accounts.test.mjs locks.test.mjs inventory.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "^12.7.0",

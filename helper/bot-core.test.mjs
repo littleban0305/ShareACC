@@ -579,3 +579,20 @@ test("賣回遇到 429 → 自動重送；一直不行才取消，使用者只�
   assert.ok(notes(other, "u1").every((note) => !/429|限流/.test(note.body)));
   assert.ok(notes(other, "admin").some((note) => /重試 3 次/.test(note.body)));
 });
+
+test("租借帳號被 Steam 限制交易 → 不重試、不送，直接告訴管理員原因", async () => {
+  const context = setup({ config: { retryDelaysMs: [5, 5, 5] } });
+  const restricted = Object.assign(new Error("租借帳號現在不能交易，Steam 說：「Don't attack me is not available to trade.」"), { partnerRestricted: true, steamMessage: "Don't attack me is not available to trade." });
+  context.steam.sendFailures.push({ error: restricted });
+  context.fake.put("orders", "z1", purchase([{ listingId: "case", name: "千瓦武器箱", price: 50, quantity: 1 }]));
+  await start(context);
+  const order = context.fake.get("orders", "z1");
+  assert.equal(order.bot.state, "manual");
+  assert.match(order.bot.message, /租借帳號現在不能交易/);
+  assert.equal(order.status, "processing");
+  assert.equal(context.fake.get("wallets", "u1").balance, 1000);
+  assert.equal(context.steam.sent.length, 0);
+  await nextRetry(context);
+  assert.equal(context.fake.get("orders", "z1").bot.state, "manual");
+  assert.equal(notes(context, "u1").length, 0);
+});
