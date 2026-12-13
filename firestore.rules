@@ -162,7 +162,9 @@ service cloud.firestore {
         && data.keys().hasAll(["name", "game", "category", "description", "price", "stock", "tags", "imageUrl", "source", "listed", "createdAt"])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
         && data.game == "CS2"
-        && data.category in ["rifle", "sniper", "pistol", "knife", "gloves", "weapon", "case", "item"]
+        // v2.8.17：15 個 CS2 類別；舊的 weapon／item 先留著，還沒換類別的舊商品才改得了價格和庫存
+        && data.category in ["rifle", "sniper", "pistol", "smg", "shotgun", "machinegun", "knife", "gloves", "agent", "case",
+          "sticker", "graffiti", "patch", "charm", "musickit", "weapon", "item"]
         && data.description is string && data.description.size() <= 500
         && (data.price == null || (data.price is int && data.price >= 0 && data.price <= 10000000))
         && data.stock is int && data.stock >= 0 && data.stock <= 100000

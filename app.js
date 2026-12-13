@@ -2,10 +2,10 @@ const copy = window.ELOSKIN2_TEXT;
 const t = window.eloText;
 const products = [];
 const demoProducts = [
-  { id: "demo-ak47-rust", name: "AK-47 | 赤砂", game: "CS2", category: copy.categories.rifle, kind: copy.categories.weapon, description: "", price: 4260, stock: 3, art: "rifle", accent: "#c77955", wearCondition: "field-tested", rarityColor: "restricted", stattrak: false, hasStickers: true, hasCharm: false },
-  { id: "demo-awp-frost", name: "AWP | 冬痕", game: "CS2", category: copy.categories.sniper, kind: copy.categories.weapon, description: "", price: 12800, stock: 1, art: "sniper", accent: "#86b9aa", wearCondition: "minimal-wear", rarityColor: "classified", stattrak: true, hasStickers: true, hasCharm: false },
-  { id: "demo-knife-ember", name: "折刃刀 | 餘燼", game: "CS2", category: copy.categories.knife, kind: copy.categories.weapon, description: "", price: 9360, stock: 2, art: "knife", accent: "#d58b58", wearCondition: "factory-new", rarityColor: "covert", stattrak: false, hasStickers: false, hasCharm: true },
-  { id: "demo-gloves-moss", name: "手套 | 苔色", game: "CS2", category: copy.categories.gloves, kind: copy.categories.item, description: "", price: 6450, stock: 2, art: "gloves", accent: "#88a968", wearCondition: "well-worn", rarityColor: "extraordinary", stattrak: false, hasStickers: false, hasCharm: false },
+  { id: "demo-ak47-rust", name: "AK-47 | 赤砂", game: "CS2", category: copy.categories.rifle, kind: copy.categories.rifle, description: "", price: 4260, stock: 3, art: "rifle", accent: "#c77955", wearCondition: "field-tested", rarityColor: "restricted", stattrak: false, hasStickers: true, hasCharm: false },
+  { id: "demo-awp-frost", name: "AWP | 冬痕", game: "CS2", category: copy.categories.sniper, kind: copy.categories.sniper, description: "", price: 12800, stock: 1, art: "sniper", accent: "#86b9aa", wearCondition: "minimal-wear", rarityColor: "classified", stattrak: true, hasStickers: true, hasCharm: false },
+  { id: "demo-knife-ember", name: "折刃刀 | 餘燼", game: "CS2", category: copy.categories.knife, kind: copy.categories.knife, description: "", price: 9360, stock: 2, art: "knife", accent: "#d58b58", wearCondition: "factory-new", rarityColor: "covert", stattrak: false, hasStickers: false, hasCharm: true },
+  { id: "demo-gloves-moss", name: "手套 | 苔色", game: "CS2", category: copy.categories.gloves, kind: copy.categories.gloves, description: "", price: 6450, stock: 2, art: "gloves", accent: "#88a968", wearCondition: "well-worn", rarityColor: "extraordinary", stattrak: false, hasStickers: false, hasCharm: false },
   { id: "demo-case-night", name: "夜行武器箱", game: "CS2", category: copy.categories.case, kind: copy.categories.case, description: "", price: 520, stock: 8, art: "case", accent: "#6b86a3", wearCondition: "not-applicable", rarityColor: "base-grade", stattrak: false, hasStickers: false, hasCharm: false }
 ].map((product) => ({
   ...product,
@@ -21,7 +21,6 @@ function isProductPublished(product) {
   return product.listed !== false;
 }
 const LISTING_CATEGORY_ART = { rifle: "rifle", sniper: "sniper", pistol: "pistol", knife: "knife", gloves: "gloves", case: "case" };
-const WEAPON_CATEGORY_KEYS = ["weapon", "rifle", "sniper", "pistol", "knife"];
 
 const WEAR_BY_SUFFIX = {
   "factory new": "factory-new",
@@ -49,11 +48,12 @@ function detectRarity(type) {
 }
 
 function listingProduct(listing) {
-  const key = categoryKeys.includes(listing.category) ? listing.category : "item";
-  const category = copy.categories[key];
-  const kind = key === "case" ? category
-    : WEAPON_CATEGORY_KEYS.includes(key) ? copy.categories.weapon : copy.categories.item;
+  // v2.8.17：舊的「武器」「商品」大分類拿掉了，還沒換過的商品照 Steam 類型／名稱判斷；判斷不出來就是「其他」（只在全部物品裡）
   const name = String(listing.name || "");
+  const key = categoryKeys.includes(listing.category) ? listing.category
+    : window.eloCategories.detect(name, listing.steam?.type, listing.steam?.marketHashName);
+  const category = key ? copy.categories[key] : copy.categories.other;
+  const kind = category;
   return {
     id: `listing-${listing.id}`,
     listingId: listing.id,
@@ -85,8 +85,7 @@ function listingProduct(listing) {
     createdAt: Number(listing.createdAt) || 0
   };
 }
-const categoryKeys = ["item", "case", "weapon", "rifle", "sniper", "pistol", "knife", "gloves"];
-const categories = [copy.categories.allItems, ...categoryKeys.map((key) => copy.categories[key])];
+const categoryKeys = window.eloCategories.KEYS;
 const SHOP_GAME_FILTERS = { categories: [], wear: [], rarity: [], stattrak: [], stickers: [], charms: [] };
 const SHOP_FILTER_KEYS = {
   "shop-type-filter": "categories",
@@ -152,7 +151,8 @@ function renderFilterModal() {
   ];
   const yesNo = [{ value: "yes", label: copy.trade.has }, { value: "no", label: copy.trade.hasNot }];
   const group = (id, label, key, options, extra = {}) => filterGroupMarkup({ id, label, selected: draft[key], options, ...extra });
-  const typeKeys = ["weapon", "rifle", "sniper", "pistol", "knife", "gloves", "case", "item"];
+  // v2.8.17：只列出商店裡有商品的類別（加上已經選的），沒有商品時才全部列出
+  const typeKeys = usedCategoryKeys(draft.categories);
   shopFilters.innerHTML = [
     filterGroupMarkup({ id: "shop-sort-filter", label: copy.shop.sortLabel, selected: [draft.sort], multiple: false, options: sortOptions }),
     group("shop-type-filter", copy.shop.filterType, "categories",
@@ -246,11 +246,20 @@ function renderProducts() {
   productGrid.hidden = visible.length === 0;
 }
 
+// 有上架商品的類別（selected 是已經選的類別名稱，會一起留著）；一個都沒有就回傳全部
+function usedCategoryKeys(selected = []) {
+  const used = categoryKeys.filter((key) => {
+    const label = copy.categories[key];
+    return selected.includes(label) || products.some((product) => isProductPublished(product) && product.category === label);
+  });
+  return used.length ? used : categoryKeys;
+}
+
 function renderHomeCategories() {
   const categoryArt = copy.categories.art;
-  $("#home-categories").innerHTML = categories.slice(1).map((category, index) => {
-    const categoryKey = categoryKeys[index];
-    const gameLabel = categoryKey === "item" ? copy.games.cs2 : copy.games.collection;
+  $("#home-categories").innerHTML = usedCategoryKeys().map((categoryKey) => {
+    const category = copy.categories[categoryKey];
+    const gameLabel = copy.games.collection;
     return `
       <button class="category-tile" type="button" data-home-category="${escapeHtml(category)}">
         <span class="category-symbol">${escapeHtml(categoryArt[categoryKey] || "")}</span>
@@ -476,6 +485,7 @@ function setCatalog(nextProducts) {
   products.splice(0, products.length, ...nextProducts);
   catalogLoaded = true;
   renderFilters();
+  renderHomeCategories();
   renderAllProductViews();
   window.dispatchEvent(new Event("catalogproductschange"));
 }

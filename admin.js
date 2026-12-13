@@ -7,7 +7,7 @@
   const TAG_LIMIT = 10;
   const TAG_MAX_LENGTH = 20;
   const DEFAULT_TAGS = ["熱門", "新品", "特價", "稀有", "限量"];
-  const CATEGORY_KEYS = ["rifle", "sniper", "pistol", "knife", "gloves", "weapon", "case", "item"];
+  const CATEGORY_KEYS = window.eloCategories.KEYS; // v2.8.17：15 個 CS2 類別（categories.js）
 
   const productList = $("#admin-product-list");
   const productSearch = $("#admin-product-search");
@@ -63,24 +63,15 @@
   // 網站只賣 CS2；舊的非 CS2 商品會照原本的名字顯示，方便管理員找出來刪掉
   function categoryLabel(key) {
     if (CATEGORY_KEYS.includes(key)) return copy.categories[key];
-    return String(key || "") || copy.categories.item;
+    return copy.categories.uncategorized;
   }
 
   function gameLabel(game) {
     return !game || game === "CS2" ? copy.games.cs2 : String(game);
   }
 
-  function detectCategoryKey(name, type) {
-    const value = `${name} ${type}`.toLocaleLowerCase("zh-Hant");
-    if (/glove|手套/.test(value)) return "gloves";
-    if (/knife|刀/.test(value)) return "knife";
-    if (/sniper|狙擊/.test(value)) return "sniper";
-    if (/rifle|步槍/.test(value)) return "rifle";
-    if (/pistol|手槍/.test(value)) return "pistol";
-    if (/case|container|箱/.test(value)) return "case";
-    if (/agent|探員/.test(value)) return "item";
-    if (/smg|shotgun|machine gun|衝鋒槍|霰彈槍|機槍|weapon|武器/.test(value)) return "weapon";
-    return "item";
+  function detectCategoryKey(name, type, marketHashName) {
+    return window.eloCategories.detect(name, type, marketHashName);
   }
 
   function createField(labelKey, input, extraClass = "", hintKey = "") {
@@ -396,6 +387,21 @@
 
   // ---------- Listings data ----------
 
+  // v2.8.17：舊商品的類別是「武器」(weapon)／「商品」(item) 或其他舊值時，照名稱和 Steam 類型自動換成新類別。
+  // 判斷不出來的留著，商品列表顯示「未分類」，管理員自己選。每個商品這次開網頁只試一次（規則還沒發布會失敗，下次開再試）。
+  const migratedCategoryIds = new Set();
+  function migrateCategories() {
+    if (!canEdit()) return;
+    listings.forEach((listing) => {
+      if (CATEGORY_KEYS.includes(listing.category) || migratedCategoryIds.has(listing.id)) return;
+      migratedCategoryIds.add(listing.id);
+      const key = detectCategoryKey(listing.name, listing.steam?.type, listing.steam?.marketHashName);
+      if (!key) return;
+      db().collection("listings").doc(listing.id).update({ category: key, updatedAt: Date.now() })
+        .catch((error) => console.warn("Category migration failed:", listing.id, error.code || error.message));
+    });
+  }
+
   function startListingsListener() {
     if (stopListings || !canEdit()) return;
     stopListings = db().collection("listings").onSnapshot((snapshot) => {
@@ -404,6 +410,7 @@
       listings = next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
       listingsLoaded = true;
       listingsError = "";
+      migrateCategories();
       refreshTagSuggestions();
       updateNotice();
       queueProductRender(true);
@@ -458,6 +465,7 @@
 
   function fillRowValues(row, listing) {
     row.querySelector("[data-field='name']").value = listing.name || "";
+    row.querySelector("[data-field='category']").value = CATEGORY_KEYS.includes(listing.category) ? listing.category : "";
     row.querySelector("[data-field='price']").value = Number.isInteger(listing.price) ? listing.price : "";
     row.querySelector("[data-field='stock']").value = Number.isInteger(listing.stock) ? listing.stock : 0;
     row.querySelector("[data-field='description']").value = listing.description || "";
@@ -526,10 +534,17 @@
 
     const twdInput = createTwdInput();
 
+    // v2.8.17：每個商品都可以改類別（舊的「武器」「商品」判斷不出來時顯示「未分類」，選一個就會存）
+    const categorySelect = document.createElement("select");
+    categorySelect.className = "admin-select";
+    categorySelect.dataset.field = "category";
+    categorySelect.replaceChildren(...categoryOptions());
+
     const fields = document.createElement("div");
     fields.className = "admin-product-fields admin-listing-fields";
     fields.append(
       createField("admin.fieldName", nameInput, "admin-field-name"),
+      createField("admin.fieldCategory", categorySelect),
       createField("admin.fieldTwd", twdInput),
       createField("admin.fieldPrice", priceInput),
       createField("admin.fieldStock", stockInput),
@@ -556,7 +571,7 @@
     row.append(summary, fields, actions);
     fillRowValues(row, listing);
     const editable = canEdit();
-    row.querySelectorAll("input, button").forEach((element) => { element.disabled = !editable; });
+    row.querySelectorAll("input, button, select").forEach((element) => { element.disabled = !editable; });
     tagEditor.setDisabled(!editable);
     return row;
   }
@@ -607,9 +622,11 @@
     if (price.error) return price;
     const stock = parseStock(row.querySelector("[data-field='stock']").value);
     if (stock.error) return stock;
+    const category = row.querySelector("[data-field='category']").value;
     return {
       data: {
         name,
+        ...(CATEGORY_KEYS.includes(category) ? { category } : {}),
         price: price.value,
         stock: stock.value,
         description: row.querySelector("[data-field='description']").value.trim(),
@@ -742,12 +759,20 @@
     listed: $("#admin-create-listed")
   };
 
-  createFields.category.replaceChildren(...CATEGORY_KEYS.map((key) => {
-    const option = document.createElement("option");
-    option.value = key;
-    option.textContent = categoryLabel(key);
-    return option;
-  }));
+  // v2.8.17：第一個選項是「未分類」，判斷不出來時要自己選
+  function categoryOptions() {
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = copy.categories.uncategorized;
+    return [blank, ...CATEGORY_KEYS.map((key) => {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = categoryLabel(key);
+      return option;
+    })];
+  }
+
+  createFields.category.replaceChildren(...categoryOptions());
 
   createTags = createTagEditor([], () => {});
   $("#admin-create-tags").replaceWith(createTags.element);
@@ -770,7 +795,7 @@
     createForm.reset();
     createFields.stock.value = "1";
     createFields.listed.checked = true;
-    createFields.category.value = "item";
+    createFields.category.value = "";
     createTags.setTags([]);
     selectedSteamItem = null;
     steamGrid.querySelectorAll(".is-selected").forEach((element) => element.classList.remove("is-selected"));
@@ -818,6 +843,11 @@
     if (!name) {
       setCreateStatus("admin.nameRequired", "error");
       createFields.name.focus();
+      return;
+    }
+    if (!CATEGORY_KEYS.includes(createFields.category.value)) {
+      setCreateStatus("admin.categoryRequired", "error");
+      createFields.category.focus();
       return;
     }
     const price = parsePrice(createFields.price.value);
@@ -1122,7 +1152,7 @@
       element.classList.toggle("is-selected", element.dataset.steamCard === item.key);
     });
     createFields.name.value = item.name;
-    createFields.category.value = detectCategoryKey(item.name, item.type);
+    createFields.category.value = detectCategoryKey(item.name, item.type, item.marketHashName);
     createFields.description.value = item.type;
     createFields.stock.value = String(item.count);
     createFields.twd.value = "";
