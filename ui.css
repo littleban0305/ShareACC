@@ -708,19 +708,46 @@ body.notifications-open { overflow: hidden; }
 
 .lock-pick .lock-item-art { height: 80px; }
 
-/* v2.8.21 手機版上方的點數：跟電腦版一樣顯示「數字 點」和右邊的 + 按鈕 */
+/* v2.8.22 手機版上方的點數：「數字 點」同一條底線、+ 按鈕左右留白一樣、高度比旁邊的圖示小一點 */
+.wallet-chip-value { display: inline-flex; align-items: baseline; gap: 3px; line-height: 1; }
 @media (max-width: 720px) {
   .header-utility-card .wallet-chip {
-    gap: 3px;
-    padding: 0 4px 0 10px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    gap: 8px;
+    padding: 0 4px 0 12px !important;
     white-space: nowrap;
+    box-shadow: inset 0 0 0 1px rgba(80, 219, 197, .22);
   }
-  .header-utility-card .wallet-chip-unit { display: inline !important; }
+  .header-utility-card .wallet-chip-amount { font-size: 14px !important; font-weight: 700; line-height: 1; }
+  .header-utility-card .wallet-chip-unit {
+    display: inline !important;
+    font-size: 12px !important;
+    font-weight: 600;
+    line-height: 1;
+    color: #7fdccb;
+  }
   .header-utility-card .wallet-chip-plus {
-    display: grid !important;
+    position: relative;
+    display: block !important;
+    flex: 0 0 24px;
     width: 24px;
     height: 24px;
-    margin-left: 3px;
-    line-height: 1;
+    margin: 0;
+    font-size: 0 !important;
+    color: transparent;
   }
+  .header-utility-card .wallet-chip-plus::before,
+  .header-utility-card .wallet-chip-plus::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 10px;
+    height: 2px;
+    content: "";
+    background: #07120f;
+    border-radius: 1px;
+    transform: translate(-50%, -50%);
+  }
+  .header-utility-card .wallet-chip-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
 }
