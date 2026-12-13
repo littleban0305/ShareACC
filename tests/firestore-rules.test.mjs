@@ -308,6 +308,37 @@ await check("交易限制要是數字", false, () => setDoc(doc(admin(), "rental
 await check("管理員可以把帳號名稱、頭像、交易限制同步到租約", true, () => setDoc(doc(admin(), "rentals/carol"), { uid: "carol", name: "C", startMonth: "2026-12", firstBillMonth: "2027-01", endMonth: "", rent: 100, sentNotices: [], accountId: "acc3", accountSteamId: "76561198591653291", accountTradeUrl: RENT_URL, accountName: "Don't attack me", accountAvatar: "https://avatars.steamstatic.com/x.jpg", accountTradeLockUntil: now + 86400000, createdAt: now, updatedAt: now }));
 await check("租戶不能自己清掉交易限制", false, () => updateDoc(doc(alice(), "rentals/alice"), { accountTradeLockUntil: 0, updatedAt: now }));
 
+// ---------- v2.8.41 永久刪除帳號 ----------
+const del = (uid, o = {}) => ({ uid, by: "self", name: "X", status: "pending", message: "", createdAt: now, updatedAt: now, ...o });
+await seed();
+await check("沒在租的人可以申請刪自己", true, () => setDoc(doc(bob(), "accountDeletions/bob"), del("bob")));
+await check("看得到自己的刪除申請", true, () => getDoc(doc(bob(), "accountDeletions/bob")));
+await check("不能申請刪別人", false, () => setDoc(doc(bob(), "accountDeletions/alice"), del("alice")));
+await check("不能冒充管理員申請", false, () => setDoc(doc(bob(), "accountDeletions/carol"), del("carol", { by: "admin" })));
+await check("看不到別人的刪除申請", false, () => getDoc(doc(alice(), "accountDeletions/bob")));
+await check("還在租的人不能自己刪", false, () => setDoc(doc(alice(), "accountDeletions/alice"), del("alice")));
+await check("不能自己把申請改成完成", false, () => updateDoc(doc(bob(), "accountDeletions/bob"), { status: "processing" }));
+await check("可以撤回還沒處理的申請", true, () => deleteDoc(doc(bob(), "accountDeletions/bob")));
+await check("申請不能塞其他欄位", false, () => setDoc(doc(bob(), "accountDeletions/bob"), del("bob", { points: 1 })));
+await check("申請不能一開始就是完成", false, () => setDoc(doc(bob(), "accountDeletions/bob"), del("bob", { status: "done" })));
+await check("沒登入不能申請", false, () => setDoc(doc(anon(), "accountDeletions/bob"), del("bob")));
+await check("管理員可以申請刪還在租的人", true, () => setDoc(doc(admin(), "accountDeletions/alice"), del("alice", { by: "admin" })));
+await check("管理員看得到刪除申請", true, () => getDoc(doc(admin(), "accountDeletions/alice")));
+await check("管理員不能申請刪自己", false, () => setDoc(doc(admin(), "accountDeletions/adminUid"), del("adminUid", { by: "admin" })));
+await check("管理員也不能用 self 刪自己", false, () => setDoc(doc(admin(), "accountDeletions/adminUid"), del("adminUid")));
+await check("沒驗證信箱的假管理員不能刪別人", false, () => setDoc(doc(fakeAdmin(), "accountDeletions/bob"), del("bob", { by: "admin" })));
+await check("處理中的申請不能重送", false, () => setDoc(doc(admin(), "accountDeletions/alice"), del("alice", { by: "admin" })));
+await seed(async (db) => {
+  await setDoc(doc(db, "accountDeletions/bob"), del("bob", { status: "processing" }));
+  await setDoc(doc(db, "accountDeletions/carol"), del("carol", { status: "blocked", message: "還有處理中的訂單" }));
+  await setDoc(doc(db, "rentals/dave"), { uid: "dave", name: "D", endMonth: "2026-11" });
+});
+await check("小助理處理中不能撤回", false, () => deleteDoc(doc(bob(), "accountDeletions/bob")));
+const carol = () => env.authenticatedContext("carol", { email: "c@x.com", email_verified: true }).firestore();
+const dave = () => env.authenticatedContext("dave", { email: "d@x.com", email_verified: true }).firestore();
+await check("被擋下的申請可以改回 pending 重試", true, () => setDoc(doc(carol(), "accountDeletions/carol"), del("carol")));
+await check("租約已結束的人可以刪自己", true, () => setDoc(doc(dave(), "accountDeletions/dave"), del("dave")));
+
 await env.cleanup();
 for (const r of results) console.log(r.join(" | "));
 const failed = results.filter((r) => r[0] === "FAIL").length;

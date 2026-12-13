@@ -1155,7 +1155,17 @@
     createRental,
     planOption,
     isTenant,
-    rentalAccount
+    rentalAccount,
+    // v2.8.41 刪除自己的帳號前檢查："loading" 還在讀、"blocked" 還在租或有沒繳的帳單、"" 可以刪
+    selfDeleteCheck() {
+      if (!myRentalLoaded) return "loading";
+      if (!myRental) return "";
+      const today = todayYmd();
+      const end = myRental.endMonth || "";
+      const ended = MONTH_PATTERN.test(end) && end < monthOf(today);
+      const unpaid = billsFor(myRental, myBills, today).some((bill) => bill.status !== "paid");
+      return ended && !unpaid ? "" : "blocked";
+    }
   };
   renderMine();
   renderApplyPlans();

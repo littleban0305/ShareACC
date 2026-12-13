@@ -503,3 +503,8 @@ button.library-item:focus-visible { outline: 2px solid #50dbc5; outline-offset: 
   .account-link-list li { grid-template-columns: minmax(0, 1fr) auto; }
   .account-link-value { grid-column: 1 / 2; grid-row: 2; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* v2.8.41 設定頁：刪除帳號 */
+.account-delete .account-delete-button { color: #ffb4a9; border-color: #6b3530; }
+.account-delete .account-delete-button.is-confirming { color: #ffd9d4; background: #4a1f1b; border-color: #8a3d36; }
+.account-delete .account-status[data-kind="error"] { color: #ffb4a9; }

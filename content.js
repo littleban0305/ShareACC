@@ -1280,7 +1280,31 @@ window.ELOSKIN2_TEXT = {
     disabledReason: "撤銷原因：{reason}",
     actionError: "沒有成功：{message}",
     selfNote: "這是你自己的帳號，不能撤銷",
-    loadError: "讀不到使用者，請先發布最新的 Firestore 規則"
+    loadError: "讀不到使用者，請先發布最新的 Firestore 規則",
+    tagRemoving: "刪除中",
+    remove: "永久刪除帳號",
+    removeConfirm: "再按一次永久刪除",
+    removeRetry: "重新刪除",
+    removeNote: "點數、訂單、所有紀錄和登入帳號都會刪掉，救不回來。只想停用請用撤銷。",
+    removeSending: "送出中…",
+    removePending: "已送出刪除，小助理處理完這個帳號就會從清單消失（小助理要開著）",
+    removeBlocked: "沒有刪除：{message}"
+  },
+  accountDelete: {
+    title: "刪除帳號",
+    description: "點數、訂單、所有紀錄和登入帳號都會永久刪掉，沒辦法復原。",
+    button: "刪除我的帳號",
+    confirm: "再按一次，永久刪除",
+    retry: "再試一次",
+    sending: "送出中…",
+    pending: "刪除申請已送出，處理中…",
+    blocked: "沒有刪除：{message}",
+    renting: "你目前還在租借或有未繳帳單，請先找管理員處理",
+    loading: "資料還在讀取，請稍等再按一次",
+    denied: "沒有成功：還在租借中的帳號不能自己刪，請找管理員",
+    error: "沒有成功：{message}",
+    done: "帳號已刪除，謝謝你用 ShareACC",
+    queued: "刪除申請已送出，稍後會自動刪除，先幫你登出了"
   },
   siteAdmin: {
     maintenanceTitle: "暫停營運",
@@ -1328,7 +1352,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.40",
+    copyright: "© 2026 ShareACC v2.8.41",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

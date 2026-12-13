@@ -156,3 +156,7 @@ body.site-is-blocked { overflow: hidden; }
 
 /* 暫停／撤銷畫面出現時，不顯示通知權限提示 */
 body.site-is-blocked .notify-prompt { display: none !important; }
+
+/* v2.8.41 永久刪除帳號 */
+.user-remove { padding-top: 10px; border-top: 1px dashed #2b3a42; }
+.user-remove-blocked { color: #ffb4a9; }

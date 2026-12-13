@@ -747,6 +747,30 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // v2.8.41 永久刪除帳號：網站只寫申請，真正的刪除（登入帳號＋所有資料）由小助理用服務帳戶做。
+    //   管理員：可以申請刪別人（不能刪自己）；使用者：只能申請刪自己，而且不是管理員、沒有在租（沒有租約或租約已結束）。
+    //   小助理不能刪的時候會改成 blocked + 原因；同一個人可以把 blocked 改回 pending 重試，或刪掉申請。
+    function validDeletion(data, userId) {
+      return data.keys().hasOnly(["uid", "by", "name", "status", "message", "createdAt", "updatedAt"])
+        && data.keys().hasAll(["uid", "by", "name", "status", "message", "createdAt", "updatedAt"])
+        && data.uid == userId
+        && data.name is string && data.name.size() <= 30
+        && data.status == "pending"
+        && data.message == ""
+        && data.createdAt is int && data.updatedAt is int
+        && ((data.by == "admin" && isAdmin() && userId != request.auth.uid)
+          || (data.by == "self" && request.auth != null && request.auth.uid == userId && !isAdmin()
+            && (!exists(rentalPath(userId)) || get(rentalPath(userId)).data.get("endMonth", "") != "")));
+    }
+
+    match /accountDeletions/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create: if validDeletion(request.resource.data, userId);
+      allow update: if resource.data.status == "blocked" && validDeletion(request.resource.data, userId);
+      allow delete: if resource.data.status in ["pending", "blocked"]
+        && (isAdmin() || (request.auth != null && request.auth.uid == userId));
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

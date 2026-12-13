@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css?v=65">
     <link rel="stylesheet" href="admin.css?v=18">
-    <link rel="stylesheet" href="profile.css?v=18">
+    <link rel="stylesheet" href="profile.css?v=19">
     <link rel="stylesheet" href="orders.css?v=6">
     <link rel="stylesheet" href="wallet.css?v=2">
     <link rel="stylesheet" href="bills.css?v=6">
@@ -20,11 +20,11 @@
     <link rel="stylesheet" href="rules.css?v=2">
     <link rel="stylesheet" href="mobile.css?v=5">
     <link rel="stylesheet" href="ui.css?v=19">
-    <link rel="stylesheet" href="site.css?v=2">
+    <link rel="stylesheet" href="site.css?v=3">
     <link rel="stylesheet" href="plans.css?v=3">
     <link rel="stylesheet" href="modal.css?v=3">
     <link rel="stylesheet" href="brand-anim.css?v=3">
-    <script src="content.js?v=127" defer></script>
+    <script src="content.js?v=128" defer></script>
     <script src="modal.js?v=1" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
@@ -37,7 +37,7 @@
     <script src="orders.js?v=25" defer></script>
     <script src="sellback.js?v=6" defer></script>
     <script src="wallet.js?v=7" defer></script>
-    <script src="bills.js?v=17" defer></script>
+    <script src="bills.js?v=18" defer></script>
     <script src="rules.js?v=3" defer></script>
     <script src="watch.js?v=6" defer></script>
     <script src="tenants.js?v=5" defer></script>
@@ -47,7 +47,8 @@
     <script src="locks.js?v=7" defer></script>
     <script src="rental-apply.js?v=2" defer></script>
     <script src="welcome.js?v=2" defer></script>
-    <script src="users.js?v=1" defer></script>
+    <script src="users.js?v=2" defer></script>
+    <script src="account-delete.js?v=1" defer></script>
     <script src="site-settings.js?v=2" defer></script>
     <script src="brand-anim.js?v=3" defer></script>
   </head>
@@ -218,6 +219,14 @@
               </div>
             </form>
             <p class="account-status" id="account-links-status" role="status" aria-live="polite"></p>
+          </section>
+          <section class="account-card account-delete" id="account-delete-card" hidden>
+            <div class="account-section-heading"><h2 data-copy="accountDelete.title"></h2></div>
+            <p class="account-links-description" data-copy="accountDelete.description"></p>
+            <div class="account-form-footer">
+              <p class="account-status" id="account-delete-status" role="status" aria-live="polite"></p>
+              <button class="admin-ghost-button account-delete-button" id="account-delete-button" type="button" data-copy="accountDelete.button"></button>
+            </div>
           </section>
           <section class="account-card account-inventory" id="inventory-card" hidden>
             <div class="account-section-heading"><h2 data-copy="inventory.cardTitle"></h2><span id="inventory-count"></span></div>

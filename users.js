@@ -2,6 +2,7 @@
 //   每位使用者：頭像、名稱、點數、身分（管理員／租戶／VIP／已撤銷）、加入時間
 //   點開：調整點數（要寫原因，記進點數紀錄並通知對方）、撤銷帳號／恢復帳號
 // 撤銷只是停用（disabledUsers/{uid}），資料都留著，按「恢復帳號」就能再用。
+// v2.8.41 永久刪除帳號：寫 accountDeletions/{uid}，網站小助理刪登入帳號和所有資料，刪完這個人就從清單消失。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
@@ -14,6 +15,7 @@
   let metas = new Map();
   let wallets = new Map();
   let disabled = new Map();
+  let deletions = new Map();
   let loadError = false;
   let openUid = "";
   let renderQueued = false;
@@ -56,6 +58,7 @@
         isAdmin: uid === window.eloAuthUser?.uid,
         points: wallets.get(uid) ?? 0,
         disabled: disabled.get(uid) || null,
+        deletion: deletions.get(uid) || null,
         ...tenantInfo(uid)
       };
     }).sort((a, b) => (b.tenant - a.tenant) || (b.createdAt - a.createdAt) || a.name.localeCompare(b.name));
@@ -134,7 +137,31 @@
     accessStatus.setAttribute("role", "status");
     access.append(accessStatus);
     detail.append(access);
+    if (!user.isAdmin) detail.append(buildRemove(user));
     return detail;
+  }
+
+  // 永久刪除：送出後等小助理處理；被擋下（例如有處理中的訂單）會顯示原因，可以再按一次
+  function buildRemove(user) {
+    const box = element("div", "user-access user-remove");
+    const deletion = user.deletion;
+    if (deletion && deletion.status !== "blocked") {
+      box.append(element("span", "user-detail-note", text("users.removePending")));
+      return box;
+    }
+    if (deletion?.status === "blocked") {
+      box.append(element("span", "user-detail-note user-remove-blocked", text("users.removeBlocked", { message: deletion.message || "" })));
+    } else {
+      box.append(element("span", "user-detail-note", text("users.removeNote")));
+    }
+    const remove = element("button", "admin-ghost-button user-disable user-remove-button", text(deletion ? "users.removeRetry" : "users.remove"));
+    remove.type = "button";
+    remove.dataset.action = "remove";
+    remove.dataset.uid = user.uid;
+    const status = element("span", "order-action-status user-remove-status");
+    status.setAttribute("role", "status");
+    box.append(remove, status);
+    return box;
   }
 
   function buildRow(user) {
@@ -153,6 +180,7 @@
     if (user.tenant) tags.append(tag(text("users.tagTenant"), "tenant"));
     if (user.vip) tags.append(tag(text("users.tagVip"), "vip"));
     if (user.disabled) tags.append(tag(text("users.tagDisabled"), "disabled"));
+    if (user.deletion && user.deletion.status !== "blocked") tags.append(tag(text("users.tagRemoving"), "disabled"));
     const points = element("span", "user-points", text("users.points", { points: user.points.toLocaleString() }));
     head.append(avatar(user), info, tags, points);
     row.append(head);
@@ -207,6 +235,36 @@
     if (!button || !canAdmin()) return;
     const uid = button.dataset.uid;
     const row = button.closest(".user-row");
+    if (button.dataset.action === "remove") {
+      if (!button.classList.contains("is-confirming")) {
+        const label = button.textContent;
+        button.classList.add("is-confirming");
+        button.textContent = text("users.removeConfirm");
+        confirmTimers.set(button, window.setTimeout(() => {
+          button.classList.remove("is-confirming");
+          button.textContent = label;
+        }, 3000));
+        return;
+      }
+      window.clearTimeout(confirmTimers.get(button));
+      const removeStatus = row.querySelector(".user-remove-status");
+      const user = users().find((item) => item.uid === uid);
+      button.disabled = true;
+      setStatus(removeStatus, text("users.removeSending"), "info");
+      try {
+        const now = Date.now();
+        await db().collection("accountDeletions").doc(uid).set({
+          uid, by: "admin", name: String(user?.name || "").slice(0, 30), status: "pending", message: "", createdAt: now, updatedAt: now
+        });
+        document.activeElement?.blur?.();
+      } catch (error) {
+        button.disabled = false;
+        button.classList.remove("is-confirming");
+        button.textContent = text("users.removeRetry");
+        setStatus(removeStatus, text("users.actionError", { message: error.message }), "error");
+      }
+      return;
+    }
     const status = row.querySelector(".user-access-status");
     if (button.dataset.action === "disable") {
       if (!button.classList.contains("is-confirming")) {
@@ -309,6 +367,7 @@
     metas = new Map();
     wallets = new Map();
     disabled = new Map();
+    deletions = new Map();
     loadError = false;
   }
 
@@ -351,6 +410,13 @@
       snapshot.forEach((document) => next.set(document.id, { reason: String(document.data().reason || ""), disabledAt: Number(document.data().disabledAt) || 0 }));
       disabled = next;
     });
+    // 刪除申請讀不到（規則還沒發布）不影響其他功能，所以不用 watch() 的 loadError
+    listeners.push(db().collection("accountDeletions").onSnapshot((snapshot) => {
+      const next = new Map();
+      snapshot.forEach((document) => next.set(document.id, { status: String(document.data().status || ""), message: String(document.data().message || "") }));
+      deletions = next;
+      queueRender();
+    }, (error) => console.warn("accountDeletions unavailable:", error)));
   }
 
   window.addEventListener("eloauthchange", (event) => {
