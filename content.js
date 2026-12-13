@@ -52,7 +52,7 @@ window.ELOSKIN2_TEXT = {
           "月租 100 元。",
           "帳號 Premier 成本約 475 元，因此試用期結束後若續租，乙方承諾至少租借 6 個付費月。",
           "起始月為免費試用期，不計入 6 個付費月。",
-          "未滿 6 個付費月就提前退出，須支付違約金 100 元。",
+          "未滿 6 個付費月就提前退出，須支付違約金：每少 1 個月 50 元，最多 250 元；帳單逾期超過 30 天視同提前退出。",
           "乙方可申請 VIP 方案，月租 200 元，經甲方同意後於下個月 1 號起生效；VIP 月份計入 6 個付費月。"
         ]
       },
@@ -62,7 +62,7 @@ window.ELOSKIN2_TEXT = {
           "每月 1 號至該月最後一天計為一個月。",
           "除試用月外，租金於每月 1 號繳納，在學校當面交給甲方。",
           "繳費寬限期為 7 天（每月 1 號至 7 號）。",
-          "逾期每天加收 5 元。",
+          "逾期每天加收 5 元，每期最多加收 100 元。",
           "逾期超過 14 天仍未繳清，甲方可停止乙方的使用權，直到繳清為止。"
         ]
       },
@@ -1196,6 +1196,7 @@ window.ELOSKIN2_TEXT = {
     statusPaid: "已繳",
     amount: "{rent} 元",
     amountWithFee: "{rent} 元 + 逾期 {days} 天 {fee} 元 = {total} 元",
+    amountWithFeeMax: "{rent} 元 + 逾期費 {fee} 元（已達上限）= {total} 元",
     overdueWarning: "逾期超過 14 天，可能被停止使用權",
     penaltyLabel: "違約金",
     penaltyDue: "未繳",
@@ -1265,9 +1266,9 @@ window.ELOSKIN2_TEXT = {
     notifyWelcomeTitle: "歡迎！送你 {points} 點",
     notifyWelcomeBody: "首次租借贈送 {points} 點，可以到商店兌換物品。",
     notify_bill_title: "{month} 帳單 {rent} 元",
-    notify_bill_body: "請在 {date} 前當面交給管理員，逾期每天加 5 元。",
+    notify_bill_body: "請在 {date} 前當面交給管理員，逾期每天加 5 元（最多 100 元）。",
     notify_late_title: "{month} 租金已逾期",
-    notify_late_body: "已逾期 {days} 天，目前應繳 {total} 元（每天加 5 元）。",
+    notify_late_body: "已逾期 {days} 天，目前應繳 {total} 元（每天加 5 元，最多 100 元）。",
     notify_overdue_title: "{month} 租金逾期超過 14 天",
     notify_overdue_body: "目前應繳 {total} 元。依合約第二條，管理員可以先停止使用權，繳清後恢復。"
   },
@@ -1405,7 +1406,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.46",
+    copyright: "© 2026 ShareACC v2.8.47",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

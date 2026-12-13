@@ -28,6 +28,7 @@
   const DEFAULT_RENT = 100;
   const GRACE_LAST_DAY = 7; // 每月 1～7 號繳
   const LATE_FEE_PER_DAY = 5;
+  const LATE_FEE_MAX = 100; // v2.8.47：每期逾期費最多 100 元（租借結束後也一樣）
   const SUSPEND_AFTER_DAYS = 14; // 逾期超過 14 天可停權
   const MIN_PAID_MONTHS = 6; // v2.8.45：最少要付 6 個月
   const PENALTY_PER_MONTH = 50; // 提前解約：每少 1 個月 50 元
@@ -112,6 +113,11 @@
   }
 
   // ---------- 帳單計算 ----------
+
+  // 逾期費：每天 5 元，加到 100 元就停
+  function lateFeeFor(lateDays) {
+    return Math.min(LATE_FEE_MAX, Math.max(0, lateDays) * LATE_FEE_PER_DAY);
+  }
 
   function rentOf(rental) {
     const rent = Number(rental?.rent);
@@ -206,7 +212,7 @@
     const rent = rentFor(rental, month);
     if (paidRecord) return { month, rent, status: "paid", record: paidRecord };
     const lateDays = lateDaysFor(month, today);
-    const lateFee = lateDays * LATE_FEE_PER_DAY;
+    const lateFee = lateFeeFor(lateDays);
     const status = lateDays === 0 ? "due" : lateDays > SUSPEND_AFTER_DAYS ? "overdue" : "late";
     return { month, rent, lateDays, lateFee, total: rent + lateFee, status };
   }
@@ -255,6 +261,7 @@
 
   function amountText(bill) {
     if (bill.penalty) return text("bills.amount", { rent: bill.rent });
+    if (bill.lateFee >= LATE_FEE_MAX) return text("bills.amountWithFeeMax", { rent: bill.rent, fee: bill.lateFee, total: bill.total });
     return bill.lateFee > 0
       ? text("bills.amountWithFee", { rent: bill.rent, days: bill.lateDays, fee: bill.lateFee, total: bill.total })
       : text("bills.amount", { rent: bill.rent });
@@ -1040,7 +1047,7 @@
           rent: rentFor(rental, month),
           plan,
           lateDays,
-          lateFee: lateDays * LATE_FEE_PER_DAY,
+          lateFee: lateFeeFor(lateDays),
           amount,
           onTime,
           // 這期送了幾點（撤銷後重按會沿用之前送的數字，不會再送）
