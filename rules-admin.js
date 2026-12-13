@@ -12,21 +12,50 @@
   const MAX_TITLE = 80;
   const MAX_LINE = 500;
   const MAX_TEXT = 3000;
-  // v2.4：已經存過條文的話，可以一鍵把 VIP 條文加到第一、三、五條（從預設條文拿同一句）
-  const VIP_LINES = [["第一條", "VIP 方案，月租"], ["第三條", "VIP 方案每月"], ["第五條", "VIP 方案的乙方"]]
-    .map(([prefix, marker]) => {
-      const line = (defaults.find((article) => String(article.title || "").startsWith(prefix))?.items || []).find((item) => item.includes(marker)) || "";
-      return { prefix, line };
+  // v2.8.7：「更新條文」一鍵把網站自己管的幾句改成最新版本（從預設條文拿同一句）。
+  // 每句用「條號＋認得新舊版本的特徵」找：找到不一樣就原地換掉，找不到就加在該條最後。
+  // 管的有：VIP（v2.4）、鎖定（v2.8.5）、點數數字和 6 個付費月、NT475（v2.8.7）。
+  const MANAGED = [
+    ["第一條", (item) => item.includes("Premier 成本")],
+    ["第一條", (item) => item.includes("不計入") && item.includes("付費月")],
+    ["第一條", (item) => item.includes("提前退出")],
+    ["第一條", (item) => item.startsWith("乙方可申請 VIP 方案")],
+    ["第三條", (item) => item.includes("準時繳清租金")],
+    ["第三條", (item) => item.startsWith("首次租借帳號贈送")],
+    ["第三條", (item) => item.startsWith("VIP 方案每月")],
+    ["第三條", (item) => item.includes("只有租約有效的乙方")],
+    ["第四條", (item) => item.startsWith("乙方若想提出帳號內造型")],
+    ["第四條", (item) => item.startsWith("鎖定：")],
+    ["第四條", (item) => item.includes("自動算已鎖定")],
+    ["第四條", (item) => item.includes("申請鎖定，扣除")],
+    ["第四條", (item) => item.startsWith("用申請鎖定取得的造型")],
+    ["第五條", (item) => item.startsWith("VIP 方案的乙方")],
+    ["第八條", (item) => item.includes("Premier 價格")],
+    ["第十條", (item) => item.startsWith("付滿") && item.includes("付費月")]
+  ]
+    .map(([prefix, match]) => {
+      const line = (defaults.find((article) => String(article.title || "").startsWith(prefix))?.items || []).find(match) || "";
+      return { prefix, match, line };
     })
     .filter((entry) => entry.line);
-  // v2.8.5：鎖定條文。第三條加一點、第四條第五點改字＋加四點（從預設條文拿同一句）
-  const OLD_ITEM_4_5 = "乙方若想提出帳號內造型，或保留庫存造型不被出售，須支付相對費用（依造型市價計算）。";
-  const LOCK_LINES = [["第三條", "只有租約有效的乙方"], ["第四條", "乙方若想提出帳號內造型，須支付"], ["第四條", "鎖定：已鎖定的造型"], ["第四條", "用點數買的造型，自動算已鎖定"], ["第四條", "未鎖定的造型，乙方可在網站申請鎖定"], ["第四條", "用申請鎖定取得的造型不能賣回"]]
-    .map(([prefix, marker]) => {
-      const line = (defaults.find((article) => String(article.title || "").startsWith(prefix))?.items || []).find((item) => item.includes(marker)) || "";
-      return { prefix, line };
-    })
-    .filter((entry) => entry.line);
+
+  // 把 articles 裡管的句子改成最新版，回傳改了幾句（會直接改 articles）
+  function applyManaged(articles) {
+    let changed = 0;
+    MANAGED.forEach(({ prefix, match, line }) => {
+      const article = (articles || []).find((entry) => String(entry.title || "").startsWith(prefix));
+      if (!article || !Array.isArray(article.items) || article.items.includes(line)) return;
+      const index = article.items.findIndex(match);
+      if (index >= 0) article.items[index] = line;
+      else article.items.push(line);
+      changed += 1;
+    });
+    return changed;
+  }
+
+  function needsUpdate(articles) {
+    return applyManaged(JSON.parse(JSON.stringify(articles || []))) > 0;
+  }
 
   let isAdmin = false;
   let adminVerified = false;
@@ -123,8 +152,7 @@
     status.textContent = text(key, { time: formatTime(saved?.updatedAt) });
     status.dataset.kind = dirty ? "error" : "";
     $("#rules-admin-import").hidden = Boolean(saved) || !loaded;
-    $("#rules-admin-vip").hidden = !saved || !loaded || !missingVip(saved.articles);
-    $("#rules-admin-lock").hidden = !saved || !loaded || !missingLines(saved.articles, LOCK_LINES);
+    $("#rules-admin-vip").hidden = !saved || !loaded || !needsUpdate(saved.articles);
     $("#rules-admin-save").disabled = !canAdmin();
   }
 
@@ -215,47 +243,6 @@
     }
   });
 
-  function missingLines(articles, lines) {
-    return lines.some(({ prefix, line }) => {
-      const article = (articles || []).find((entry) => String(entry.title || "").startsWith(prefix));
-      return article && Array.isArray(article.items) && !article.items.includes(line);
-    });
-  }
-
-  $("#rules-admin-lock").addEventListener("click", () => {
-    let articles;
-    try {
-      articles = collect();
-    } catch (error) {
-      toast(error.message);
-      return;
-    }
-    let added = 0;
-    LOCK_LINES.forEach(({ prefix, line }) => {
-      const article = articles.find((entry) => entry.title.startsWith(prefix));
-      if (!article || !Array.isArray(article.items) || article.items.includes(line)) return;
-      // 第四條第五點：舊句子還在就原地換掉，不然加在最後
-      const old = line.startsWith("乙方若想提出帳號內造型") ? article.items.indexOf(OLD_ITEM_4_5) : -1;
-      if (old >= 0) article.items[old] = line;
-      else article.items.push(line);
-      added += 1;
-    });
-    if (!added) {
-      toast(text("rulesAdmin.lockMissing"));
-      return;
-    }
-    load(articles);
-    markDirty();
-    toast(text("rulesAdmin.lockAdded"));
-  });
-
-  function missingVip(articles) {
-    return VIP_LINES.some(({ prefix, line }) => {
-      const article = (articles || []).find((entry) => String(entry.title || "").startsWith(prefix));
-      return article && Array.isArray(article.items) && !article.items.includes(line);
-    });
-  }
-
   $("#rules-admin-vip").addEventListener("click", () => {
     let articles;
     try {
@@ -264,21 +251,14 @@
       toast(error.message);
       return;
     }
-    let added = 0;
-    VIP_LINES.forEach(({ prefix, line }) => {
-      const article = articles.find((entry) => entry.title.startsWith(prefix));
-      if (article && Array.isArray(article.items) && !article.items.includes(line)) {
-        article.items.push(line);
-        added += 1;
-      }
-    });
-    if (!added) {
+    const count = applyManaged(articles);
+    if (!count) {
       toast(text("rulesAdmin.vipMissing"));
       return;
     }
     load(articles);
     markDirty();
-    toast(text("rulesAdmin.vipAdded"));
+    toast(text("rulesAdmin.vipAdded", { count }));
   });
 
   $("#rules-admin-import").addEventListener("click", (event) => {

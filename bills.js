@@ -7,9 +7,9 @@
 //   從租戶的第一期帳單月算到這個月，每個月沒有繳費紀錄就是未繳，
 //   逾期天數和滯納金都在打開網頁時用台灣日期現算。
 // 帳單通知：管理員打開網站時，自動幫還沒收到通知的租戶發通知（出帳、逾期、逾期超過 14 天）。
-// 點數獎勵（合約第三條）：寬限期內按「已收款」自動送 30 點；首次租借 50 點由管理員在租戶卡片按一次。
+// 點數獎勵（合約第三條）：寬限期內按「已收款」自動送 10 點；首次租借 20 點由管理員在租戶卡片按一次（v2.8.7 從 30／50 調低）。
 // v2.2 租借 →「方案」：顯示目前方案；取消訂閱＝租戶寫一筆 cancelRequests/{uid}，管理員在租戶頁看到後按「結束租借」。
-// v2.4 VIP 方案：月租 NT200，每月繳費送 100 點（準時再 +30），可隨時自己改名稱和頭像。
+// v2.4 VIP 方案：月租 NT200，每月準時繳清送 50 點＋準時 10 點，逾期都不送（v2.8.7 調整），可隨時自己改名稱和頭像。
 //   租戶在「方案」申請 → planRequests/{uid}；管理員在租戶頁按「同意」→ rentals/{uid}.planHistory 加一筆
 //   { month: 下個月, plan }，從那個月起帳單用新月租。planHistory 保留每次換方案的月份，所以舊帳單照舊價錢算。
 // v2.6 不是租戶的人看不到規則／帳單／方案（改看「申請租借」頁，rental-apply.js），isTenant() 給 app.js 判斷。
@@ -25,10 +25,10 @@
   const SUSPEND_AFTER_DAYS = 14; // 逾期超過 14 天可停權
   const MAX_SENT_NOTICES = 60;
   const MONTH_PATTERN = /^20\d{2}-(0[1-9]|1[0-2])$/;
-  const ON_TIME_REWARD = 30; // 準時繳費送的點數
-  const WELCOME_REWARD = 50; // 首次租借送的點數
+  const ON_TIME_REWARD = 10; // 準時繳費送的點數
+  const WELCOME_REWARD = 20; // 首次租借送的點數
   const VIP_RENT = 200; // VIP 月租
-  const VIP_MONTHLY_REWARD = 100; // VIP 每月繳費送的點數（準時另外再送 ON_TIME_REWARD）
+  const VIP_MONTHLY_REWARD = 50; // v2.8.7：VIP 每月準時繳清才送的點數（另外再送 ON_TIME_REWARD，共 60；逾期都不送）
   const PLANS = ["standard", "vip"];
   const MAX_PLAN_HISTORY = 24;
 
@@ -836,9 +836,10 @@
         const fresh = await transaction.get(billReference);
         if (fresh.exists) throw new Error(text("bills.alreadyPaid"));
         const reward = onTime ? await transaction.get(rewardReference) : null;
-        const vipReward = plan === "vip" ? await transaction.get(vipReference) : null;
+        // v2.8.7：VIP 點數也只有準時才送
+        const vipReward = plan === "vip" && onTime ? await transaction.get(vipReference) : null;
         const onTimeCredit = onTime && !reward.exists ? ON_TIME_REWARD : 0;
-        const vipCredit = plan === "vip" && !vipReward.exists ? VIP_MONTHLY_REWARD : 0;
+        const vipCredit = vipReward && !vipReward.exists ? VIP_MONTHLY_REWARD : 0;
         credited = onTimeCredit + vipCredit;
         const wallet = credited ? await transaction.get(walletReference) : null;
         record = {
@@ -853,7 +854,7 @@
           onTime,
           // 這期送了幾點（撤銷後重按會沿用之前送的數字，不會再送）
           reward: (!onTime ? 0 : onTimeCredit || Number(reward.data().amount) || 0)
-            + (plan !== "vip" ? 0 : vipCredit || Number(vipReward.data().amount) || 0),
+            + (!vipReward ? 0 : vipCredit || Number(vipReward.data().amount) || 0),
           paidAt: now,
           paidDate,
           createdAt: now
