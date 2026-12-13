@@ -792,6 +792,10 @@
     button.disabled = true;
     status.textContent = text("bills.saving");
     status.dataset.kind = "info";
+    // 等太久（例如網路斷了，Firebase 會一直等）就直接顯示錯誤，不要一直停在「儲存中」
+    const slowTimer = window.setTimeout(() => {
+      if (button.isConnected && button.disabled) fail(text("bills.saveTimeout"));
+    }, 15000);
     const rentalReference = db().collection("rentals").doc(rental.uid);
     try {
       if (rentalAction === "end") {
@@ -819,6 +823,12 @@
       }
       if (rentalAction === "welcomeReset") {
         await db().collection("welcomeSeen").doc(rental.uid).delete();
+        // 這筆資料不在管理頁的即時更新裡，卡片不會自己重畫，所以要自己把按鈕和狀態改回來
+        button.classList.remove("is-confirming");
+        button.textContent = text("bills.welcomeReset");
+        button.disabled = false;
+        status.textContent = "";
+        delete status.dataset.kind;
         toast(text("bills.welcomeResetDone", { name: rental.name || "" }));
         return;
       }
@@ -901,6 +911,8 @@
       window.dispatchEvent(new CustomEvent("elobillpaid", { detail: { id: billReference.id, ...record } }));
     } catch (error) {
       fail(text("bills.saveError", { message: error.message }));
+    } finally {
+      window.clearTimeout(slowTimer);
     }
   });
 
