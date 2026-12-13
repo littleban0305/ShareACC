@@ -346,7 +346,7 @@ function productCardMarkup(product) {
       <div class="product-info">
         <h3 title="${safeName}">${safeName}</h3>
         <div class="product-bottom">
-          <div class="product-price">${priced ? `<span class="currency-symbol">${escapeHtml(t("product.currency"))}</span>${product.price.toLocaleString()}` : `<span class="unpriced-label">${escapeHtml(t("product.noPrice"))}</span>`}</div>
+          <div class="product-price">${priced ? `${product.price.toLocaleString()}<span class="currency-symbol">${escapeHtml(t("product.currency"))}</span>` : `<span class="unpriced-label">${escapeHtml(t("product.noPrice"))}</span>`}</div>
         </div>
       </div>
       <div class="card-actions">
@@ -1305,7 +1305,7 @@ function openProductModal(productId) {
     iconUrl: product.iconUrl,
     artHtml: product.iconUrl ? "" : productArtwork(product),
     rarity: details.rc,
-    price: priced ? `${escapeHtml(product.price.toLocaleString())} 點` : `<span class="is-muted">${escapeHtml(t("product.noPrice"))}</span>`,
+    price: priced ? `${escapeHtml(product.price.toLocaleString())} ${escapeHtml(t("product.currency"))}` : `<span class="is-muted">${escapeHtml(t("product.noPrice"))}</span>`,
     wear: wearBarMarkup(details.f),
     specs,
     actions: [action, inspectLinkMarkup(details, product.name)].filter(Boolean).join("")

@@ -2821,7 +2821,7 @@ a { color: inherit; }
 .product-description span { color: #72818a; }
 .product-bottom { min-height: 29px; display: flex; align-items: center; gap: 7px; margin-top: 7px; padding-top: 7px; border-top: 1px solid #26333b; }
 .product-price { color: var(--green); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.currency-symbol { margin-right: 4px; color: #87979d; font-size: 7px; font-weight: 500; }
+.currency-symbol { margin-left: 4px; color: #87979d; font-size: 7px; font-weight: 500; }
 .product-stock { margin-left: auto; color: #667780; font-size: 6px; white-space: nowrap; }
 .add-button { width: 25px; height: 24px; display: grid; place-items: center; flex: 0 0 auto; padding: 0; color: var(--green); background: #17262b; border: 1px solid #2b4548; border-radius: 3px; font-size: 0; cursor: pointer; transition: color .15s,background .15s,transform .15s; }
 .add-button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; }
