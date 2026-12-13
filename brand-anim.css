@@ -1,12 +1,15 @@
-/* ShareACC v2.8.23 上方導覽列 logo 動畫（只有上方，頁尾不變）
-   S 停 3 秒 → 像硬幣一樣轉一圈 → 「hareACC」從 S 後面往右滑出來 → 停 4 秒 → 滑回去 → S 再轉一圈 → 重來。
-   一輪 10 秒。文字是疊在 logo 右邊的空位上（不推動右邊的點數、通知等按鈕），空間不夠時 brand-anim.js 會把字縮小，太擠就只轉 S。 */
+/* ShareACC v2.8.24 上方導覽列 logo 動畫（只有上方，頁尾不變）
+   S 停 3 秒 → 原地轉一圈（360 度）→ 「hareACC」從 S 後面往右滑出來，跟 S 黏成「ShareACC」→ 停 4 秒 → 滑回去 → S 再轉一圈 → 重來。
+   一輪 10 秒。S 用去掉深色底的 logo-s.png，大小跟文字一樣比例，底部對齊文字基線（brand-anim.js 量）。
+   文字疊在 S 右邊（不推動右邊的點數、通知等按鈕），空間不夠時 brand-anim.js 會把字縮小，太擠就只轉 S。 */
 .site-header .header-brand {
+  --brand-font: 20px;
   --brand-slide-scale: 1;
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0 !important;
+  min-height: 40px;
   overflow: visible;
 }
 
@@ -15,17 +18,19 @@
   z-index: 2;
   display: inline-flex;
   flex: 0 0 auto;
-  perspective: 240px;
 }
 
-.header-brand .brand-coin .brand-logo {
+.site-header .header-brand .brand-coin .brand-logo-s {
   display: block;
-  backface-visibility: visible;
-  transform-style: preserve-3d;
-  animation: brand-coin-flip 10s ease-in-out infinite;
+  width: auto !important;
+  height: calc(var(--brand-font) * .9) !important;
+  background: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  animation: brand-spin 10s ease-in-out infinite;
 }
 
-/* 文字放在 logo 右邊，不佔排版空間 */
+/* 文字緊貼 S 右邊，不佔排版空間；top 由 brand-anim.js 設定讓基線對齊 S 底部 */
 .site-header .header-brand > .brand-slide {
   position: absolute;
   top: 50%;
@@ -33,18 +38,17 @@
   z-index: 1;
   display: block !important;
   overflow: hidden;
-  padding-left: 8px;
-  transform: translateY(-50%);
+  padding-left: .06em;
   pointer-events: none;
 }
 
 .header-brand .brand-slide-text {
   display: block;
   color: #e8eef1;
-  font-size: calc(16px * var(--brand-slide-scale)) !important;
+  font-size: calc(var(--brand-font) * var(--brand-slide-scale)) !important;
   font-weight: 700;
   letter-spacing: .04em;
-  line-height: 1.2;
+  line-height: 1;
   white-space: nowrap;
   transform: translateX(-110%);
   opacity: 0;
@@ -52,14 +56,15 @@
 }
 
 .header-brand .brand-slide-text > span { font-size: inherit !important; }
+.header-brand .brand-baseline { display: inline-block; width: 0; height: 0; }
 .header-brand .brand-number { color: var(--green, #50dbc5); }
 
 /* 0–30% 停；30–38% 轉；38–44% 滑出；44–84% 停；84–90% 滑回；90–98% 轉；98–100% 停 */
-@keyframes brand-coin-flip {
-  0%, 30% { transform: rotateY(0deg); }
-  38% { transform: rotateY(360deg); }
-  38.01%, 90% { transform: rotateY(0deg); }
-  98%, 100% { transform: rotateY(360deg); }
+@keyframes brand-spin {
+  0%, 30% { transform: rotate(0deg); }
+  38% { transform: rotate(360deg); }
+  38.01%, 90% { transform: rotate(0deg); }
+  98%, 100% { transform: rotate(360deg); }
 }
 
 @keyframes brand-slide-text {
@@ -73,8 +78,12 @@
 /* 太擠：只轉 S，不滑出文字 */
 .header-brand.is-brand-tight > .brand-slide { display: none !important; }
 
+@media (max-width: 720px) {
+  .site-header .header-brand { --brand-font: 16px; }
+}
+
 /* 手機設定「減少動態效果」：不動，空間夠就直接顯示 ShareACC */
 @media (prefers-reduced-motion: reduce) {
-  .header-brand .brand-coin .brand-logo { animation: none; }
+  .site-header .header-brand .brand-coin .brand-logo-s { animation: none; }
   .header-brand .brand-slide-text { animation: none; transform: none; opacity: 1; }
 }
