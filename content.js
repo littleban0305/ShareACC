@@ -1169,7 +1169,6 @@ window.ELOSKIN2_TEXT = {
     paidLineLate: "{date} 繳 {amount} 元・逾期 {days} 天",
     paidLineLateReward: "{date} 繳 {amount} 元・逾期 {days} 天 +{points} 點",
     subUnpaid: "{count} 期未繳，請當面交給管理員",
-    subTrial: "這個月是免費試用，第一期帳單是 {month}",
     subNext: "下一期帳單：{month} 1 號",
     subEnded: "租借已結束",
     profileNotTenant: "還不是租戶",
@@ -1340,7 +1339,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.37",
+    copyright: "© 2026 ShareACC v2.8.38",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

@@ -488,9 +488,10 @@
     let sub;
     if (unpaid.length) sub = text("bills.subUnpaid", { count: unpaid.length });
     else if (ended) sub = text("bills.subEnded");
-    else if (current < firstBillMonth(myRental)) sub = text(current === myRental.startMonth ? "bills.subTrial" : "bills.subNext", { month: monthLabel(firstBillMonth(myRental)) });
+    else if (current < firstBillMonth(myRental)) sub = current === myRental.startMonth ? "" : text("bills.subNext", { month: monthLabel(firstBillMonth(myRental)) }); // v2.8.38：免費試用月不顯示提示
     else sub = text("bills.subNext", { month: monthLabel(addMonths(current, 1)) });
     $("#bills-summary-sub").textContent = sub;
+    $("#bills-summary-sub").hidden = !sub;
     $("#bills-summary-card").dataset.status = worstStatus(unpaid);
 
     $("#bills-unpaid").replaceChildren(...unpaid.reverse().map((bill) => billCard(bill, "user")));

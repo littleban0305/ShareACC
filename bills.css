@@ -221,3 +221,18 @@
 .watch-amount-label { color: #9aa8ae; font-size: 13px; }
 .watch-status-open { color: #ff8a8a; }
 .watch-violation.watch-revoked { opacity: .6; }
+
+/* v2.8.38：帳單最上面「目前應繳 N 元」放大成卡片主角 */
+.bills-summary-card .bills-due-line,
+.bills-summary-card .bills-due-line * {
+  font-size: 30px !important;
+  line-height: 1.25 !important;
+  font-weight: 800 !important;
+  letter-spacing: 0;
+}
+.bills-summary-card .bills-due-line { display: block; color: #e9eff1; }
+#bills-summary-sub[hidden] { display: none !important; }
+@media (max-width: 720px) {
+  .bills-summary-card .bills-due-line,
+  .bills-summary-card .bills-due-line * { font-size: 26px !important; }
+}
