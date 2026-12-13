@@ -1038,3 +1038,10 @@ body.admin-modal-open .toast { z-index: 70; }
 .watch-account { align-self: center; color: #dce5e8; font-weight: 700; overflow-wrap: anywhere; }
 
 .apply-card { max-width: 560px; }
+
+/* v2.8.12 自動算價：欄位下面的小提示 */
+.admin-field-hint {
+  color: #829098;
+  font-size: 11px;
+  line-height: 1.3;
+}

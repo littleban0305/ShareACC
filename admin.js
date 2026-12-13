@@ -7,7 +7,6 @@
   const TAG_LIMIT = 10;
   const TAG_MAX_LENGTH = 20;
   const DEFAULT_TAGS = ["熱門", "新品", "特價", "稀有", "限量"];
-  const TWD_PER_EC = 1; // ShareACC：1 點 = NT1
   const CATEGORY_KEYS = ["rifle", "sniper", "pistol", "knife", "gloves", "weapon", "case", "item"];
 
   const productList = $("#admin-product-list");
@@ -84,13 +83,19 @@
     return "item";
   }
 
-  function createField(labelKey, input, extraClass = "") {
+  function createField(labelKey, input, extraClass = "", hintKey = "") {
     const label = document.createElement("label");
     label.className = `admin-field ${extraClass}`.trim();
     const caption = document.createElement("span");
     caption.className = "admin-field-label";
     caption.textContent = text(labelKey);
     label.append(caption, input);
+    if (hintKey) {
+      const hint = document.createElement("small");
+      hint.className = "admin-field-hint";
+      hint.textContent = text(hintKey);
+      label.append(hint);
+    }
     return label;
   }
 
@@ -143,22 +148,6 @@
     return { value: number };
   }
 
-  function twdToEc(value) {
-    const trimmed = String(value).trim();
-    if (trimmed === "") return "";
-    const twd = Number(trimmed);
-    if (!Number.isFinite(twd) || twd < 0) return null;
-    return Math.round(twd / TWD_PER_EC);
-  }
-
-  function ecToTwd(value) {
-    const trimmed = String(value).trim();
-    if (trimmed === "") return "";
-    const ec = Number(trimmed);
-    if (!Number.isFinite(ec) || ec < 0) return "";
-    return String(Math.round(ec * TWD_PER_EC * 100) / 100);
-  }
-
   function createTwdInput() {
     const input = document.createElement("input");
     input.type = "number";
@@ -171,15 +160,14 @@
     return input;
   }
 
-  // 台幣與 EC 欄位互相連動；回傳 false 代表台幣格式錯誤
+  // v2.8.12：填 Steam 市價就自動算點數（×1.5，取 5 的倍數，最低 5 點，pricing.js）。
+  // 只有改市價時才會蓋掉點數；自己改點數不會動到市價，也不會被蓋掉。市價空白時點數不動。
+  // 回傳 false 代表市價格式錯誤
   function syncPriceFields(source, twdInput, priceInput) {
-    if (source === twdInput) {
-      const ec = twdToEc(twdInput.value);
-      if (ec === null) return false;
-      priceInput.value = ec === "" ? "" : String(ec);
-    } else {
-      twdInput.value = ecToTwd(priceInput.value);
-    }
+    if (source !== twdInput) return true;
+    const points = window.eloPricing?.fromMarket(twdInput.value);
+    if (points === null || points === undefined) return false;
+    if (points !== "") priceInput.value = String(points);
     return true;
   }
 
@@ -472,7 +460,6 @@
   function fillRowValues(row, listing) {
     row.querySelector("[data-field='name']").value = listing.name || "";
     row.querySelector("[data-field='price']").value = Number.isInteger(listing.price) ? listing.price : "";
-    row.querySelector("[data-field='twd']").value = Number.isInteger(listing.price) ? ecToTwd(listing.price) : "";
     row.querySelector("[data-field='stock']").value = Number.isInteger(listing.stock) ? listing.stock : 0;
     row.querySelector("[data-field='description']").value = listing.description || "";
     row.tagEditor?.setTags(listing.tags || []);
@@ -544,7 +531,7 @@
     fields.className = "admin-product-fields admin-listing-fields";
     fields.append(
       createField("admin.fieldName", nameInput, "admin-field-name"),
-      createField("admin.fieldTwd", twdInput),
+      createField("admin.fieldTwd", twdInput, "", "admin.marketHint"),
       createField("admin.fieldPrice", priceInput),
       createField("admin.fieldStock", stockInput),
       createField("admin.fieldDescription", descriptionInput, "admin-field-wide"),
@@ -1140,6 +1127,7 @@
     createFields.description.value = item.type;
     createFields.stock.value = String(item.count);
     createFields.twd.value = "";
+    createFields.price.value = "";
     createFields.twd.dispatchEvent(new Event("input", { bubbles: true }));
     setCreateStatus("");
     updateCreatePreview();

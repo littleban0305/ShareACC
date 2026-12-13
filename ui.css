@@ -674,3 +674,34 @@ body.notifications-open { overflow: hidden; }
 }
 .footer-brand .helper-dot[data-online="true"] { background: #50dbc5; box-shadow: 0 0 4px rgba(80, 219, 197, .55); }
 .footer-brand .helper-dot[hidden] { display: none; }
+
+/* v2.8.12 物品圖片完整顯示：框是 grid 時，圖片的 100% 高度會照「內容」算，圖片比框高就被切掉。
+   把格子固定成框的大小，圖片用 contain 整張縮進去（上架、登記放入的物品、鎖定列表、個人頁物品欄）。 */
+.admin-product-art,
+.lock-item-art,
+.library-art {
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+}
+
+.admin-product-art img,
+.lock-item-art img,
+.library-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* 上架用的 Steam 庫存卡片：圖片框固定 4:3，手機一排一張時最高 120px */
+.admin-steam-item .admin-product-art {
+  height: auto;
+  aspect-ratio: 4 / 3;
+  max-height: 120px;
+}
+
+.lock-pick .lock-item-art { height: auto; aspect-ratio: 4 / 3; max-height: 90px; }

@@ -650,6 +650,7 @@
     picked = null;
     $("#lock-register-title").textContent = text("locks.registerTitle", { account: accountName(accountId) });
     $("#lock-register-search").value = "";
+    $("#lock-register-market").value = "";
     $("#lock-register-price").value = "";
     setRegisterStatus(text("locks.mainLoading"), "info");
     modal.hidden = false;
@@ -692,7 +693,17 @@
     if (!button) return;
     picked = mainItems.find((item) => item.a === button.dataset.lockPick) || null;
     renderPicker();
-    $("#lock-register-price").focus({ preventScroll: true });
+    $("#lock-register-market").focus({ preventScroll: true });
+  });
+
+  // v2.8.12：填 Steam 市價就自動算點數（×1.5，取 5 的倍數，最低 5 點）；點數還是可以自己改
+  $("#lock-register-market").addEventListener("input", () => {
+    const points = window.eloPricing?.fromMarket($("#lock-register-market").value);
+    if (points === null || points === undefined) return setRegisterStatus(text("admin.twdInvalid"), "error");
+    if ($("#lock-register-status").textContent === text("admin.twdInvalid")) {
+      setRegisterStatus(mainSavedAt ? text("locks.mainLoaded", { count: mainItems.length, time: formatTime(mainSavedAt) }) : text("locks.mainLoading"), "info");
+    }
+    if (points !== "") $("#lock-register-price").value = String(points);
   });
 
   $("#lock-register-form").addEventListener("submit", async (event) => {
