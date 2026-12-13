@@ -602,9 +602,9 @@ service cloud.firestore {
     }
 
     match /rentalItems/{itemId} {
+      // v2.8.7：租約結束（租借帳號清掉）後就看不到
       allow read: if isAdmin()
-        || (request.auth != null
-          && exists(rentalPath(request.auth.uid))
+        || (activeTenant()
           && resource.data.accountId == get(rentalPath(request.auth.uid)).data.get("accountId", ""));
       allow create, update: if isAdmin() && validRentalItem(request.resource.data);
       allow delete: if isAdmin();

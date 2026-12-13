@@ -559,6 +559,19 @@ export function createBot({ db, steam, FieldValue, config = {}, now = () => Date
     for (const [otherId, other] of sells) {
       if (otherId !== id && ACTIVE_STATES.includes(other.bot?.state)) (other.bot.receive || []).forEach((assetId) => reserved.add(String(assetId)));
     }
+    // v2.8.7 安全檢查：管理員登記放進租借帳號的物品（等著被鎖定或已經鎖定）不是這筆訂單買的，
+    // 用名稱找替代品時不能拿它們來賣回（不然把自己買的藏進儲存箱，就能拿別的同名物品換點數）
+    try {
+      const registered = await db.collection("rentalItems").get();
+      registered.docs.forEach((document) => {
+        const registeredAsset = String(document.data().assetId || "");
+        if (registeredAsset && registeredAsset !== String(claim.target.assetId || "")) reserved.add(registeredAsset);
+      });
+    } catch (error) {
+      log(`讀不到鎖定登記（${sellLabel({ id })}）：`, error.message);
+      await cancelSell(id, sell, "failed", "暫時沒辦法確認物品，請稍後再試一次");
+      return;
+    }
     let assetId = claim.target.assetId;
     let inventory = null;
     try {

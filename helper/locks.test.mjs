@@ -139,11 +139,24 @@ test("點數不夠（扣掉還沒完成的訂單）：不扣點、不鎖定", as
   assert.match(fake.get("lockRequests", "u1_900").message, /點數不夠/);
 });
 
-test("不知道價格：交給管理員，不扣點", async () => {
-  const { fake, locks } = setup();
-  fake.put("lockRequests", "u1_901", { uid: "u1", accountId: "acc1", steamId: RENTAL, assetId: "901", name: "某把槍", status: "pending" });
+test("不知道價格：交給管理員，不扣點，名稱換成 Steam 上真正的", async () => {
+  const knife = "★ Karambit | Doppler (Factory New)";
+  const { fake, locks } = setup({ inventories: { [RENTAL]: [{ a: "901", n: knife, m: knife, i: "abc" }] } });
+  fake.put("lockRequests", "u1_901", { uid: "u1", accountId: "acc1", steamId: RENTAL, assetId: "901", name: "便宜貼紙", marketHashName: "Sticker", iconUrl: "", status: "pending" });
   assert.equal(await locks.handleRequest("u1_901"), "needsAdmin");
   assert.equal(fake.get("wallets", "u1").balance, 100);
+  const request = fake.get("lockRequests", "u1_901");
+  assert.equal(request.verified, true);
+  assert.equal(request.name, knife);
+  assert.equal(request.marketHashName, knife);
+  assert.match(request.iconUrl, /economy\/image\/abc$/);
+});
+
+test("不知道價格、租借帳號裡沒有這件：直接失敗，不交給管理員", async () => {
+  const { fake, locks } = setup({ inventories: { [RENTAL]: [] } });
+  fake.put("lockRequests", "u1_901", { uid: "u1", accountId: "acc1", steamId: RENTAL, assetId: "901", name: "某把槍", status: "pending" });
+  assert.equal(await locks.handleRequest("u1_901"), "failed");
+  assert.match(fake.get("lockRequests", "u1_901").message, /找不到/);
 });
 
 test("不是他租的帳號、已經鎖定、商店買的：都不扣點", async () => {

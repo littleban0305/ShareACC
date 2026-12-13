@@ -1,4 +1,4 @@
-// ShareACC Firestore 規則測試（v2.6.2，v2.8 加上鎖定物品，v2.8.1 加上租借帳號交易連結，v2.8.5 只有租戶能用）
+// ShareACC Firestore 規則測試（v2.6.2，v2.8 加上鎖定物品，v2.8.1 加上租借帳號交易連結，v2.8.5 只有租戶能用，v2.8.7 第二次安全檢查）
 // 用法：在另一個資料夾 npm i firebase-tools @firebase/rules-unit-testing firebase，把 firestore.rules 和這個檔案放一起，
 // 再跑：npx firebase emulators:exec --only firestore --project demo-shareacc "node firestore-rules.test.mjs firestore.rules"
 // （firebase.json 要設定 firestore 模擬器 port 8085）
@@ -220,6 +220,31 @@ await check("租戶不能請小助理讀別的帳號", false, () => setDoc(doc(a
 await check("不是租戶不能請小助理讀物品欄", false, () => setDoc(doc(bob(), "inventoryRequests/bob"), { steamId: "76561198000000001", status: "pending", message: "", requestedAt: now }));
 await check("管理員照樣可以讀上架用的物品欄", true, () => setDoc(doc(admin(), "inventoryRequests/admin"), { steamId: "76561199883868233", status: "pending", message: "", requestedAt: now }));
 await check("申請鎖定的帳號要是自己租的", false, () => setDoc(doc(alice(), "lockRequests/alice_950"), lockReq({ assetId: "950", steamId: "76561198000000001" })));
+
+// ----- v2.8.7 第二次安全檢查 -----
+await seed(lockSeed);
+await check("租戶不能自己標成小助理確認過", false, () => setDoc(doc(alice(), "lockRequests/alice_960"), lockReq({ assetId: "960", verified: true })));
+await check("租約結束的人看不到原本帳號的登記", false, () => getDocs(query(collection(bob(), "rentalItems"), where("accountId", "==", "acc2"))));
+await check("租約結束的人單筆也看不到", false, () => getDoc(doc(bob(), "rentalItems/r2")));
+await check("管理員看得到全部登記", true, () => getDocs(collection(admin(), "rentalItems")));
+await check("租戶不能讀全部登記", false, () => getDocs(collection(alice(), "rentalItems")));
+await check("管理員可以改申請成等確認", true, () => updateDoc(doc(admin(), "lockRequests/alice_800"), { status: "needsAdmin", updatedAt: now }));
+await check("管理員改申請也不能改名稱", false, () => updateDoc(doc(admin(), "lockRequests/alice_800"), { name: "fake", updatedAt: now }));
+await seed();
+await check("申請租借可以選 VIP", true, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "vip" }));
+await check("申請租借不能亂填方案", false, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "free" }));
+await check("申請租借不能自己帶月租", false, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "vip", rent: 0 }));
+await check("已經是租戶不能再申請", false, () => setDoc(doc(alice(), "rentalApplications/alice"), { uid: "alice", appliedAt: now, plan: "vip" }));
+await check("不能替別人申請租借", false, () => setDoc(doc(alice(), "rentalApplications/bob"), { uid: "bob", appliedAt: now }));
+await check("看不到別人的租借申請", false, () => getDoc(doc(alice(), "rentalApplications/bob")));
+await check("不能自己核准方案（改租約）", false, () => updateDoc(doc(alice(), "rentals/alice"), { rent: 200, planHistory: [], updatedAt: now }));
+await check("不能改別人的換方案申請", false, () => setDoc(doc(bob(), "planRequests/alice"), { uid: "alice", plan: "standard", requestedAt: now }));
+await seed(async (db) => {
+  await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100, endMonth: "", accountId: "acc1", accountSteamId: "76561198591653291" });
+  await setDoc(doc(db, "disabledUsers/alice"), { reason: "x", disabledAt: now });
+});
+await check("被撤銷不能申請鎖定", false, () => setDoc(doc(alice(), "lockRequests/alice_970"), lockReq({ assetId: "970" })));
+await check("被撤銷不能請小助理讀物品欄", false, () => setDoc(doc(alice(), "inventoryRequests/alice"), { steamId: "76561198591653291", status: "pending", message: "", requestedAt: now }));
 
 await env.cleanup();
 for (const r of results) console.log(r.join(" | "));

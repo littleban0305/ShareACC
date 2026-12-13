@@ -13,6 +13,7 @@
 const CHECK_EVERY_MS = 5 * 60 * 1000; // 還有登記沒放進去時，每 5 分鐘看一次
 const DEBOUNCE_MS = 20 * 1000; // 剛登記或按「現在檢查」後等一下再讀，一次處理一批
 const STEAM_GAP_MS = 3000;
+const ICON_BASE = "https://community.cloudflare.steamstatic.com/economy/image/";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function sameFloat(a, b) {
@@ -145,6 +146,29 @@ export function createLocks({ db, fetchInventory, queue = (task) => task(), now 
     await reference.update({ status, message: String(message).slice(0, 200), updatedAt: now(), ...extra });
   }
 
+  // v2.8.7 安全檢查：交給管理員定價前，先到租借帳號的物品欄找這件，
+  // 把名稱、圖片換成 Steam 上真正的（租戶送來的名稱可以亂填，例如把刀說成貼紙），標記 verified
+  async function toAdmin(reference, request, fail) {
+    const assetId = String(request.assetId || "");
+    let items;
+    try {
+      items = await readSteam(String(request.steamId));
+    } catch (error) {
+      log("鎖定申請讀不到物品欄：", error.message);
+      await finishRequest(reference, "needsAdmin", "等管理員確認價格（小助理讀不到物品欄，名稱沒確認）", { verified: false });
+      return "needsAdmin";
+    }
+    const item = items.find((entry) => String(entry.a) === assetId);
+    if (!item) return fail("租借帳號裡找不到這件物品");
+    await finishRequest(reference, "needsAdmin", "等管理員確認價格", {
+      verified: true,
+      name: String(item.n || item.m || "物品").slice(0, 120),
+      marketHashName: String(item.m || "").slice(0, 200),
+      iconUrl: item.i ? `${ICON_BASE}${item.i}`.slice(0, 500) : ""
+    });
+    return "needsAdmin";
+  }
+
   async function handleRequest(id) {
     const reference = db.collection("lockRequests").doc(id);
     const snapshot = await reference.get();
@@ -175,8 +199,7 @@ export function createLocks({ db, fetchInventory, queue = (task) => task(), now 
     if (record?.status === "locked") return fail("這件已經鎖定了");
     const price = Number(record?.price);
     if (!record || record.status !== "ready" || !Number.isInteger(price) || price < 0) {
-      await finishRequest(reference, "needsAdmin", "等管理員確認價格");
-      return "needsAdmin";
+      return toAdmin(reference, request, fail);
     }
 
     // 可以用的點數 = 餘額 − 還沒完成的購買訂單
@@ -202,10 +225,7 @@ export function createLocks({ db, fetchInventory, queue = (task) => task(), now 
       return { done: true };
     });
     if (result.skip) return "skip";
-    if (result.retry) {
-      await finishRequest(reference, "needsAdmin", "等管理員確認價格");
-      return "needsAdmin";
-    }
+    if (result.retry) return toAdmin(reference, request, fail);
     if (result.short) return fail(`點數不夠：要 ${price} 點，你現在可以用 ${result.available} 點`);
     const who = String(rental.name || "租戶");
     log(`${who} 鎖定了「${name}」，扣 ${price} 點`);

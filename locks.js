@@ -402,6 +402,10 @@
     head.append(person);
     card.append(head);
     const price = knownPrice(request);
+    // v2.8.7：小助理還沒到物品欄確認過的，名稱和圖片是租戶自己送的，提醒管理員
+    if (price === null && request.verified !== true) {
+      card.append(element("p", "order-note order-price-warning", text("locks.unverified")));
+    }
     const fields = element("div", "lock-request-fields");
     if (price === null) {
       const label = element("label", "admin-field");
@@ -507,6 +511,8 @@
         status.dataset.kind = "error";
         return;
       }
+      if (known === null && request.verified !== true
+        && !(await window.eloModal.confirm(text("locks.unverifiedConfirm", { price })))) return;
       if (!armConfirm(button, text("locks.confirmApprove", { price }))) return;
       busy.add(request.id);
       button.disabled = true;

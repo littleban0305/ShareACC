@@ -103,7 +103,8 @@ function fakeDb() {
       return {
         doc: (id) => docRef(name, id ?? `auto${++autoId}`),
         async add(data) { const id = `auto${++autoId}`; write(name, id, structuredClone(data)); return docRef(name, id); },
-        where: (field, op, value) => query(name, [[field, op, value]])
+        where: (field, op, value) => query(name, [[field, op, value]]),
+        get: () => query(name).get()
       };
     },
     async runTransaction(work) {
@@ -395,6 +396,19 @@ test("賣回：管理頁改退幾成；拒絕不退點；找不到物品就取�
   const declined = context.fake.get("sellBacks", "old_1_0");
   assert.equal(declined.status, "cancelled");
   assert.equal(declined.bot.state, "declined");
+  assert.equal(context.fake.get("wallets", "u1").balance, 1000);
+});
+
+test("賣回：管理員登記放進租借帳號的同名物品不能拿來賣回", async () => {
+  const context = setup({ time: 1000 + 8 * DAY, partnerInventory: [{ assetid: "7001", marketHashName: "Kilowatt Case", tradable: true }] });
+  context.fake.put("orders", "old", completedOrder());
+  context.fake.put("rentalItems", "r1", { accountId: "acc1", assetId: "7001", marketHashName: "Kilowatt Case", status: "ready", price: 20 });
+  context.fake.put("sellBacks", "old_1_0", sellRequest("old", 1, 0));
+  await start(context);
+  const sell = context.fake.get("sellBacks", "old_1_0");
+  assert.equal(sell.status, "cancelled");
+  assert.match(sell.bot.message, /找不到/);
+  assert.equal(context.steam.sent.length, 0);
   assert.equal(context.fake.get("wallets", "u1").balance, 1000);
 });
 

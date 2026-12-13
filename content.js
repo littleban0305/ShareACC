@@ -917,6 +917,8 @@ window.ELOSKIN2_TEXT = {
     knownPricePending: "登記價格 {price} 點，網站小助理上線後會自動處理",
     approve: "扣點鎖定",
     confirmApprove: "再按一次：扣 {price} 點",
+    unverified: "小助理還沒到租借帳號確認這件，名稱和圖片是租戶自己送的，請先到 Steam 看清楚是哪一件",
+    unverifiedConfirm: "這件還沒經過小助理確認，名稱可能不是真的。確定已經在 Steam 上看過，要扣 {price} 點鎖定嗎？",
     decline: "拒絕",
     declined: "已拒絕",
     declinedMessage: "管理員拒絕了",
@@ -1300,7 +1302,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.8",
+    copyright: "© 2026 ShareACC v2.8.9",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },
