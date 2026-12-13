@@ -245,6 +245,17 @@ body.filter-modal-open { overflow: hidden; }
     min-height: 52px;
     justify-content: center;
   }
+  /* v2.7 手機版「進入商店」「租借帳號」並排各佔一半 */
+  .hero-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px !important;
+  }
+  .hero-actions .primary-button {
+    min-width: 0 !important;
+    padding: 0 10px !important;
+    white-space: nowrap;
+  }
 
   /* 首頁商品：兩欄排滿，最多四張，下面一個整排的「看更多」箭頭 */
   .home-product-row { margin-left: 0 !important; }
@@ -303,7 +314,8 @@ body.filter-modal-open { overflow: hidden; }
 .modal-backdrop:not([hidden]) > .cart-modal,
 .modal-backdrop:not([hidden]) > [role="dialog"] { animation: ui-modal-in .28s cubic-bezier(.22, 1, .36, 1) both; }
 @media (max-width: 720px) {
-  .filter-modal-backdrop:not([hidden]) > .filter-modal { animation: ui-sheet-in .3s cubic-bezier(.22, 1, .36, 1) both; }
+  .filter-modal-backdrop:not([hidden]) > .filter-modal,
+  .notifications-backdrop:not([hidden]) > .notifications-modal { animation: ui-sheet-in .3s cubic-bezier(.22, 1, .36, 1) both; }
 }
 
 /* 套用篩選後，商品卡片依序出現 */
@@ -348,6 +360,7 @@ textarea { transition: border-color .18s ease, box-shadow .18s ease, background-
   .modal-backdrop:not([hidden]) > .cart-modal,
   .modal-backdrop:not([hidden]) > [role="dialog"],
   .filter-modal-backdrop:not([hidden]) > .filter-modal,
+  .notifications-backdrop:not([hidden]) > .notifications-modal,
   .product-grid.is-entering > * { animation: none !important; }
   button:not(:disabled):active,
   .primary-button:active,
@@ -363,4 +376,45 @@ textarea { transition: border-color .18s ease, box-shadow .18s ease, background-
 /* 電腦版首頁商品：和排序分頁左邊對齊，右邊留位置給「看更多」箭頭 */
 @media (min-width: 721px) {
   .home-product-row { margin-left: 0 !important; padding-right: 56px; }
+}
+
+/* ===== v2.7 通知彈出視窗：電腦是置中小視窗，手機從下面滑上來 ===== */
+.notifications-backdrop[hidden] { display: none !important; }
+body.notifications-open { overflow: hidden; }
+.notifications-modal {
+  width: min(520px, 100%) !important;
+  max-height: min(680px, 86vh) !important;
+}
+.notifications-head {
+  align-items: center !important;
+  gap: 10px;
+}
+.notifications-head > div:first-child { min-width: 0; }
+.notifications-head h2 { margin-top: 0 !important; }
+.notifications-head-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+.notifications-head-actions .admin-ghost-button {
+  min-height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.notifications-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 2px 4px;
+}
+@media (max-width: 720px) {
+  .notifications-backdrop { align-items: end !important; padding: 0 !important; }
+  .notifications-modal {
+    width: 100% !important;
+    max-height: 86vh !important;
+    padding: 18px 16px calc(14px + env(safe-area-inset-bottom)) !important;
+    border-radius: 16px 16px 0 0 !important;
+  }
 }

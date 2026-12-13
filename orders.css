@@ -323,16 +323,9 @@
 .order-action-status[data-kind="success"] { color: #50dbc5; }
 .order-action-status[data-kind="error"] { color: #ff8f8f; }
 
-/* ---------- 通知頁 ---------- */
+/* ---------- 通知（v2.7 起是彈出視窗，版面在 ui.css） ---------- */
 
-.notifications-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.notifications-heading .admin-ghost-button[hidden],
+#notifications-read-all[hidden],
 .notification-list[hidden],
 #notifications-guest[hidden] {
   display: none !important;

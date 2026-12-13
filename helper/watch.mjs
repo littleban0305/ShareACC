@@ -343,8 +343,7 @@ export async function migrateLegacy(db, { now = () => Date.now(), log = () => {}
   return uid;
 }
 
-export function startWatch({ db, push, log, onWatchError }) {
-  const queue = createQueue();
+export function startWatch({ db, push, log, onWatchError, queue = createQueue() }) {
   const watches = new Map();
   let rentalUids = new Set();
   let settingsDocs = new Map();

@@ -13,22 +13,22 @@
     <link rel="stylesheet" href="styles.css?v=64">
     <link rel="stylesheet" href="admin.css?v=15">
     <link rel="stylesheet" href="profile.css?v=15">
-    <link rel="stylesheet" href="orders.css?v=5">
+    <link rel="stylesheet" href="orders.css?v=6">
     <link rel="stylesheet" href="wallet.css?v=2">
     <link rel="stylesheet" href="bills.css?v=5">
     <link rel="stylesheet" href="shop.css?v=11">
     <link rel="stylesheet" href="rules.css?v=2">
-    <link rel="stylesheet" href="mobile.css?v=4">
-    <link rel="stylesheet" href="ui.css?v=4">
+    <link rel="stylesheet" href="mobile.css?v=5">
+    <link rel="stylesheet" href="ui.css?v=5">
     <link rel="stylesheet" href="site.css?v=1">
-    <script src="content.js?v=84" defer></script>
+    <script src="content.js?v=85" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
-    <script src="app.js?v=67" defer></script>
+    <script src="app.js?v=68" defer></script>
     <script src="auth.js?v=33" defer></script>
     <script src="admin.js?v=23" defer></script>
-    <script src="orders.js?v=17" defer></script>
+    <script src="orders.js?v=18" defer></script>
     <script src="sellback.js?v=3" defer></script>
     <script src="wallet.js?v=6" defer></script>
     <script src="bills.js?v=7" defer></script>
@@ -36,7 +36,7 @@
     <script src="watch.js?v=6" defer></script>
     <script src="tenants.js?v=5" defer></script>
     <script src="rules-admin.js?v=2" defer></script>
-    <script src="rental-accounts.js?v=1" defer></script>
+    <script src="rental-accounts.js?v=2" defer></script>
     <script src="rental-apply.js?v=1" defer></script>
     <script src="users.js?v=1" defer></script>
     <script src="site-settings.js?v=1" defer></script>
@@ -58,10 +58,10 @@
         <a class="wallet-chip" id="wallet-chip" href="#wallet" data-copy-aria="wallet.chipAria" hidden>
           <span class="wallet-chip-amount" id="wallet-chip-amount">0</span><span class="wallet-chip-unit">點</span><span class="wallet-chip-plus" aria-hidden="true">+</span>
         </a>
-        <a class="cart-button notification-button" id="open-notifications" href="#notifications" data-copy-aria="nav.notificationsAria" hidden>
+        <button class="cart-button notification-button" id="open-notifications" type="button" data-copy-aria="nav.notificationsAria" aria-haspopup="dialog" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" fill="currentColor"/></svg>
           <span class="cart-count" id="notification-count" hidden>0</span>
-        </a>
+        </button>
         <button class="cart-button" id="open-cart" type="button" data-copy-aria="nav.cartAria" hidden>
           <img src="assets/icon_new/shopping_cart_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true">
           <span class="cart-count" id="cart-count">0</span>
@@ -80,6 +80,7 @@
             <p data-copy="home.heroDescription"></p>
             <div class="hero-actions">
               <a class="primary-button" href="#shop"><span data-copy="home.shopCta"></span></a>
+              <a class="primary-button" href="#rules"><span data-copy="home.rentCta"></span></a>
             </div>
           </div>
         </section>
@@ -421,19 +422,6 @@
         </div>
       </section>
 
-      <section class="page-view section-wrap notifications-page" id="page-notifications" data-page-view="notifications" hidden>
-        <div class="page-heading notifications-heading">
-          <div><h1 data-copy="notifications.title"></h1></div>
-          <button class="admin-ghost-button" id="notifications-read-all" type="button" data-copy="notifications.readAll"></button>
-        </div>
-        <div class="account-guest" id="notifications-guest">
-          <p data-copy="notifications.loginRequired"></p>
-          <button class="admin-primary-button" id="notifications-login" type="button" data-copy="nav.account"></button>
-        </div>
-        <div class="notification-list" id="notification-list"></div>
-        <p class="admin-empty" id="notifications-empty" data-copy="notifications.empty" hidden></p>
-      </section>
-
       <section class="page-view section-wrap admin-page" id="page-admin" data-page-view="admin" hidden>
         <div class="page-heading admin-heading">
           <div><h1 data-copy="admin.title"></h1></div>
@@ -536,7 +524,6 @@
               <form class="admin-rental-form account-form" id="account-form" novalidate>
                 <h3 id="account-form-title" data-copy="accounts.addTitle"></h3>
                 <div class="admin-rental-fields">
-                  <label class="admin-field"><span class="admin-field-label" data-copy="accounts.fieldName"></span><input id="account-name" type="text" maxlength="40" autocomplete="off"></label>
                   <label class="admin-field"><span class="admin-field-label" data-copy="accounts.fieldId"></span><input id="account-steamid" type="text" inputmode="numeric" maxlength="17" autocomplete="off" spellcheck="false"></label>
                   <label class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="accounts.fieldNote"></span><input id="account-note" type="text" maxlength="100" autocomplete="off"></label>
                 </div>
@@ -786,6 +773,19 @@
           <div class="item-modal-wear" id="item-modal-wear" hidden></div>
           <dl class="item-modal-specs" id="item-modal-specs"></dl>
           <div class="item-modal-actions" id="item-modal-actions"></div>
+        </div>
+      </section>
+    </div>
+    <div class="modal-backdrop notifications-backdrop" id="notifications-popup" hidden>
+      <section class="cart-modal notifications-modal" role="dialog" aria-modal="true" aria-labelledby="notifications-title">
+        <div class="cart-head notifications-head"><div><h2 id="notifications-title" data-copy="notifications.title"></h2></div><div class="notifications-head-actions"><button class="admin-ghost-button" id="notifications-read-all" type="button" data-copy="notifications.readAll"></button><button class="close-button" id="notifications-close" type="button" data-copy-aria="notifications.close"><img src="assets/icon_new/close_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true"></button></div></div>
+        <div class="notifications-body">
+          <div class="account-guest" id="notifications-guest">
+            <p data-copy="notifications.loginRequired"></p>
+            <button class="admin-primary-button" id="notifications-login" type="button" data-copy="nav.account"></button>
+          </div>
+          <div class="notification-list" id="notification-list"></div>
+          <p class="admin-empty" id="notifications-empty" data-copy="notifications.empty" hidden></p>
         </div>
       </section>
     </div>

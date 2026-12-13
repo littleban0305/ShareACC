@@ -525,15 +525,20 @@ service cloud.firestore {
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
     }
 
-    // v2.6 租借帳號名冊：只有管理員能看能改。只記 Steam 名稱、SteamID64、備註，絕對不放密碼或 Steam Guard 驗證碼
+    // v2.6 租借帳號名冊：只有管理員能看能改。只記 SteamID64、備註，和小助理從 Steam 公開資料讀到的
+    //   名稱、頭像、公開狀態、VAC 紀錄、建立時間（v2.7）。絕對不放密碼或 Steam Guard 驗證碼
     match /rentalAccounts/{accountId} {
       allow read, delete: if isAdmin();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(["steamName", "steamId", "note", "createdAt", "updatedAt"])
-        && request.resource.data.keys().hasAll(["steamName", "steamId", "note", "createdAt", "updatedAt"])
-        && request.resource.data.steamName is string && request.resource.data.steamName.size() > 0 && request.resource.data.steamName.size() <= 40
+        && request.resource.data.keys().hasOnly(["steamName", "steamId", "note", "createdAt", "updatedAt",
+          "refreshRequestedAt", "checkedRequest", "avatar", "privacy", "vacBanned", "memberSince", "memberSinceMs",
+          "profileError", "profileCheckedAt"])
+        && request.resource.data.keys().hasAll(["steamId", "note", "createdAt", "updatedAt"])
+        && (!("steamName" in request.resource.data) || (request.resource.data.steamName is string && request.resource.data.steamName.size() <= 100))
         && request.resource.data.steamId is string && request.resource.data.steamId.matches("^[0-9]{17}$")
         && request.resource.data.note is string && request.resource.data.note.size() <= 100
+        && (!("refreshRequestedAt" in request.resource.data) || request.resource.data.refreshRequestedAt is int)
+        && (!("avatar" in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 300))
         && request.resource.data.createdAt is int && request.resource.data.updatedAt is int;
     }
 

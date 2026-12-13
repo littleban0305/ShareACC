@@ -4,17 +4,23 @@
 //   rentalApplications/{uid}：有人按「申請租借」。管理員選方案、指派帳號後按「同意」就建租戶，或按「拒絕」。
 // 偷改偵測：指派帳號時把那個帳號的 SteamID64 寫進 watchSettings/{uid}（網站小助理照舊讀這裡，不用改），
 //   換了帳號就清掉舊的正確設定；同一個帳號原本掛在別的租戶名下的偵測設定會清掉，免得重複記違規。
+// v2.7：新增帳號只填 SteamID64（和備註），網站小助理（helper/accounts.mjs）讀 Steam 公開資料，自動填名稱、頭像、
+//   個人檔案公開狀態、VAC 封鎖紀錄、帳號建立時間。打開名冊時會再要一次（同一個帳號 10 分鐘最多一次）。
+//   小助理離線時要求留在 Firestore，上線就補讀。
 // 舊資料：v2.5 以前每位租戶的偵測設定自己填 SteamID64。管理員打開網站時自動把它搬成名冊裡的一個帳號，
 //   並指派給那位租戶（名稱先用正確設定裡的 Steam 名稱），不用重填。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
   const STEAM_ID = /^\d{17}$/;
+  const REFRESH_GAP_MS = 10 * 60 * 1000;
+  const HELPER_OFFLINE_MS = 3 * 60 * 1000;
 
   let isAdmin = false;
   let adminVerified = false;
   let listeners = [];
-  let accounts = []; // [{ id, steamName, steamId, note }]
+  let accounts = []; // [{ id, steamName, steamId, note, avatar, privacy, vacBanned, ... }]
+  let helperSeen = 0;
   let accountsLoaded = false;
   let applications = []; // [{ uid, appliedAt }]
   let watchSettings = null; // uid → data
@@ -65,9 +71,40 @@
     return accounts.find((account) => account.id === id) || null;
   }
 
+  // 名稱：小助理還沒讀到就先顯示「SteamID 末 4 碼」
+  function nameOf(account) {
+    return account?.steamName || text("accounts.unnamed", { tail: String(account?.steamId || "").slice(-4) });
+  }
+
   function label(id) {
     const account = get(id);
-    return account ? text("accounts.label", { name: account.steamName, id: account.steamId }) : "";
+    return account ? text("accounts.label", { name: nameOf(account), id: account.steamId }) : "";
+  }
+
+  function formatDay(ms) {
+    return new Date(Number(ms)).toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "numeric", day: "numeric" });
+  }
+
+  function formatTime(ms) {
+    return new Date(Number(ms)).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  const pending = (account) => account.refreshRequestedAt !== undefined && Number(account.refreshRequestedAt) !== Number(account.checkedRequest);
+  const helperOnline = () => Date.now() - helperSeen < HELPER_OFFLINE_MS;
+
+  // 打開名冊時請小助理重讀：同一個帳號 10 分鐘最多要一次，還沒讀完的不再要
+  async function requestRefresh() {
+    if (!canAdmin() || !accountsLoaded) return;
+    const now = Date.now();
+    for (const account of accounts) {
+      if (pending(account) || now - (Number(account.refreshRequestedAt) || 0) < REFRESH_GAP_MS) continue;
+      try {
+        await db().collection("rentalAccounts").doc(account.id).update({ refreshRequestedAt: now });
+      } catch (error) {
+        console.warn("Account refresh request failed:", error);
+        return;
+      }
+    }
   }
 
   // 這個帳號現在給哪位還在租的租戶（不算 exceptUid）
@@ -83,7 +120,7 @@
   // 下拉選單：uid 可以選的帳號（沒人在租的，加上自己現在這個）
   function fillSelect(select, uid = "", selected = "") {
     const choices = [...accounts].filter((account) => isFree(account.id, uid))
-      .sort((a, b) => a.steamName.localeCompare(b.steamName, "zh-Hant"));
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b), "zh-Hant"));
     const placeholder = element("option", "", text(accounts.length ? (choices.length ? "accounts.pickPlaceholder" : "accounts.pickAllUsed") : "accounts.pickNone"));
     placeholder.value = "";
     select.replaceChildren(placeholder, ...choices.map((account) => {
@@ -129,7 +166,7 @@
           const now = Date.now();
           const steamName = String(settings.baseline?.name || "").trim().slice(0, 40) || text("accounts.defaultName");
           const reference = db().collection("rentalAccounts").doc();
-          await reference.set({ steamName, steamId: settings.steamId, note: "", createdAt: now, updatedAt: now });
+          await reference.set({ steamName, steamId: settings.steamId, note: "", createdAt: now, updatedAt: now, refreshRequestedAt: now });
           account = { id: reference.id, steamName, steamId: settings.steamId, note: "" };
           accounts = [...accounts, account];
         }
@@ -166,15 +203,40 @@
     card.dataset.accountId = account.id;
     const head = element("div", "order-head");
     const using = holder(account.id);
+    const person = element("span", "tenant-person");
+    const picture = element("span", "tenant-avatar");
+    picture.append(element("span", "tenant-avatar-initial", Array.from(account.steamName || "?")[0]));
+    if (/^https:\/\//.test(account.avatar || "")) {
+      const image = element("img", "");
+      image.alt = "";
+      image.loading = "lazy";
+      image.referrerPolicy = "no-referrer";
+      image.addEventListener("error", () => image.remove());
+      image.src = account.avatar;
+      picture.append(image);
+    }
+    person.append(picture, element("strong", "order-number", nameOf(account)));
     head.append(
-      element("strong", "order-number", account.steamName),
+      person,
       element("span", `order-status ${using ? "bill-status-paid" : "bill-status-ended"}`,
         using ? text("accounts.usedBy", { name: window.eloTenants?.nameOf?.(using.uid) || using.name || "" }) : text("accounts.free"))
     );
     card.append(head);
     const info = [text("accounts.steamIdLine", { id: account.steamId })];
+    if (account.memberSinceMs) info.push(text("accounts.since", { date: formatDay(account.memberSinceMs) }));
+    else if (account.memberSince) info.push(text("accounts.sinceRaw", { date: account.memberSince }));
     if (account.note) info.push(account.note);
     card.append(element("div", "order-buyer", info.join(" · ")));
+
+    // 小助理讀到的狀況：沒公開、VAC 紀錄、讀取中、讀取失敗
+    const alerts = [];
+    if (account.privacy && account.privacy !== "public") alerts.push(["error", text("accounts.notPublic")]);
+    if (account.vacBanned === true) alerts.push(["error", text("accounts.vacBanned")]);
+    if (pending(account)) alerts.push(["info", text(helperOnline() ? "accounts.reading" : "accounts.readingOffline")]);
+    else if (account.profileError) alerts.push(["error", text("accounts.readError", { message: account.profileError })]);
+    else if (account.profileCheckedAt) alerts.push(["info", text("accounts.checkedAt", { time: formatTime(account.profileCheckedAt), vac: account.vacBanned === false ? text("accounts.vacClean") : "" })]);
+    alerts.forEach(([kind, message]) => card.append(element("p", `watch-alert${kind === "error" ? " watch-alert-error" : ""}`, message)));
+
     const actions = element("div", "order-actions");
     const edit = element("button", "admin-ghost-button", text("accounts.edit"));
     edit.type = "button";
@@ -191,7 +253,7 @@
 
   function renderAccounts() {
     if (!canAdmin()) return;
-    const sorted = [...accounts].sort((a, b) => a.steamName.localeCompare(b.steamName, "zh-Hant"));
+    const sorted = [...accounts].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "zh-Hant"));
     $("#account-list").replaceChildren(...sorted.map(accountCard));
     $("#account-empty").hidden = sorted.length > 0;
   }
@@ -199,10 +261,8 @@
   $("#account-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!canAdmin()) return;
-    const steamName = $("#account-name").value.trim();
     const steamId = $("#account-steamid").value.trim();
     const note = $("#account-note").value.trim();
-    if (!steamName) return setFormStatus("accounts.errorName", "error");
     if (!STEAM_ID.test(steamId)) return setFormStatus("accounts.errorId", "error");
     if (accounts.some((account) => account.steamId === steamId && account.id !== editingId)) return setFormStatus("accounts.errorDuplicate", "error");
     const submit = $("#account-form-submit");
@@ -210,13 +270,19 @@
     setFormStatus("accounts.saving", "info");
     try {
       const now = Date.now();
-      const data = { steamName: steamName.slice(0, 40), steamId, note: note.slice(0, 100), updatedAt: now };
-      if (editingId) {
-        await db().collection("rentalAccounts").doc(editingId).update(data);
-      } else {
-        await db().collection("rentalAccounts").add({ ...data, createdAt: now });
+      const old = editingId ? get(editingId) : null;
+      const data = { steamId, note: note.slice(0, 100), updatedAt: now };
+      // 新帳號、或換了 SteamID64：清掉舊的讀取結果，請小助理讀
+      if (!old || old.steamId !== steamId) {
+        Object.assign(data, { steamName: "", avatar: "", profileError: "", refreshRequestedAt: now });
+        if (old) {
+          const remove = firebase.firestore.FieldValue.delete();
+          Object.assign(data, { privacy: remove, vacBanned: remove, memberSince: remove, memberSinceMs: remove, profileCheckedAt: remove });
+        }
       }
-      toast(text(editingId ? "accounts.updated" : "accounts.added", { name: data.steamName }));
+      if (old) await db().collection("rentalAccounts").doc(editingId).update(data);
+      else await db().collection("rentalAccounts").add({ ...data, createdAt: now });
+      toast(text(old ? "accounts.updated" : "accounts.added", { id: steamId }));
       resetForm();
     } catch (error) {
       setFormStatus("accounts.saveError", "error", { message: error.message });
@@ -234,12 +300,11 @@
     if (!account) return;
     if (button.dataset.accountAction === "edit") {
       editingId = account.id;
-      $("#account-name").value = account.steamName;
       $("#account-steamid").value = account.steamId;
       $("#account-note").value = account.note || "";
       // 有人租著的帳號不能改 SteamID64（要改就先換帳號或結束租借），不然偵測會對不上
       $("#account-steamid").readOnly = Boolean(rentals().some((rental) => rental.accountId === account.id));
-      $("#account-form-title").textContent = text("accounts.editTitle", { name: account.steamName });
+      $("#account-form-title").textContent = text("accounts.editTitle", { name: nameOf(account) });
       $("#account-form-cancel").hidden = false;
       setFormStatus("", "");
       $("#account-form").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -250,7 +315,7 @@
     try {
       await db().collection("rentalAccounts").doc(account.id).delete();
       if (editingId === account.id) resetForm();
-      toast(text("accounts.removed", { name: account.steamName }));
+      toast(text("accounts.removed", { name: nameOf(account) }));
     } catch (error) {
       toast(text("accounts.saveError", { message: error.message }));
     }
@@ -349,7 +414,7 @@
       await db().collection("rentalApplications").doc(uid).delete();
       await window.eloOrders?.notify?.(uid,
         text(approve ? "applications.notifyApprovedTitle" : "applications.notifyDeclinedTitle"),
-        text(approve ? "applications.notifyApprovedBody" : "applications.notifyDeclinedBody", { account: get(accountId)?.steamName || "" }),
+        text(approve ? "applications.notifyApprovedBody" : "applications.notifyDeclinedBody", { account: get(accountId) ? nameOf(get(accountId)) : "" }),
         approve ? "#plan" : "#rules", `${uid}_application`);
       toast(text(approve ? "applications.approved" : "applications.declined"));
     } catch (error) {
@@ -383,11 +448,13 @@
       const next = [];
       snapshot.forEach((document) => {
         const data = document.data();
-        next.push({ id: document.id, steamName: String(data.steamName || ""), steamId: String(data.steamId || ""), note: String(data.note || "") });
+        next.push({ ...data, id: document.id, steamName: String(data.steamName || ""), steamId: String(data.steamId || ""), note: String(data.note || ""), avatar: String(data.avatar || "") });
       });
+      const first = !accountsLoaded;
       accounts = next;
       accountsLoaded = true;
       changed();
+      if (first && !$("#admin-tenants-panel").hidden) requestRefresh();
     }, (error) => console.warn("Rental accounts unavailable:", error)));
     listeners.push(db().collection("rentalApplications").onSnapshot((snapshot) => {
       const next = [];
@@ -395,6 +462,10 @@
       applications = next;
       changed();
     }, (error) => console.warn("Rental applications unavailable:", error)));
+    listeners.push(db().collection("helperStatus").doc("main").onSnapshot((snapshot) => {
+      helperSeen = snapshot.exists ? Number(snapshot.data().lastSeen) || 0 : 0;
+      renderAccounts();
+    }, (error) => console.warn("Helper status unavailable:", error)));
     listeners.push(db().collection("watchSettings").onSnapshot((snapshot) => {
       const next = new Map();
       snapshot.forEach((document) => next.set(document.id, document.data()));
@@ -416,6 +487,11 @@
     renderApplications();
     migrate();
   });
+  // 打開管理頁「租戶」分頁＝打開名冊，順便請小助理更新帳號資料
+  $("#admin-tab-tenants").addEventListener("click", requestRefresh);
+  window.addEventListener("elopagechange", (event) => {
+    if (event.detail?.page === "admin" && !$("#admin-tenants-panel").hidden) requestRefresh();
+  });
   window.addEventListener("elotenantprofiles", () => {
     renderAccounts();
     renderApplications();
@@ -424,6 +500,7 @@
   window.eloAccounts = {
     get,
     label,
+    nameOf: (id) => (get(id) ? nameOf(get(id)) : ""),
     holder,
     isFree,
     fillSelect,

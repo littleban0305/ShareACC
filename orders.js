@@ -588,6 +588,38 @@
     });
   }
 
+  // v2.7：通知是彈出視窗，按鈴鐺打開；按 X、按視窗外面或 Esc 關掉
+  const notificationsPopup = $("#notifications-popup");
+  let notificationsReturnFocus = null;
+
+  function openNotifications() {
+    window.eloPendingNotifications = false;
+    renderNotifications();
+    if (!notificationsPopup.hidden) return;
+    notificationsReturnFocus = document.activeElement;
+    notificationsPopup.hidden = false;
+    document.body.classList.add("notifications-open");
+    window.setTimeout(() => $("#notifications-close").focus({ preventScroll: true }), 50);
+  }
+
+  function closeNotifications(restoreFocus = true) {
+    if (notificationsPopup.hidden) return;
+    notificationsPopup.hidden = true;
+    document.body.classList.remove("notifications-open");
+    if (restoreFocus && notificationsReturnFocus?.isConnected) notificationsReturnFocus.focus({ preventScroll: true });
+    notificationsReturnFocus = null;
+  }
+
+  $("#open-notifications").addEventListener("click", openNotifications);
+  $("#notifications-close").addEventListener("click", () => closeNotifications());
+  notificationsPopup.addEventListener("click", (event) => {
+    if (event.target === notificationsPopup) closeNotifications();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !notificationsPopup.hidden) closeNotifications();
+  });
+  window.addEventListener("eloopennotifications", openNotifications);
+
   $("#notification-list").addEventListener("click", (event) => {
     const row = event.target.closest("[data-notification-id]");
     if (!row) return;
@@ -596,6 +628,7 @@
     markRead(item);
     renderNotifications();
     if (item.link && /^#[a-z]+$/.test(item.link)) {
+      closeNotifications(false);
       history.pushState(null, "", item.link);
       window.dispatchEvent(new Event("hashchange"));
       if (item.link === "#admin") $("#admin-tab-tenants")?.click();
@@ -607,7 +640,10 @@
     renderNotifications();
   });
 
-  $("#notifications-login").addEventListener("click", () => $("#profile-shortcut")?.click());
+  $("#notifications-login").addEventListener("click", () => {
+    closeNotifications(false);
+    $("#profile-shortcut")?.click();
+  });
 
   function showSystemNotification(item) {
     toast(item.title);
@@ -616,8 +652,7 @@
       const notification = new Notification(item.title, { body: item.body, icon: "assets/logo/logo.png", tag: item.id });
       notification.onclick = () => {
         window.focus();
-        history.pushState(null, "", "#notifications");
-        window.dispatchEvent(new Event("hashchange"));
+        openNotifications();
         notification.close();
       };
     } catch (error) {
@@ -755,10 +790,9 @@
     if (currentUser) startListeners();
   });
 
-  window.addEventListener("elopagechange", (event) => {
-    if (event.detail?.page === "notifications") renderNotifications();
-  });
 
   window.eloOrders = { submitPurchase, notify, openOrdersCharge, userOrders: () => userOrders, adminOrders: () => adminOrders };
   renderNotifications();
+  // 舊的 #notifications 網址在這個檔案載入前就要求打開通知
+  if (window.eloPendingNotifications) openNotifications();
 })();

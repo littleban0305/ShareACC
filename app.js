@@ -531,9 +531,18 @@ function updateMarketIndicator() {
 }
 
 function navigateTo(page, shouldScroll = true) {
-  const validPages = ["home", "shop", "rules", "plan", "apply", "profile", "settings", "library", "orders", "favorites", "notifications", "wallet", "bills", ...(window.eloIsAdmin ? ["admin"] : [])];
+  const validPages = ["home", "shop", "rules", "plan", "apply", "profile", "settings", "library", "orders", "favorites", "wallet", "bills", ...(window.eloIsAdmin ? ["admin"] : [])];
   // 帶參數的網址（例如 #page?x=1）只看問號前面
   const name = String(page || "").split("?")[0];
+  // v2.7：通知改成彈出視窗。舊的 #notifications 網址會留在原本那頁，直接打開通知視窗
+  if (name === "notifications") {
+    const current = document.querySelector("[data-page-view]:not([hidden])")?.dataset.pageView || "home";
+    history.replaceState(null, "", `#${current}`);
+    navigateTo(current, false);
+    window.eloPendingNotifications = true;
+    window.dispatchEvent(new CustomEvent("eloopennotifications"));
+    return;
+  }
   let destination = validPages.includes(name) ? name : "home";
   // v2.6：不是租戶（或還沒登入、還在讀）打開租借的三頁，一律改看「申請租借」頁；是租戶就不用看申請頁
   const rentalPages = ["rules", "bills", "plan"];

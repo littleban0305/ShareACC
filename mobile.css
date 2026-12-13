@@ -158,7 +158,6 @@
   .shop-page,
   .profile-page,
   .wallet-page,
-  .notifications-page,
   .admin-page {
     padding-top: 20px !important;
   }
@@ -167,12 +166,6 @@
     margin-bottom: 16px !important;
     padding-bottom: 12px !important;
     gap: 12px !important;
-  }
-
-  .notifications-heading {
-    flex-direction: row !important;
-    align-items: center !important;
-    justify-content: space-between !important;
   }
 
   .hero { overflow: hidden; }
