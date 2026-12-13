@@ -19,17 +19,19 @@
     <link rel="stylesheet" href="shop.css?v=11">
     <link rel="stylesheet" href="rules.css?v=2">
     <link rel="stylesheet" href="mobile.css?v=5">
-    <link rel="stylesheet" href="ui.css?v=10">
+    <link rel="stylesheet" href="ui.css?v=11">
     <link rel="stylesheet" href="site.css?v=1">
     <link rel="stylesheet" href="plans.css?v=2">
-    <script src="content.js?v=92" defer></script>
+    <link rel="stylesheet" href="modal.css?v=1">
+    <script src="content.js?v=93" defer></script>
+    <script src="modal.js?v=1" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
-    <script src="app.js?v=72" defer></script>
+    <script src="app.js?v=73" defer></script>
     <script src="auth.js?v=35" defer></script>
     <script src="admin.js?v=23" defer></script>
-    <script src="orders.js?v=21" defer></script>
+    <script src="orders.js?v=22" defer></script>
     <script src="sellback.js?v=4" defer></script>
     <script src="wallet.js?v=7" defer></script>
     <script src="bills.js?v=10" defer></script>
@@ -464,12 +466,13 @@
           <div class="admin-product-list" id="admin-product-list"></div>
           <p class="admin-empty" id="admin-product-empty" hidden></p>
         </section>
-        <div class="admin-modal-backdrop" id="admin-create-modal" hidden>
-          <section class="admin-card admin-modal" id="admin-create-panel" role="dialog" aria-modal="true" aria-labelledby="admin-create-title">
-            <div class="admin-modal-head">
-              <h2 id="admin-create-title" data-copy="admin.createOpen"></h2>
-              <button class="admin-ghost-button" id="admin-create-close" type="button" data-copy="admin.createClose"></button>
-            </div>
+        <div class="admin-modal-backdrop ui-modal-backdrop" id="admin-create-modal" hidden>
+          <section class="admin-card admin-modal ui-modal ui-modal--lg" id="admin-create-panel" role="dialog" aria-modal="true" aria-labelledby="admin-create-title">
+            <header class="admin-modal-head ui-modal-head">
+              <h2 class="ui-modal-title" id="admin-create-title" data-copy="admin.createOpen"></h2>
+              <button class="ui-modal-close" id="admin-create-close" type="button" data-copy-aria="admin.createClose"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+            </header>
+            <div class="ui-modal-body">
             <div class="admin-mode-switch" role="group" data-copy-aria="admin.modeAria">
               <button class="admin-mode active" type="button" data-create-mode="custom" aria-pressed="true" data-copy="admin.modeCustom"></button>
               <button class="admin-mode" type="button" data-create-mode="steam" aria-pressed="false" data-copy="admin.modeSteam"></button>
@@ -502,11 +505,12 @@
                 <div class="admin-field admin-field-wide"><span class="admin-field-label" data-copy="admin.fieldTags"></span><div id="admin-create-tags"></div></div>
                 <label class="admin-checkbox admin-field-wide"><input id="admin-create-listed" type="checkbox" checked><span data-copy="admin.fieldListed"></span></label>
               </div>
-              <div class="admin-create-footer">
+              <div class="admin-create-footer ui-modal-sticky-foot">
                 <p class="admin-create-status" id="admin-create-status" role="status" aria-live="polite"></p>
                 <button class="admin-primary-button" id="admin-create-submit" type="submit" data-copy="admin.createSubmit"></button>
               </div>
             </form>
+            </div>
           </section>
         </div>
         <section class="admin-card admin-tenants-panel" id="admin-tenants-panel" role="tabpanel" aria-labelledby="admin-tab-tenants" hidden>
@@ -698,15 +702,14 @@
     </main>
 
     <footer class="site-footer">
-      <div class="footer-main"><a class="brand footer-brand" href="#home" data-copy-aria="brand.homeAria"><img class="brand-logo" src="assets/logo/logo.png" alt=""><span><span data-copy="brand.namePrefix"></span><span class="brand-number" data-copy="brand.nameNumber"></span></span></a></div>
-      <span class="helper-status" id="helper-status" role="status" data-online="false" hidden></span>
+      <div class="footer-main"><a class="brand footer-brand" href="#home" data-copy-aria="brand.homeAria"><span class="footer-logo-wrap"><img class="brand-logo" src="assets/logo/logo.png" alt=""><span class="helper-dot" id="helper-status" role="img" data-online="false" hidden></span></span><span><span data-copy="brand.namePrefix"></span><span class="brand-number" data-copy="brand.nameNumber"></span></span></a></div>
       <p class="copyright footer-version" data-copy="footer.copyright"></p>
     </footer>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="site-block" id="site-block" hidden>
-      <section class="site-block-card" role="alertdialog" aria-modal="true" aria-labelledby="site-block-title">
-        <h2 id="site-block-title"></h2>
+      <section class="site-block-card ui-modal ui-modal--sm" role="alertdialog" aria-modal="true" aria-labelledby="site-block-title">
+        <h2 class="ui-modal-title" id="site-block-title"></h2>
         <p id="site-block-text"></p>
         <button class="admin-ghost-button" id="site-block-action" type="button"></button>
       </section>
@@ -719,15 +722,16 @@
         <button class="admin-ghost-button" id="notify-prompt-later" type="button" data-copy="notifications.promptLater"></button>
       </div>
     </div>
-    <div class="modal-backdrop login-modal-backdrop" id="login-modal" hidden>
-      <section class="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
-        <header class="login-modal-header">
-          <button class="login-modal-back" id="email-login-back" type="button" data-copy-aria="profile.backToLoginMethods" hidden>
+    <div class="modal-backdrop login-modal-backdrop ui-modal-backdrop" id="login-modal" hidden>
+      <section class="login-modal ui-modal ui-modal--sm" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+        <header class="login-modal-header ui-modal-head">
+          <button class="login-modal-back ui-modal-back" id="email-login-back" type="button" data-copy-aria="profile.backToLoginMethods" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m0 0 7 7m-7-7 7-7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>
           </button>
-          <h2 id="login-modal-title" data-copy="profile.chooseLoginMethod"></h2>
-          <button class="close-button" id="close-login-modal" type="button" data-copy-aria="profile.closeLoginModal">×</button>
+          <h2 class="ui-modal-title" id="login-modal-title" data-copy="profile.chooseLoginMethod"></h2>
+          <button class="ui-modal-close" id="close-login-modal" type="button" data-copy-aria="profile.closeLoginModal"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
         </header>
+        <div class="ui-modal-body">
         <div class="login-methods" id="login-methods">
           <button class="login-method-button email-method-button" id="email-login-choice" type="button">
             <span class="provider-icon email-provider-icon" aria-hidden="true">
@@ -761,11 +765,13 @@
           </section>
         </div>
         <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
+        </div>
       </section>
     </div>
-    <div class="modal-backdrop item-modal-backdrop" id="item-modal" hidden>
-      <section class="item-modal" role="dialog" aria-modal="true" aria-labelledby="item-modal-name">
-        <button class="item-modal-close" id="item-modal-close" type="button" data-copy-aria="itemModal.close">×</button>
+    <div class="modal-backdrop item-modal-backdrop ui-modal-backdrop" id="item-modal" hidden>
+      <section class="item-modal ui-modal ui-modal--md" role="dialog" aria-modal="true" aria-labelledby="item-modal-name">
+        <button class="ui-modal-close ui-modal-close--float" id="item-modal-close" type="button" data-copy-aria="itemModal.close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        <div class="ui-modal-body item-modal-scroll">
         <div class="item-modal-art" id="item-modal-art"></div>
         <div class="item-modal-body">
           <h2 id="item-modal-name"></h2>
@@ -773,16 +779,18 @@
           <strong class="item-modal-price" id="item-modal-price"></strong>
           <div class="item-modal-wear" id="item-modal-wear" hidden></div>
           <dl class="item-modal-specs" id="item-modal-specs"></dl>
-          <div class="item-modal-actions" id="item-modal-actions"></div>
+          <div class="item-modal-actions ui-modal-sticky-foot" id="item-modal-actions"></div>
+        </div>
         </div>
       </section>
     </div>
-    <div class="admin-modal-backdrop" id="lock-register-modal" hidden>
-      <section class="admin-card admin-modal lock-register" role="dialog" aria-modal="true" aria-labelledby="lock-register-title">
-        <div class="admin-modal-head">
-          <h2 id="lock-register-title"></h2>
-          <button class="admin-ghost-button" id="lock-register-close" type="button" data-copy="locks.close"></button>
-        </div>
+    <div class="admin-modal-backdrop ui-modal-backdrop" id="lock-register-modal" hidden>
+      <section class="admin-card admin-modal lock-register ui-modal ui-modal--md" role="dialog" aria-modal="true" aria-labelledby="lock-register-title">
+        <header class="admin-modal-head ui-modal-head">
+          <h2 class="ui-modal-title" id="lock-register-title"></h2>
+          <button class="ui-modal-close" id="lock-register-close" type="button" data-copy-aria="locks.close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        </header>
+        <div class="ui-modal-body">
         <p class="account-sub" data-copy="locks.registerHint"></p>
         <label class="admin-search lock-register-search">
           <img src="assets/icon_new/search_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true">
@@ -791,17 +799,18 @@
         <p class="account-status" id="lock-register-status" role="status" aria-live="polite"></p>
         <div class="lock-pick-grid" id="lock-register-grid"></div>
         <p class="admin-empty" id="lock-register-empty" data-copy="locks.pickEmpty" hidden></p>
-        <form class="lock-register-form" id="lock-register-form" novalidate>
+        </div>
+        <form class="lock-register-form ui-modal-foot" id="lock-register-form" novalidate>
           <p class="lock-picked" id="lock-register-picked"></p>
           <label class="admin-field"><span class="admin-field-label" data-copy="locks.fieldPrice"></span><input id="lock-register-price" type="number" inputmode="numeric" min="0" max="10000000" step="1"></label>
           <button class="admin-primary-button" id="lock-register-submit" type="submit" data-copy="locks.registerSubmit" disabled></button>
         </form>
       </section>
     </div>
-    <div class="modal-backdrop notifications-backdrop" id="notifications-popup" hidden>
-      <section class="cart-modal notifications-modal" role="dialog" aria-modal="true" aria-labelledby="notifications-title">
-        <div class="cart-head notifications-head"><div><h2 id="notifications-title" data-copy="notifications.title"></h2></div><div class="notifications-head-actions"><button class="admin-ghost-button" id="notifications-read-all" type="button" data-copy="notifications.readAll"></button><button class="close-button" id="notifications-close" type="button" data-copy-aria="notifications.close"><img src="assets/icon_new/close_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true"></button></div></div>
-        <div class="notifications-body">
+    <div class="modal-backdrop notifications-backdrop ui-modal-backdrop" id="notifications-popup" hidden>
+      <section class="notifications-modal ui-modal ui-modal--md" role="dialog" aria-modal="true" aria-labelledby="notifications-title">
+        <header class="ui-modal-head notifications-head"><h2 class="ui-modal-title" id="notifications-title" data-copy="notifications.title"></h2><button class="admin-ghost-button ui-modal-head-action" id="notifications-read-all" type="button" data-copy="notifications.readAll"></button><button class="ui-modal-close" id="notifications-close" type="button" data-copy-aria="notifications.close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+        <div class="notifications-body ui-modal-body">
           <div class="account-guest" id="notifications-guest">
             <p data-copy="notifications.loginRequired"></p>
             <button class="admin-primary-button" id="notifications-login" type="button" data-copy="nav.account"></button>
@@ -811,19 +820,26 @@
         </div>
       </section>
     </div>
-    <div class="modal-backdrop filter-modal-backdrop" id="filter-modal" hidden>
-      <section class="cart-modal filter-modal" role="dialog" aria-modal="true" aria-labelledby="filter-modal-title">
-        <div class="cart-head"><div><h2 id="filter-modal-title" data-copy="shop.filterTitle"></h2></div><button class="close-button" id="filter-modal-close" type="button" data-copy-aria="shop.filterCloseAria"><img src="assets/icon_new/close_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true"></button></div>
-        <div class="filter-modal-body" id="filter-modal-body"></div>
-        <div class="filter-modal-foot"><button class="admin-ghost-button" id="filter-modal-reset" type="button" data-copy="trade.resetFilters"></button><button class="admin-primary-button" id="filter-modal-apply" type="button" data-copy="shop.filterApply"></button></div>
+    <div class="modal-backdrop filter-modal-backdrop ui-modal-backdrop" id="filter-modal" hidden>
+      <section class="filter-modal ui-modal ui-modal--md" role="dialog" aria-modal="true" aria-labelledby="filter-modal-title">
+        <header class="ui-modal-head"><h2 class="ui-modal-title" id="filter-modal-title" data-copy="shop.filterTitle"></h2><button class="ui-modal-close" id="filter-modal-close" type="button" data-copy-aria="shop.filterCloseAria"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+        <div class="filter-modal-body ui-modal-body" id="filter-modal-body"></div>
+        <div class="filter-modal-foot ui-modal-foot"><button class="admin-ghost-button" id="filter-modal-reset" type="button" data-copy="trade.resetFilters"></button><button class="admin-primary-button" id="filter-modal-apply" type="button" data-copy="shop.filterApply"></button></div>
       </section>
     </div>
-    <div class="modal-backdrop" id="cart-modal" hidden>
-      <section class="cart-modal" role="dialog" aria-modal="true" aria-labelledby="cart-title">
-        <div class="cart-head"><div><h2 id="cart-title" data-copy="cart.title"></h2></div><button class="close-button" id="close-cart" type="button" data-copy-aria="cart.closeAria"><img src="assets/icon_new/close_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png" alt="" aria-hidden="true"></button></div>
-        <div class="cart-items" id="cart-items"></div><div class="cart-empty" id="cart-empty" data-copy="cart.empty"></div>
-        <p class="account-status cart-status" id="cart-status" role="status" aria-live="polite"></p>
-        <div class="cart-footer"><div class="cart-total"><span data-copy="cart.total"></span><strong><span class="currency-symbol" data-copy="product.currency"></span><span id="cart-total">0</span></strong></div><button class="checkout-button" id="checkout" type="button" data-copy="cart.checkout"></button></div>
+    <div class="ui-modal-backdrop" id="confirm-modal" hidden>
+      <section class="ui-modal ui-modal--sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-text">
+        <header class="ui-modal-head"><h2 class="ui-modal-title" id="confirm-modal-title" data-copy="modal.confirmTitle"></h2><button class="ui-modal-close" id="confirm-modal-close" type="button" data-copy-aria="modal.close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+        <div class="ui-modal-body"><p class="ui-modal-text" id="confirm-modal-text"></p></div>
+        <div class="ui-modal-foot ui-modal-actions"><button class="admin-ghost-button" id="confirm-modal-cancel" type="button" data-copy="modal.cancel"></button><button class="admin-primary-button" id="confirm-modal-ok" type="button" data-copy="modal.ok"></button></div>
+      </section>
+    </div>
+    <div class="modal-backdrop ui-modal-backdrop" id="cart-modal" hidden>
+      <section class="cart-modal ui-modal ui-modal--sm" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+        <header class="ui-modal-head"><h2 class="ui-modal-title" id="cart-title" data-copy="cart.title"></h2><button class="ui-modal-close" id="close-cart" type="button" data-copy-aria="cart.closeAria"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+        <div class="ui-modal-body"><div class="cart-items" id="cart-items"></div><div class="cart-empty" id="cart-empty" data-copy="cart.empty"></div>
+        <p class="account-status cart-status" id="cart-status" role="status" aria-live="polite"></p></div>
+        <div class="cart-footer ui-modal-foot"><div class="cart-total"><span data-copy="cart.total"></span><strong><span class="currency-symbol" data-copy="product.currency"></span><span id="cart-total">0</span></strong></div><button class="checkout-button" id="checkout" type="button" data-copy="cart.checkout"></button></div>
       </section>
     </div>
   </body>

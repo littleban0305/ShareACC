@@ -828,14 +828,17 @@ function relayOnline() {
   return Date.now() - relayState.lastSeen < RELAY_ONLINE_MS;
 }
 
-// 頁尾的網站小助理在線狀態：綠點 online、紅點 offline（收到第一次狀態後才顯示）
+// 頁尾 logo 右上角的網站小助理圓點：綠＝上線、紅＝離線（收到第一次狀態後才顯示）
 function renderHelperStatus() {
   const badge = $("#helper-status");
   if (!badge) return;
   const online = relayOnline();
   badge.hidden = false;
   badge.dataset.online = String(online);
-  badge.textContent = t(online ? "inventory.relayOnline" : "inventory.relayOffline");
+  // v2.8.4：頁尾不顯示文字，只在 logo 右上角放綠點（上線）／紅點（離線）
+  const label = t(online ? "footer.helperOnline" : "footer.helperOffline");
+  badge.title = label;
+  badge.setAttribute("aria-label", label);
 }
 
 function watchRelay() {

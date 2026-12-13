@@ -257,17 +257,27 @@ body.filter-modal-open { overflow: hidden; }
     white-space: nowrap;
   }
 
-  /* 首頁商品：兩欄排滿，最多四張，下面一個整排的「看更多」箭頭 */
+  /* 首頁商品（v2.8.4）：五張排成一排，手指往左滑看下一張；每張約七成寬，露出下一張的邊 */
   .home-product-row { margin-left: 0 !important; }
   .featured-grid {
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    grid-auto-flow: row !important;
-    grid-auto-columns: auto !important;
-    overflow: visible !important;
+    grid-template-columns: none !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: 70% !important;
     gap: 12px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 2px 0 6px !important;
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 0;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
-  .featured-grid .product-card:nth-child(n+5) { display: none !important; }
+  .featured-grid::-webkit-scrollbar { display: none; }
+  .featured-grid .product-card { scroll-snap-align: start; }
+  /* 舊主題在手機上會把最後一張藏起來（2 個商品只剩 1 張），這裡取消 */
+  .featured-grid .product-card:last-child { display: block !important; }
   .featured-grid .product-card:last-child::after { display: none !important; }
   .home-market-more {
     position: static !important;
@@ -644,3 +654,22 @@ body.notifications-open { overflow: hidden; }
   .tenant-gate-notice { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 24px); }
   .tenant-gate-notice span { flex: 1 1 auto; }
 }
+
+/* ===== v2.8.4 頁尾 logo 右上角的網站小助理圓點：綠＝上線、紅＝離線 ===== */
+.footer-logo-wrap,
+.brand > .footer-logo-wrap { position: relative; display: inline-flex !important; flex: 0 0 auto; }
+.footer-brand .helper-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  margin: 0;
+  padding: 0;
+  background: #ff6b6b;
+  border: 2px solid #090d12;
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(255, 107, 107, .55);
+}
+.footer-brand .helper-dot[data-online="true"] { background: #50dbc5; box-shadow: 0 0 6px rgba(80, 219, 197, .6); }
+.footer-brand .helper-dot[hidden] { display: none; }

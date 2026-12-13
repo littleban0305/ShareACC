@@ -538,7 +538,7 @@
   }
 
   function handleOrderClick(mode) {
-    return (event) => {
+    return async (event) => {
       const button = event.target.closest("[data-order-action]");
       if (!button) return;
       const card = button.closest(".order-card");
@@ -547,7 +547,7 @@
       if (mode === "admin" && (nextStatus === "completed" || nextStatus === "bot")) {
         const order = adminOrders.find((item) => item.id === card.dataset.orderId);
         const mismatched = order ? priceMismatches(order) : [];
-        if (mismatched.length && !window.confirm(text("orders.priceMismatchConfirm", { names: mismatched.join("、") }))) return;
+        if (mismatched.length && !(await window.eloModal.confirm(text("orders.priceMismatchConfirm", { names: mismatched.join("、") })))) return;
       }
       changeStatus(card, nextStatus, mode);
     };

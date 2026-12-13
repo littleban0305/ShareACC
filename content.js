@@ -1275,6 +1275,12 @@ window.ELOSKIN2_TEXT = {
     disabledScreenDefault: "有問題請直接問管理員。",
     signOut: "登出"
   },
+  modal: {
+    confirmTitle: "確認",
+    ok: "確定",
+    cancel: "取消",
+    close: "關閉"
+  },
   cart: {
     title: "購物車",
     closeAria: "關閉購物車",
@@ -1297,7 +1303,9 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.5"
+    copyright: "© 2026 ShareACC v2.8.6",
+    helperOnline: "網站小助理上線中",
+    helperOffline: "網站小助理已離線"
   },
   messages: {
     favoriteAdded: "已加入收藏",

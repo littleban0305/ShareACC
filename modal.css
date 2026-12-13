@@ -1,0 +1,284 @@
+/* =====================================================================
+   v2.8.4 共用彈出視窗：網站上每個彈出視窗都用同一套樣子
+   - 手機、電腦都在畫面正中間，左右各留 16px（手機）
+   - 同樣的圓角、背景遮罩（暗 + 模糊）、標題、綠色 X
+   - 內容太長時，中間那段自己捲動，下面的按鈕固定在視窗底部
+   - 開關都是同一個淡入＋放大動畫；系統設定「減少動態效果」時不播
+   這支檔案最後載入，:not(#_) 是為了蓋過舊主題裡的各種寫法
+   ===================================================================== */
+
+.ui-modal-backdrop[hidden]:not(#_) { display: none !important; }
+
+.ui-modal-backdrop:not(#_) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 60 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  padding: 24px !important;
+  overflow: hidden !important;
+  background: rgba(3, 7, 10, .72) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  backdrop-filter: blur(6px) !important;
+  animation: uim-fade-in .2s ease both !important;
+}
+.item-modal-backdrop.ui-modal-backdrop:not(#_) { z-index: 70 !important; }
+#confirm-modal.ui-modal-backdrop:not(#_) { z-index: 80 !important; }
+body.ui-modal-open { overflow: hidden !important; }
+body.ui-modal-open .toast { z-index: 85 !important; }
+
+/* ---------- 視窗本身 ---------- */
+.ui-modal--sm { --uim-width: 440px; }
+.ui-modal--md { --uim-width: 560px; }
+.ui-modal--lg { --uim-width: 920px; }
+
+.ui-modal:not(#_) {
+  position: relative !important;
+  box-sizing: border-box !important;
+  width: min(var(--uim-width, 560px), 100%) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: min(85vh, 760px) !important;
+  max-height: min(85dvh, 760px) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+  color: #e5ecef !important;
+  text-align: left;
+  background: #10171e !important;
+  border: 1px solid #25343c !important;
+  border-radius: 16px !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55) !important;
+  animation: uim-pop-in .22s cubic-bezier(.22, 1, .36, 1) both !important;
+}
+.ui-modal:not(#_)::before,
+.ui-modal:not(#_)::after { content: none !important; display: none !important; }
+
+/* ---------- 標題列：標題在左、綠色 X 在右 ---------- */
+.ui-modal-head:not(#_) {
+  position: static !important;
+  flex: 0 0 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 14px 14px 14px 20px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid #22313a !important;
+}
+.ui-modal-title:not(#_) {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  color: #eef3f4 !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  letter-spacing: 0 !important;
+}
+
+.ui-modal-close:not(#_),
+.ui-modal-back:not(#_) {
+  flex: 0 0 auto !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  display: grid !important;
+  place-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: #50dbc5 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  transform: none !important;
+  cursor: pointer;
+  transition: background-color .15s ease !important;
+}
+.ui-modal-back[hidden]:not(#_) { display: none !important; }
+.ui-modal-close:not(#_):hover,
+.ui-modal-back:not(#_):hover { background: rgba(80, 219, 197, .12) !important; }
+.ui-modal-close:not(#_):focus-visible,
+.ui-modal-back:not(#_):focus-visible { outline: 2px solid #50dbc5 !important; outline-offset: 1px; }
+.ui-modal-close svg,
+.ui-modal-back svg { width: 20px !important; height: 20px !important; }
+.ui-modal-back:not(#_) { margin-left: -8px !important; }
+
+/* 沒有標題列的視窗（物品詳細資料）：X 浮在同一個位置 */
+.ui-modal-close--float:not(#_) {
+  position: absolute !important;
+  top: 14px !important;
+  right: 14px !important;
+  z-index: 3 !important;
+  background: rgba(16, 23, 30, .78) !important;
+}
+.ui-modal-close--float:not(#_):hover { background: #1b2a31 !important; }
+
+/* 標題列裡額外的小按鈕（例如通知的「全部已讀」） */
+.ui-modal-head-action:not(#_) {
+  flex: 0 0 auto !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  font-size: 13px !important;
+  white-space: nowrap !important;
+  border-radius: 10px !important;
+}
+
+/* ---------- 內容：太長就自己捲動 ---------- */
+.ui-modal-body:not(#_) {
+  position: relative;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 16px 20px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  background: transparent !important;
+}
+.ui-modal-text { margin: 0; color: #c6d0d4; font-size: 15px !important; line-height: 1.7; white-space: pre-line; }
+
+/* ---------- 底部按鈕列：固定在視窗最下面 ---------- */
+.ui-modal-foot:not(#_) {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 14px 20px 18px !important;
+  background: #10171e !important;
+  border: 0 !important;
+  border-top: 1px solid #22313a !important;
+}
+.ui-modal-actions:not(#_),
+.filter-modal-foot.ui-modal-foot:not(#_) {
+  display: flex !important;
+  gap: 10px !important;
+}
+.ui-modal-actions > button,
+.filter-modal-foot > button { flex: 1 1 0; }
+
+/* 按鈕在表單裡面的視窗（上架、物品詳細資料）：按鈕列黏在捲動區的底部 */
+.ui-modal-sticky-foot:not(#_) {
+  position: sticky !important;
+  bottom: -16px !important;
+  z-index: 2 !important;
+  margin: 16px -20px -16px !important;
+  padding: 14px 20px 18px !important;
+  background: #10171e !important;
+  border: 0 !important;
+  border-top: 1px solid #22313a !important;
+}
+.ui-modal-sticky-foot:empty:not(#_) { display: none !important; }
+
+/* 所有視窗下方的按鈕：一樣的高度和圓角；主要＝綠底，次要＝深色 */
+.ui-modal-foot :is(.admin-primary-button, .admin-ghost-button, .checkout-button):not(#_),
+.ui-modal-sticky-foot :is(.admin-primary-button, .admin-ghost-button, .inspect-link):not(#_) {
+  box-sizing: border-box !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 18px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+.ui-modal-foot :is(.admin-primary-button, .checkout-button):not(#_),
+.ui-modal-sticky-foot .admin-primary-button:not(#_) {
+  color: #07120f !important;
+  background: #50dbc5 !important;
+  border: 0 !important;
+}
+.ui-modal-foot :is(.admin-ghost-button):not(#_),
+.ui-modal-sticky-foot :is(.admin-ghost-button, .inspect-link):not(#_) {
+  color: #dce5e8 !important;
+  background: #1a252d !important;
+  border: 1px solid #2b3a42 !important;
+}
+.ui-modal-foot :is(.admin-primary-button, .checkout-button):disabled:not(#_),
+.ui-modal-sticky-foot .admin-primary-button:disabled:not(#_) { opacity: .45 !important; cursor: not-allowed !important; }
+
+/* ---------- 各個視窗內容的小調整 ---------- */
+/* 購物車：合計在上、送出訂單在下 */
+.cart-footer.ui-modal-foot:not(#_) { display: grid !important; gap: 12px !important; }
+.cart-footer .checkout-button:not(#_) { width: 100% !important; }
+.ui-modal .cart-items { overflow: visible !important; }
+
+/* 上架：表單不再有自己的底色和外框 */
+.ui-modal .admin-create-form:not(#_) { padding: 0 !important; background: transparent !important; border-radius: 0 !important; }
+.ui-modal .admin-mode-switch { margin-bottom: 14px; }
+.ui-modal .admin-steam-picker { margin-bottom: 14px; }
+
+/* 登記放入的物品：清單跟著整個視窗捲，價格和送出固定在下面 */
+.ui-modal .lock-pick-grid:not(#_) { max-height: none !important; overflow: visible !important; }
+.lock-register.ui-modal .ui-modal-body:not(#_) { display: grid !important; gap: 10px !important; align-content: start; }
+.lock-register-form.ui-modal-foot:not(#_) { display: flex !important; flex-wrap: wrap !important; align-items: end !important; gap: 10px !important; }
+
+/* 登入：舊的頂端漸層線、灰色圓 X 都拿掉 */
+.login-modal .ui-modal-head:not(#_) { margin: 0 !important; }
+
+/* 通知 */
+.notifications-modal .notifications-body:not(#_) { padding-top: 12px !important; }
+
+/* 篩選 */
+.filter-modal .filter-modal-body:not(#_) { padding-top: 4px !important; padding-bottom: 12px !important; }
+
+/* 物品詳細資料：電腦版左圖右文，手機上下排；整塊一起捲 */
+.item-modal .item-modal-scroll:not(#_) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) !important;
+  padding: 0 !important;
+}
+.item-modal .item-modal-body .ui-modal-sticky-foot:not(#_) { bottom: -22px !important; margin: 4px -24px -22px !important; padding-inline: 24px !important; }
+
+/* 暫停營運／帳號撤銷畫面：外面維持整片蓋住，卡片用同一個樣子 */
+.site-block-card.ui-modal:not(#_) {
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 26px 20px 22px !important;
+  text-align: center !important;
+}
+.site-block-card .ui-modal-title:not(#_) { flex: 0 0 auto !important; }
+
+/* ---------- 手機 ---------- */
+@media (max-width: 720px) {
+  .ui-modal-backdrop:not(#_) { padding: 16px !important; }
+  .ui-modal:not(#_) { width: 100% !important; border-radius: 16px !important; }
+  .ui-modal-head:not(#_) { padding: 12px 12px 12px 16px !important; }
+  .ui-modal-close--float:not(#_) { top: 12px !important; right: 12px !important; }
+  .ui-modal-body:not(#_) { padding: 14px 16px !important; }
+  .ui-modal-foot:not(#_) { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)) !important; }
+  .ui-modal-sticky-foot:not(#_) { bottom: -14px !important; margin: 14px -16px -14px !important; padding: 12px 16px 14px !important; }
+  .item-modal .item-modal-scroll:not(#_) { grid-template-columns: minmax(0, 1fr) !important; }
+  .item-modal .item-modal-body .ui-modal-sticky-foot:not(#_) { bottom: -24px !important; margin: 4px -16px -24px !important; padding-inline: 16px !important; }
+  .ui-modal-actions:not(#_) { flex-direction: row !important; }
+}
+
+/* ---------- 動畫 ---------- */
+@keyframes uim-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes uim-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes uim-pop-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes uim-pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.96); } }
+
+/* 關閉時：modal.js 放一個複製的視窗淡出，原本的視窗已經關了 */
+.ui-modal-ghost:not(#_) { pointer-events: none !important; animation: uim-fade-out .16s ease both !important; }
+.ui-modal-ghost .ui-modal:not(#_) { animation: uim-pop-out .16s ease both !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-modal-backdrop:not(#_),
+  .ui-modal:not(#_),
+  .ui-modal-ghost:not(#_),
+  .ui-modal-ghost .ui-modal:not(#_) { animation: none !important; }
+}
