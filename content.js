@@ -70,7 +70,8 @@ window.ELOSKIN2_TEXT = {
           "1 點 = NT1，只能兌換商店內物品（造型、改名等），不能換現金。",
           "每月在寬限期內準時繳清租金，贈送 30 點；逾期繳納不贈點。",
           "首次租借帳號贈送 50 點。",
-          "VIP 方案每月繳費後贈送 100 點，準時繳清另贈 30 點。"
+          "VIP 方案每月繳費後贈送 100 點，準時繳清另贈 30 點。",
+          "網站的購買、儲值、賣回、鎖定等點數功能，只有租約有效的乙方可以用；租約結束後就不能再用。"
         ]
       },
       {
@@ -80,7 +81,11 @@ window.ELOSKIN2_TEXT = {
           "帳號內會放入隨機武器造型，供乙方免費使用。",
           "乙方可指定價格 NT50 以內的造型放入帳號。",
           "帳號內造型可能因甲方出售或交易而隨時消失，不另行通知。",
-          "乙方若想提出帳號內造型，或保留庫存造型不被出售，須支付相對費用（依造型市價計算）。"
+          "乙方若想提出帳號內造型，須支付相對費用（依造型市價計算）。",
+          "鎖定：已鎖定的造型保留給該乙方，甲方不會出售，也不會給其他承租人。",
+          "乙方在網站商店用點數買的造型，自動算已鎖定。",
+          "甲方放入帳號、未鎖定的造型，乙方可在網站申請鎖定，扣除甲方登記的價格點數；點數不足不能鎖定。價格未登記的造型，由甲方定價並同意後才扣點鎖定。",
+          "用申請鎖定取得的造型不能賣回；只有商店購買的造型可依網站規則賣回。"
         ]
       },
       {
@@ -642,6 +647,7 @@ window.ELOSKIN2_TEXT = {
     countLabel: "{count} 件",
     needTradeUrl: "到設定填 Steam 交易連結或綁定 Steam，才知道要讀哪個帳號",
     rentalLoading: "讀取中…",
+    needRental: "開始租借帳號後，這裡會顯示租借帳號的物品欄",
     cooldownBadge: "冷卻中",
     cooldownBadgeLeft: "冷卻中 · {left}",
     cooldownDays: "剩 {days} 天",
@@ -944,6 +950,12 @@ window.ELOSKIN2_TEXT = {
     registered: "已登記「{item}」，放進租借帳號後會自動偵測",
     close: "關閉"
   },
+  tenantGate: {
+    message: "開始租借帳號後才能使用",
+    setup: "管理員還在設定你租的帳號，設定好就能使用",
+    loading: "讀取中，請稍等再試一次",
+    go: "去租借"
+  },
   accounts: {
     title: "租借帳號",
     empty: "還沒有租借帳號",
@@ -1014,6 +1026,9 @@ window.ELOSKIN2_TEXT = {
     addVip: "加入 VIP 條文",
     vipAdded: "已加入第一、三、五條，按「儲存」才會生效",
     vipMissing: "找不到第一、三、五條，請手動加入",
+    addLock: "加入鎖定條文",
+    lockAdded: "已更新第三、四條，按「儲存」才會生效",
+    lockMissing: "找不到第三、四條，請手動加入",
     confirm: "再按一次確認",
     titleLabel: "條文標題",
     titlePlaceholder: "例如：第九條　其他",
@@ -1282,7 +1297,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.3"
+    copyright: "© 2026 ShareACC v2.8.5"
   },
   messages: {
     favoriteAdded: "已加入收藏",

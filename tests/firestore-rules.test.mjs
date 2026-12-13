@@ -1,4 +1,4 @@
-// ShareACC Firestore 規則測試（v2.6.2，v2.8 加上鎖定物品，v2.8.1 加上租借帳號交易連結）
+// ShareACC Firestore 規則測試（v2.6.2，v2.8 加上鎖定物品，v2.8.1 加上租借帳號交易連結，v2.8.5 只有租戶能用）
 // 用法：在另一個資料夾 npm i firebase-tools @firebase/rules-unit-testing firebase，把 firestore.rules 和這個檔案放一起，
 // 再跑：npx firebase emulators:exec --only firestore --project demo-shareacc "node firestore-rules.test.mjs firestore.rules"
 // （firebase.json 要設定 firestore 模擬器 port 8085）
@@ -42,7 +42,7 @@ async function seed(extra) {
     await setDoc(doc(db, "orders/aliceDone"), { type: "purchase", uid: "alice", status: "completed", items: [{ listingId: "L1", name: "AK", price: 20, quantity: 1, imageUrl: "" }], total: 20 });
     await setDoc(doc(db, "bills/alice_2026-12"), { uid: "alice", month: "2026-12", amount: 100 });
     await setDoc(doc(db, "bills/bob_2026-12"), { uid: "bob", month: "2026-12", amount: 100 });
-    await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100 });
+    await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100, accountSteamId: "76561198591653291", accountTradeUrl: "" });
     await setDoc(doc(db, "userProfiles/bob"), { displayName: "Bob", tradeUrl: "" });
     await setDoc(doc(db, "topups/aliceTop"), { uid: "alice", status: "pending", creditedAmount: 0, adminNote: "", requestedAmount: 100 });
     await setDoc(doc(db, "violations/v1"), { uid: "bob", amount: 0, status: "open" });
@@ -194,8 +194,8 @@ await seed(async (db) => {
 await check("租戶下單送到租借帳號", true, () => setDoc(doc(alice(), "orders/t1"), order({ tradeUrl: RENT_URL })));
 await check("租戶不能送到自己的交易連結", false, () => setDoc(doc(alice(), "orders/t2"), order({ tradeUrl: OWN_URL })));
 await check("租戶不能不填交易連結", false, () => setDoc(doc(alice(), "orders/t3"), order({ tradeUrl: "" })));
-await check("租約結束的人可以用自己的交易連結", true, () => setDoc(doc(bob(), "orders/t4"), order({ uid: "bob", tradeUrl: OWN_URL })));
-await check("不是租戶可以用自己的交易連結", true, () => setDoc(doc(steamFake(), "orders/t5"), order({ uid: "steam:1", tradeUrl: OWN_URL })));
+await check("租約結束的人不能下單（v2.8.5）", false, () => setDoc(doc(bob(), "orders/t4"), order({ uid: "bob", tradeUrl: OWN_URL })));
+await check("不是租戶不能下單（v2.8.5）", false, () => setDoc(doc(steamFake(), "orders/t5"), order({ uid: "steam:1", tradeUrl: OWN_URL })));
 await check("租戶看不到名冊的交易連結", false, () => getDoc(doc(alice(), "rentalAccounts/acc1")));
 await check("租戶不能改自己租約上的交易連結", false, () => updateDoc(doc(alice(), "rentals/alice"), { accountTradeUrl: OWN_URL, updatedAt: now }));
 await check("管理員可以在名冊填交易連結", true, () => setDoc(doc(admin(), "rentalAccounts/acc9"), { steamId: "76561198591653291", note: "", tradeUrl: RENT_URL, createdAt: now, updatedAt: now }));
@@ -204,6 +204,22 @@ await check("管理員可以把交易連結同步到租約", true, () => setDoc(
 await check("租約的交易連結格式要對", false, () => setDoc(doc(admin(), "rentals/dave"), { uid: "dave", name: "D", startMonth: "2026-12", firstBillMonth: "2027-01", endMonth: "", rent: 100, sentNotices: [], accountId: "acc3", accountSteamId: "76561198591653291", accountTradeUrl: "javascript:alert(1)", createdAt: now, updatedAt: now }));
 await check("第一次登入自動建立個人資料（不填交易連結）", true, () => setDoc(doc(alice(), "userProfiles/alice"), { displayName: "Alice", tradeUrl: "" }));
 await check("之後只改名稱", true, () => setDoc(doc(alice(), "userProfiles/alice"), { displayName: "Alice2" }, { merge: true }));
+
+// ----- v2.8.5 只有租戶能用 -----
+await seed(async (db) => {
+  await setDoc(doc(db, "orders/bobDone"), { type: "purchase", uid: "bob", status: "completed", items: [{ listingId: "L1", name: "AK", price: 20, quantity: 1, imageUrl: "" }], total: 20 });
+  await setDoc(doc(db, "sellBacks/bobDone_0_0"), { uid: "bob", orderId: "bobDone", itemIndex: 0, unit: 0, status: "cancelled", createdAt: now, updatedAt: now });
+});
+const topup = (uid) => ({ uid, userName: "X", message: "hi", requestedAmount: 100, attachmentCount: 0, status: "pending", creditedAmount: 0, adminNote: "", createdAt: now, updatedAt: now });
+await check("租戶可以申請儲值", true, () => setDoc(doc(alice(), "topups/g1"), topup("alice")));
+await check("不是租戶不能申請儲值", false, () => setDoc(doc(bob(), "topups/g2"), topup("bob")));
+await check("不是租戶不能賣回", false, () => setDoc(doc(bob(), "sellBacks/bobDone_0_1"), { uid: "bob", orderId: "bobDone", itemIndex: 0, unit: 0, status: "pending", createdAt: now, updatedAt: now }));
+await check("不是租戶不能重試賣回", false, () => updateDoc(doc(bob(), "sellBacks/bobDone_0_0"), { status: "pending", updatedAt: now }));
+await check("租戶可以請小助理讀自己租的帳號", true, () => setDoc(doc(alice(), "inventoryRequests/alice"), { steamId: "76561198591653291", status: "pending", message: "", requestedAt: now }));
+await check("租戶不能請小助理讀別的帳號", false, () => setDoc(doc(alice(), "inventoryRequests/alice"), { steamId: "76561198000000001", status: "pending", message: "", requestedAt: now }));
+await check("不是租戶不能請小助理讀物品欄", false, () => setDoc(doc(bob(), "inventoryRequests/bob"), { steamId: "76561198000000001", status: "pending", message: "", requestedAt: now }));
+await check("管理員照樣可以讀上架用的物品欄", true, () => setDoc(doc(admin(), "inventoryRequests/admin"), { steamId: "76561199883868233", status: "pending", message: "", requestedAt: now }));
+await check("申請鎖定的帳號要是自己租的", false, () => setDoc(doc(alice(), "lockRequests/alice_950"), lockReq({ assetId: "950", steamId: "76561198000000001" })));
 
 await env.cleanup();
 for (const r of results) console.log(r.join(" | "));

@@ -606,3 +606,41 @@ body.notifications-open { overflow: hidden; }
   .lock-row-actions { flex: 1 1 100%; justify-content: flex-start; }
   .lock-request-card .order-head > .lock-row { flex-wrap: nowrap; }
 }
+
+/* ===== v2.8.5 租戶才能用的功能 ===== */
+.tenant-gate-notice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 10px 10px 16px;
+  color: #e9eff1;
+  font-size: 14px;
+  background: #162127;
+  border: 1px solid #2b3d44;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+  transform: translateX(-50%);
+}
+.tenant-gate-notice[hidden],
+[data-tenant-gate][hidden],
+[data-tenant-only][hidden] { display: none !important; }
+.tenant-gate-notice span { min-width: 0; line-height: 1.5; }
+.tenant-gate-notice .admin-primary-button { flex: 0 0 auto; min-height: 38px; padding-inline: 16px; white-space: nowrap; }
+.tenant-gate-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tenant-gate-card p { margin: 0; color: #a5b4b8; line-height: 1.6; }
+@media (max-width: 720px) {
+  .tenant-gate-notice { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 24px); }
+  .tenant-gate-notice span { flex: 1 1 auto; }
+}

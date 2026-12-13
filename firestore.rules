@@ -31,6 +31,18 @@ service cloud.firestore {
       return isAdmin() || (notDisabled() && siteOpen());
     }
 
+    // v2.8.5：正在租帳號的租戶（rentals/{uid} 有租借帳號的 SteamID64；管理員指派帳號時同步，租約結束清空）。
+    // 下單、儲值、賣回、申請鎖定、讀物品欄都只有租戶能用
+    function activeTenant() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/rentals/$(request.auth.uid))
+        && get(/databases/$(database)/documents/rentals/$(request.auth.uid)).data.get("accountSteamId", "") != "";
+    }
+
+    function tenantSteamId() {
+      return get(/databases/$(database)/documents/rentals/$(request.auth.uid)).data.get("accountSteamId", "");
+    }
+
     // 全站設定（v2.5）：暫停營運、暫停說明、公告，大家都能讀
     match /siteSettings/site {
       allow read: if true;
@@ -194,12 +206,11 @@ service cloud.firestore {
       return itemChunkTotal(list, 0) + (n <= 5 ? 0 : itemChunkTotal(list, 5));
     }
 
-    // v2.8.1：租戶（rentals 有租借帳號的 SteamID64）下單時，交易連結一定要是管理員設定的租借帳號的，不能送到自己的帳號
+    // v2.8.1：租戶下單時，交易連結一定要是管理員設定的租借帳號的，不能送到自己的帳號
+    // v2.8.5：只有租戶能下單
     function orderTradeUrlAllowed(data) {
-      let rentalDoc = /databases/$(database)/documents/rentals/$(request.auth.uid);
-      return !exists(rentalDoc)
-        || get(rentalDoc).data.get("accountSteamId", "") == ""
-        || data.tradeUrl == get(rentalDoc).data.get("accountTradeUrl", "");
+      return isAdmin() || (activeTenant()
+        && data.tradeUrl == get(/databases/$(database)/documents/rentals/$(request.auth.uid)).data.get("accountTradeUrl", ""));
     }
 
     function validOrderCreate(data, orderId) {
@@ -267,7 +278,7 @@ service cloud.firestore {
 
     match /sellBacks/{sellId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
-      allow create: if request.auth != null && userAllowed() && validSellBackCreate(request.resource.data, sellId);
+      allow create: if request.auth != null && userAllowed() && (isAdmin() || activeTenant()) && validSellBackCreate(request.resource.data, sellId);
       // 租戶或管理員：取消還沒完成的；租戶：沒成功的再試一次（清掉 bot，讓小助理重新處理）
       allow update: if request.auth != null
         && (resource.data.uid == request.auth.uid || isAdmin())
@@ -278,6 +289,7 @@ service cloud.firestore {
           || (resource.data.status == "cancelled" && request.resource.data.status == "pending"
               && resource.data.uid == request.auth.uid
               && userAllowed()
+              && (isAdmin() || activeTenant())
               && !("bot" in request.resource.data)));
       allow delete: if false;
     }
@@ -328,7 +340,7 @@ service cloud.firestore {
 
     match /topups/{topupId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
-      allow create: if request.auth != null && userAllowed()
+      allow create: if request.auth != null && userAllowed() && (isAdmin() || activeTenant())
         && request.resource.data.keys().hasOnly(["uid", "userName", "message", "requestedAmount", "attachmentCount", "status", "creditedAmount", "adminNote", "createdAt", "updatedAt"])
         && request.resource.data.keys().hasAll(["uid", "userName", "message", "requestedAmount", "attachmentCount", "status", "creditedAmount", "adminNote", "createdAt", "updatedAt"])
         && request.resource.data.uid == request.auth.uid
@@ -389,9 +401,11 @@ service cloud.firestore {
 
     // 「我要讀庫存」的請求，由舊手機上的網站小助理（helper/helper.mjs，用服務帳戶）處理後回寫
     // 文件 id 是 "admin" 的是管理頁上架用的請求，只有管理員能讀寫
+    // v2.8.5：使用者只能請小助理讀自己租的帳號（不是租戶就不能讀）
     match /inventoryRequests/{userId} {
       allow read: if (request.auth != null && request.auth.uid == userId) || (userId == "admin" && isAdmin());
-      allow create, update: if ((request.auth != null && request.auth.uid == userId) || (userId == "admin" && isAdmin()))
+      allow create, update: if ((request.auth != null && request.auth.uid == userId && activeTenant() && request.resource.data.steamId == tenantSteamId())
+          || (userId == "admin" && isAdmin()))
         && userAllowed()
         && request.resource.data.keys().hasOnly(["steamId", "status", "message", "requestedAt", "startedAt", "finishedAt", "count", "total"])
         && request.resource.data.steamId is string
@@ -609,6 +623,7 @@ service cloud.firestore {
         && exists(rentalPath(request.auth.uid))
         && get(rentalPath(request.auth.uid)).data.endMonth == ""
         && get(rentalPath(request.auth.uid)).data.get("accountId", "") == request.resource.data.accountId
+        && get(rentalPath(request.auth.uid)).data.get("accountSteamId", "") == request.resource.data.steamId
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
         && request.resource.data.marketHashName is string && request.resource.data.marketHashName.size() <= 200
         && request.resource.data.iconUrl is string && request.resource.data.iconUrl.size() <= 500

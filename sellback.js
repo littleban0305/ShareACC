@@ -189,6 +189,8 @@
     const row = target.closest(".sellback-row");
     if (!row || !currentUser || !db()) return;
     const action = target.dataset.sellbackAction;
+    // v2.8.5：賣回（含重試）要開始租借帳號後才能用；取消不用
+    if (action !== "cancel" && window.eloTenantGate && !window.eloTenantGate.check()) return;
     if (!armConfirm(target)) return;
     target.disabled = true;
     const reference = db().collection("sellBacks").doc(row.dataset.sellId);

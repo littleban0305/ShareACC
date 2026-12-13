@@ -148,6 +148,8 @@
   async function submitPurchase() {
     const status = $("#cart-status");
     if (!requireSignedIn(status)) return;
+    // v2.8.5：開始租借帳號後才能下單（Firestore 規則也會擋）
+    if (window.eloTenantGate && !window.eloTenantGate.check()) return;
     const entries = app().cartEntries();
     if (!entries.length) return;
     // v2.6.2：Firestore 規則一筆訂單最多檢查 10 種商品
@@ -168,9 +170,9 @@
         return;
       }
     }
-    // v2.8.1：租戶的商品送到管理員指派的租借帳號（名冊裡填的交易連結），不用自己填的交易連結；Firestore 規則也會檢查
+    // v2.8.1：商品送到管理員指派的租借帳號（名冊裡填的交易連結）；Firestore 規則也會檢查
     const rental = window.eloBills?.rentalAccount ? window.eloBills.rentalAccount() : { tenant: false };
-    if (!rental || (rental.tenant && !rental.tradeUrl)) {
+    if (!rental?.tenant || !rental.tradeUrl) {
       status.textContent = text(rental ? "orders.needRentalTradeUrl" : "orders.rentalLoading");
       status.dataset.kind = "error";
       return;
@@ -182,7 +184,7 @@
       type: "purchase",
       uid: currentUser.uid,
       buyerName: buyerName(),
-      tradeUrl: rental.tenant ? rental.tradeUrl : window.eloUserProfile?.tradeUrl || "",
+      tradeUrl: rental.tradeUrl,
       items,
       offerItems: [],
       total,

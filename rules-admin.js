@@ -19,6 +19,14 @@
       return { prefix, line };
     })
     .filter((entry) => entry.line);
+  // v2.8.5：鎖定條文。第三條加一點、第四條第五點改字＋加四點（從預設條文拿同一句）
+  const OLD_ITEM_4_5 = "乙方若想提出帳號內造型，或保留庫存造型不被出售，須支付相對費用（依造型市價計算）。";
+  const LOCK_LINES = [["第三條", "只有租約有效的乙方"], ["第四條", "乙方若想提出帳號內造型，須支付"], ["第四條", "鎖定：已鎖定的造型"], ["第四條", "用點數買的造型，自動算已鎖定"], ["第四條", "未鎖定的造型，乙方可在網站申請鎖定"], ["第四條", "用申請鎖定取得的造型不能賣回"]]
+    .map(([prefix, marker]) => {
+      const line = (defaults.find((article) => String(article.title || "").startsWith(prefix))?.items || []).find((item) => item.includes(marker)) || "";
+      return { prefix, line };
+    })
+    .filter((entry) => entry.line);
 
   let isAdmin = false;
   let adminVerified = false;
@@ -116,6 +124,7 @@
     status.dataset.kind = dirty ? "error" : "";
     $("#rules-admin-import").hidden = Boolean(saved) || !loaded;
     $("#rules-admin-vip").hidden = !saved || !loaded || !missingVip(saved.articles);
+    $("#rules-admin-lock").hidden = !saved || !loaded || !missingLines(saved.articles, LOCK_LINES);
     $("#rules-admin-save").disabled = !canAdmin();
   }
 
@@ -204,6 +213,40 @@
     } catch (error) {
       toast(error.message);
     }
+  });
+
+  function missingLines(articles, lines) {
+    return lines.some(({ prefix, line }) => {
+      const article = (articles || []).find((entry) => String(entry.title || "").startsWith(prefix));
+      return article && Array.isArray(article.items) && !article.items.includes(line);
+    });
+  }
+
+  $("#rules-admin-lock").addEventListener("click", () => {
+    let articles;
+    try {
+      articles = collect();
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    let added = 0;
+    LOCK_LINES.forEach(({ prefix, line }) => {
+      const article = articles.find((entry) => entry.title.startsWith(prefix));
+      if (!article || !Array.isArray(article.items) || article.items.includes(line)) return;
+      // 第四條第五點：舊句子還在就原地換掉，不然加在最後
+      const old = line.startsWith("乙方若想提出帳號內造型") ? article.items.indexOf(OLD_ITEM_4_5) : -1;
+      if (old >= 0) article.items[old] = line;
+      else article.items.push(line);
+      added += 1;
+    });
+    if (!added) {
+      toast(text("rulesAdmin.lockMissing"));
+      return;
+    }
+    load(articles);
+    markDirty();
+    toast(text("rulesAdmin.lockAdded"));
   });
 
   function missingVip(articles) {

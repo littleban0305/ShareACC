@@ -713,25 +713,10 @@ let inventoryLoadedFor = "";
 let inventoryReadyFor = ""; // 雲端讀過之後才知道是不是真的沒有庫存
 let stopOwnInventory = null;
 
-function tradeUrlSteamId() {
-  try {
-    const partner = new URL(window.eloUserProfile?.tradeUrl || "").searchParams.get("partner") || "";
-    return /^\d{1,10}$/.test(partner) ? (76561197960265728n + BigInt(partner)).toString() : "";
-  } catch {
-    return "";
-  }
-}
-
-// v2.8.1：租戶只讀管理員指派的租借帳號（還在讀租借資料就先不讀）；不是租戶才用自己的交易連結
-// v2.5：沒填交易連結時，用登入或綁定的 Steam 帳號讀庫存
+// v2.8.5：物品欄只顯示租借帳號的（管理員指派的帳號）。不是租戶就沒有物品欄，也不再用自己的交易連結或 Steam 登入讀
 function inventorySteamId() {
-  const uid = window.eloAuthUser?.uid || "";
   const rental = window.eloBills?.rentalAccount ? window.eloBills.rentalAccount() : { tenant: false };
-  if (!rental) return "";
-  if (rental.tenant) return rental.steamId;
-  if (tradeUrlSteamId()) return tradeUrlSteamId();
-  if (uid.startsWith("steam:")) return uid.slice("steam:".length);
-  return /^\d{17}$/.test(window.eloLinkedSteamId || "") ? window.eloLinkedSteamId : "";
+  return rental?.tenant ? rental.steamId : "";
 }
 
 function setInventoryStatus(message, kind = "") {
@@ -940,7 +925,7 @@ function renderInventoryCard() {
   runButton.textContent = t(!busy ? "inventory.autoRun" : requestStatus === "pending" && !online ? "inventory.autoWaiting" : "inventory.autoRunning");
   $("#inventory-count").textContent = hasItems ? t("inventory.countLabel", { count: ownInventory.items.length }) : "";
   if (inventoryNotice) setInventoryStatus(inventoryNotice.message, inventoryNotice.kind);
-  else if (!steamId) setInventoryStatus(t(window.eloBills?.rentalAccount?.() === null ? "inventory.rentalLoading" : "inventory.needTradeUrl"));
+  else if (!steamId) setInventoryStatus(t(window.eloBills?.rentalAccount?.() === null ? "inventory.rentalLoading" : "inventory.needRental"));
   else if (!hasItems) setInventoryStatus(t("inventory.none"));
   else {
     const old = Date.now() - ownInventory.savedAt > INVENTORY_STALE_MS;
@@ -977,7 +962,10 @@ function renderLibrary() {
   });
   const empty = $("#library-empty");
   empty.hidden = visible.length > 0;
-  empty.textContent = items.length ? t("library.noMatch") : t("library.empty");
+  // v2.8.5：不是租戶就沒有物品欄
+  const noRental = !ownInventory.steamId && window.eloBills?.rentalAccount?.()?.tenant === false;
+  const emptyText = noRental ? t("inventory.needRental") : t("library.empty");
+  empty.textContent = items.length ? t("library.noMatch") : emptyText;
   $("#library-grid").innerHTML = visible.map(libraryCardMarkup).join("");
 
   // 個人頁的預覽：依名稱排的前 5 件
@@ -986,7 +974,7 @@ function renderLibrary() {
   $("#preview-library-total").textContent = $("#library-total").textContent;
   $("#preview-library-grid").innerHTML = top.map(libraryCardMarkup).join("");
   $("#preview-library-empty").hidden = items.length > 0;
-  $("#preview-library-empty").textContent = t("library.empty");
+  $("#preview-library-empty").textContent = emptyText;
   renderProfileStatus();
 }
 
@@ -1008,11 +996,6 @@ function renderProfileStatus() {
     element.textContent = label;
     element.dataset.done = String(done);
   };
-  // v2.8.1：租戶用管理員設定的租借帳號交易連結，設定頁就不顯示自己的交易連結欄位
-  const rental = window.eloBills?.rentalAccount?.();
-  $("#profile-edit-trade-url").closest("label").hidden = Boolean(rental?.tenant);
-  if (rental?.tenant) setStatus("#status-trade-url", Boolean(rental.tradeUrl), t(rental.tradeUrl ? "profile.statusRentalTradeUrl" : "profile.statusRentalTradeUrlMissing"));
-  else setStatus("#status-trade-url", Boolean(window.eloUserProfile?.tradeUrl), t(window.eloUserProfile?.tradeUrl ? "profile.statusDone" : "profile.statusMissing"));
   const count = ownInventory.items.length;
   setStatus("#status-inventory", count > 0, count
     ? t("profile.statusInventoryLoaded", { count, time: inventoryTime(ownInventory.savedAt) })
@@ -1102,6 +1085,8 @@ document.addEventListener("click", (event) => {
 
   const button = event.target.closest("[data-add]");
   if (!button) return;
+  // v2.8.5：開始租借帳號後才能買
+  if (window.eloTenantGate && !window.eloTenantGate.check()) return;
   const id = button.dataset.add;
   const product = products.find((item) => item.id === id);
   if (!product || !isProductPublished(product) || product.stock === 0) {

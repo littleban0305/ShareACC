@@ -249,6 +249,8 @@
       setTopupStatus("wallet.loginRequired", "error");
       return;
     }
+    // v2.8.5：開始租借帳號後才能儲值（Firestore 規則也會擋）
+    if (window.eloTenantGate && !window.eloTenantGate.check()) return;
     const message = topupMessage.value.trim();
     if (!message) {
       setTopupStatus("wallet.messageRequired", "error");

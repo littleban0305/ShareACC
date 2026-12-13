@@ -182,22 +182,8 @@ function syncProfilePhoto(user, data) {
     .catch((error) => console.warn("Profile photo sync failed:", error));
 }
 
-function isValidSteamTradeUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:"
-      && url.hostname === "steamcommunity.com"
-      && url.pathname === "/tradeoffer/new/"
-      && /^\d+$/.test(url.searchParams.get("partner") || "")
-      && Boolean(url.searchParams.get("token"));
-  } catch {
-    return false;
-  }
-}
-
 const profileEditForm = document.querySelector("#profile-edit-form");
 const profileEditName = document.querySelector("#profile-edit-name");
-const profileEditTradeUrl = document.querySelector("#profile-edit-trade-url");
 const profileEditStatus = document.querySelector("#profile-edit-status");
 
 function setProfileEditStatus(message, kind = "") {
@@ -211,7 +197,6 @@ function fillProfileForm(user, force = false) {
   const profile = window.eloUserProfile || {};
   profileEditName.dataset.uid = user.uid;
   profileEditName.value = profile.displayName || user.displayName || "";
-  profileEditTradeUrl.value = profile.tradeUrl || "";
 }
 
 document.querySelector("#profile-login").addEventListener("click", openLoginModal);
@@ -224,24 +209,19 @@ profileEditForm.addEventListener("submit", async (event) => {
     return;
   }
   const displayName = profileEditName.value.trim();
-  const tradeUrl = profileEditTradeUrl.value.trim();
   if (!displayName) {
     setProfileEditStatus(authText("profile.setupNameRequired"), "error");
     profileEditName.focus();
-    return;
-  }
-  if (tradeUrl && !isValidSteamTradeUrl(tradeUrl)) {
-    setProfileEditStatus(authText("profile.setupInvalidTradeUrl"), "error");
-    profileEditTradeUrl.focus();
     return;
   }
   const submit = document.querySelector("#profile-edit-submit");
   submit.disabled = true;
   setProfileEditStatus(authText("profile.profileSaving"), "info");
   try {
-    await firebaseDb.collection("userProfiles").doc(user.uid).set({ displayName, tradeUrl }, { merge: true });
+    // v2.8.5：設定頁只改名稱（交易連結拿掉了，租戶用管理員設定的租借帳號）
+    await firebaseDb.collection("userProfiles").doc(user.uid).set({ displayName }, { merge: true });
     await user.updateProfile({ displayName });
-    window.eloUserProfile = { displayName, tradeUrl };
+    window.eloUserProfile = { ...(window.eloUserProfile || {}), displayName };
     window.dispatchEvent(new Event("eloprofilechange"));
     updateAccount(user);
     setProfileEditStatus(authText("profile.profileSaved"), "success");
