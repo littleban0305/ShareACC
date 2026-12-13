@@ -1,7 +1,7 @@
 // 租借帳號名冊自動讀取（accounts.mjs）的測試：node --test accounts.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAccountXml, parseMemberSince, needsRefresh, refreshAccount } from "./accounts.mjs";
+import { parseAccountXml, parseMemberSince, needsRefresh, refreshAccount, rentalDetailUpdates } from "./accounts.mjs";
 
 const PUBLIC_XML = `<?xml version="1.0"?><profile><steamID64>76561198000000000</steamID64><steamID><![CDATA[Rent Guy]]></steamID>
 <privacyState>public</privacyState><visibilityState>3</visibilityState><avatarFull><![CDATA[https://avatars.example/a_full.jpg]]></avatarFull>
@@ -72,4 +72,26 @@ test("Steam 限流算失敗、下次要求再讀", async () => {
   const ref = fakeRef();
   await refreshAccount(ref, { steamId: "76561198000000002", refreshRequestedAt: 3 }, { fetchImpl: async () => ({ ok: false, status: 429 }) });
   assert.match(ref.writes[0].profileError, /限流/);
+});
+
+test("租戶的租借帳號名稱、頭像、交易限制：小助理直接抄過去（v2.8.32）", () => {
+  const accounts = [
+    { id: "acc1", steamId: "76561198591653291", steamName: "Don't attack me", avatar: "https://avatars.example/a_full.jpg", tradeLockUntil: 5000 },
+    { id: "acc2", steamId: "76561198000000002", steamName: "", avatar: "" }
+  ];
+  const rentals = [
+    { uid: "t1", accountId: "acc1", accountSteamId: "76561198591653291" },
+    { uid: "t2", accountId: "acc1", accountSteamId: "76561198591653291", accountName: "Don't attack me", accountAvatar: "https://avatars.example/a_full.jpg", accountTradeLockUntil: 5000 },
+    { uid: "t3", accountId: "acc1", accountSteamId: "", accountName: "old", accountAvatar: "", accountTradeLockUntil: 0 },
+    { uid: "t4", accountId: "acc2", accountSteamId: "" },
+    { uid: "t5", accountId: "gone", accountSteamId: "76561198000000009" }
+  ];
+  const updates = rentalDetailUpdates(rentals, accounts);
+  assert.deepEqual(updates, [
+    { uid: "t1", data: { accountName: "Don't attack me", accountAvatar: "https://avatars.example/a_full.jpg", accountTradeLockUntil: 5000 } },
+    { uid: "t3", data: { accountName: "", accountAvatar: "", accountTradeLockUntil: 0 } }
+  ]);
+  // 寫完之後再算一次就沒有要改的（不會一直寫）
+  const after = rentals.map((rental) => ({ ...rental, ...(updates.find((item) => item.uid === rental.uid)?.data || {}) }));
+  assert.deepEqual(rentalDetailUpdates(after, accounts), []);
 });

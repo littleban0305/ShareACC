@@ -17,7 +17,7 @@ import os from "node:os";
 import { startInventory, fetchInventory } from "./inventory.mjs";
 import { startTradeBot, BOT_CONFIG_PATH, ntfyPush } from "./trade-bot.mjs";
 import { startWatch, createQueue } from "./watch.mjs";
-import { startAccounts } from "./accounts.mjs";
+import { startAccounts, startRentalDetailSync } from "./accounts.mjs";
 import { startLocks } from "./locks.mjs";
 import { steamGate } from "./steam-gate.mjs";
 
@@ -59,6 +59,7 @@ async function main() {
   const steamQueue = createQueue(); // 帳號監控和名冊共用，一個一個讀 Steam，免得被限流
   startWatch({ db, push, queue: steamQueue, log: (...args) => log("[帳號監控]", ...args), onWatchError: restartSoon });
   startAccounts({ db, queue: steamQueue, log: (...args) => log("[租借帳號]", ...args), onWatchError: restartSoon });
+  startRentalDetailSync({ db, log: (...args) => log("[租借帳號]", ...args), onWatchError: restartSoon });
   log("租借帳號名冊自動讀取就緒");
   startLocks({ db, fetchInventory, queue: steamQueue, log: (...args) => log("[鎖定]", ...args), onWatchError: restartSoon });
   log("鎖定物品功能就緒");

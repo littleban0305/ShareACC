@@ -569,6 +569,8 @@
   // 租約已經結束（結束月份過了）或沒指派帳號就清空，Firestore 規則就不會再要求訂單送到租借帳號。
   let syncing = false;
   let syncAgain = false;
+  let warnedRules = false;
+  const failedExtras = new Set();
   async function syncAccountSteamIds() {
     if (!canAdmin()) return;
     if (syncing) {
@@ -591,13 +593,32 @@
         const name = steamId ? String(account.steamName || "").slice(0, 100) : "";
         const avatar = steamId && /^https:\/\//.test(account.avatar || "") ? String(account.avatar).slice(0, 300) : "";
         const lockUntil = steamId ? Math.max(0, Math.round(Number(account.tradeLockUntil) || 0)) : 0;
-        if ((item.accountSteamId || "") === steamId && (item.accountTradeUrl || "") === tradeUrl
-          && (item.accountName || "") === name && (item.accountAvatar || "") === avatar
+        // v2.8.32：分兩次寫。SteamID64、交易連結（租戶能不能用）先寫；名稱、頭像、交易限制另外寫，
+        // 這樣規則還是舊版時（不認得新欄位），也不會連租戶資格一起失敗；失敗會提醒管理員發布規則
+        try {
+          if ((item.accountSteamId || "") !== steamId || (item.accountTradeUrl || "") !== tradeUrl) {
+            await db().collection("rentals").doc(item.uid).update({ accountSteamId: steamId, accountTradeUrl: tradeUrl, updatedAt: Date.now() });
+          }
+        } catch (error) {
+          console.warn("Sync rental account failed:", error);
+          continue;
+        }
+        const extra = { accountName: name, accountAvatar: avatar, accountTradeLockUntil: lockUntil };
+        const signature = `${item.uid}|${JSON.stringify(extra)}`;
+        if ((item.accountName || "") === name && (item.accountAvatar || "") === avatar
           && (Number(item.accountTradeLockUntil) || 0) === lockUntil) continue;
-        await db().collection("rentals").doc(item.uid).update({ accountSteamId: steamId, accountTradeUrl: tradeUrl, accountName: name, accountAvatar: avatar, accountTradeLockUntil: lockUntil, updatedAt: Date.now() });
+        if (failedExtras.has(signature)) continue; // 同樣的內容失敗過就不一直重試（重新整理頁面會再試）
+        try {
+          await db().collection("rentals").doc(item.uid).update({ ...extra, updatedAt: Date.now() });
+        } catch (error) {
+          failedExtras.add(signature);
+          console.warn("Sync rental account details failed:", error);
+          if (!warnedRules) {
+            warnedRules = true;
+            toast(text(error.code === "permission-denied" ? "locks.syncRulesOld" : "locks.syncFailed", { message: error.message }));
+          }
+        }
       }
-    } catch (error) {
-      console.warn("Sync rental account failed:", error);
     } finally {
       syncing = false;
       if (syncAgain) {

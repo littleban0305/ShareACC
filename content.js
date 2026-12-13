@@ -897,6 +897,8 @@ window.ELOSKIN2_TEXT = {
     notifyDeclinedBody: "管理員這次沒有同意你的申請，有問題可以直接問管理員。"
   },
   locks: {
+    syncRulesOld: "租借帳號的名稱、頭像、交易限制沒辦法同步給租戶：請先到 Firebase 發布最新的 firestore.rules，再重新整理網站",
+    syncFailed: "租借帳號的名稱、頭像沒同步成功：{message}",
     badge: "已鎖定",
     confirm: "再按一次確認",
     stateShop: "已鎖定（商店購買）",
@@ -1336,7 +1338,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.31",
+    copyright: "© 2026 ShareACC v2.8.32",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },
