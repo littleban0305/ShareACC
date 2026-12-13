@@ -374,7 +374,9 @@
       element("strong", "order-number", window.eloTenants?.nameOf?.(uid) || `…${uid.slice(-6)}`),
       window.eloMeta.make("span", "order-time", [text("applications.appliedAt", { date: dateLabel(application.appliedAt) }),
         application.plan ? text("applications.pickedPlan", { name: window.eloBills?.planName?.(application.plan) || "" }) : "",
-        application.rulesAgreedAt ? text("modal.rulesAgreedAt", { time: formatTime(application.rulesAgreedAt) }) : ""])
+        application.rulesAgreedAt ? text("modal.rulesAgreedAt", { time: formatTime(application.rulesAgreedAt) }) : "",
+        // v2.8.53：以前租過的人再申請，標出來
+        rentals().some((rental) => rental.uid === uid) ? text("applications.returning") : ""])
     );
     card.append(head);
 
@@ -416,7 +418,8 @@
     const list = $("#application-list");
     // 正在選方案／帳號時不要重畫，免得選到一半被洗掉
     if (list.contains(document.activeElement) && document.activeElement.matches("select")) return;
-    const tenantUids = new Set(rentals().map((rental) => rental.uid));
+    // v2.8.53：租約已經結束的人再申請也要列出來
+    const tenantUids = new Set(rentals().filter((rental) => !window.eloBills?.rentalOver?.(rental)).map((rental) => rental.uid));
     const pending = applications.filter((application) => !tenantUids.has(application.uid))
       .sort((a, b) => (Number(a.appliedAt) || 0) - (Number(b.appliedAt) || 0));
     list.replaceChildren(...pending.map(applicationCard));
@@ -552,7 +555,7 @@
     sync,
     loaded: () => accountsLoaded,
     applicationCount: () => {
-      const tenantUids = new Set(rentals().map((rental) => rental.uid));
+      const tenantUids = new Set(rentals().filter((rental) => !window.eloBills?.rentalOver?.(rental)).map((rental) => rental.uid));
       return applications.filter((application) => !tenantUids.has(application.uid)).length;
     }
   };

@@ -4,6 +4,7 @@
 //   管理員同意（選方案、指派帳號）後就變成租戶，這頁會自動換成規則／帳單／方案。
 // v2.8.3：申請前先在上面的方案卡片選標準或 VIP，選的方案跟申請一起送出（plan），通知管理員；
 //   管理頁「租借申請」會預選這個方案，管理員還是可以改。送出後卡片鎖住，顯示申請的是哪個方案。
+// v2.8.53：租約已經結束的人（方案頁「重新申請租借」）也用這頁再申請一次；還有沒繳清的帳單就不能申請。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
@@ -60,7 +61,23 @@
       button.hidden = true;
       return;
     }
+    // v2.8.53：租約結束後再申請。管理員核准後又變成在租的租戶，就換回方案頁；還有沒繳清的帳單先不能申請
+    const again = window.eloBills?.isTenant?.() === true ? window.eloBills?.reapplyState?.() : "";
+    if (again === null) {
+      info.textContent = "";
+      button.hidden = true;
+      if (!$("#page-apply")?.hidden) {
+        history.replaceState(null, "", "#plan");
+        window.eloApp?.navigateTo?.("plan", false);
+      }
+      return;
+    }
     button.hidden = false;
+    if (!application && again === "unpaid") {
+      info.textContent = text("plan.reapplyUnpaid");
+      button.hidden = true;
+      return;
+    }
     if (application) {
       info.textContent = text("apply.pending", {
         date: dateLabel(application.appliedAt), name: PLANS.includes(application.plan) ? planName(application.plan) : text("apply.button")
@@ -158,5 +175,8 @@
   });
   window.addEventListener("elofirebaseready", () => { if (currentUser) listen(); });
   window.addEventListener("elorentalstatus", render);
+  window.addEventListener("elomyrentalchange", render);
+  window.addEventListener("elomybillschange", render);
+  window.addEventListener("elopagechange", (event) => { if (event.detail?.page === "apply") render(); });
   render();
 })();

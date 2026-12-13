@@ -49,8 +49,10 @@
   function goRental() {
     hideNotice();
     // 租借分頁：不是租戶會自動換到「申請租借」
-    history.pushState(null, "", "#rules");
-    window.eloApp?.navigateTo?.("rules");
+    // v2.8.53：租約結束的人到方案頁，可以重新申請
+    const page = status() === "ended" ? "plan" : "rules";
+    history.pushState(null, "", `#${page}`);
+    window.eloApp?.navigateTo?.(page);
   }
 
   // 畫面下方的小提示（有「去租借」按鈕），不是彈出視窗
@@ -79,7 +81,7 @@
     if (current === "ok") return true;
     noticeText.textContent = text(messageKey(current));
     noticeButton.textContent = text("tenantGate.go");
-    noticeButton.hidden = ["loading", "setup", "ended"].includes(current);
+    noticeButton.hidden = ["loading", "setup"].includes(current);
     notice.dataset.kind = "";
     notice.hidden = false;
     window.clearTimeout(noticeTimer);
@@ -111,7 +113,7 @@
       const message = element.querySelector("[data-tenant-gate-text]");
       if (message) message.textContent = text(messageKey(current));
       const button = element.querySelector("[data-tenant-gate-go]");
-      if (button) button.hidden = ["loading", "setup", "ended"].includes(current);
+      if (button) button.hidden = ["loading", "setup"].includes(current);
     });
     if (ok && notice.dataset.kind !== "lock") hideNotice();
     // 交易限制的一行提示（商店上方），時間到自動消失

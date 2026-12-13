@@ -558,7 +558,8 @@ function navigateTo(page, shouldScroll = true) {
   const rentalPages = ["rules", "bills", "plan"];
   const tenant = window.eloBills?.isTenant?.();
   if (rentalPages.includes(destination) && tenant !== true) destination = "apply";
-  else if (destination === "apply" && tenant === true) destination = "rules";
+  // v2.8.53：租約已經結束的人可以打開申請頁再申請一次
+  else if (destination === "apply" && tenant === true && !window.eloBills?.reapplyState?.()) destination = "rules";
   document.querySelectorAll("[data-page-view]").forEach((view) => {
     const active = view.dataset.pageView === destination;
     view.hidden = !active;

@@ -159,6 +159,18 @@
     return end && end < current ? end : current;
   }
 
+  // v2.8.53：租約已經結束（最後一個月過了），可以自己再申請租借
+  function rentalOver(rental, today = todayYmd()) {
+    const end = endOf(rental);
+    return Boolean(rental) && MONTH_PATTERN.test(end) && end < monthOf(today);
+  }
+
+  // 自己能不能再申請：null＝不是租約結束的人（還在租或沒租過）；"unpaid"＝還有沒繳清的帳單（含違約金）；"ok"＝可以
+  function reapplyState() {
+    if (!currentUser || !myRentalLoaded || !rentalOver(myRental)) return null;
+    return billsFor(myRental, myBills).some((bill) => bill.status !== "paid") ? "unpaid" : "ok";
+  }
+
   // ---------- v2.8.45：最少 6 個付費月、違約金 ----------
 
   // 已經付了幾個月（這次租約的繳費紀錄）
@@ -336,14 +348,21 @@
     if (nextPlan !== plan) sub.push(text("plan.switching", { month: monthLabel(next), name: planName(nextPlan) }));
     // v2.8.50：每一段自己不換行，放不下時整段換到下一行（例如「已付 1 / 6 個月」不會被拆開）
     window.eloMeta.fill($("#plan-sub"), sub);
-    const ended = MONTH_PATTERN.test(myRental.endMonth || "");
+    // v2.8.53：核准不續租的月份過了（管理員還沒打開網站正式結束）也算結束
+    const ended = MONTH_PATTERN.test(myRental.endMonth || "") || rentalOver(myRental);
     // v2.8.51：已經核准不續租的，下個月就沒有租約了，不給換方案
     renderPlanChange(plan, nextPlan, ended || MONTH_PATTERN.test(myRental.leaveMonth || ""));
     const button = $("#plan-cancel");
     if (button.classList.contains("is-confirming")) return;
     if (ended) {
-      $("#plan-cancel-text").textContent = text("plan.ended", { month: monthLabel(myRental.endMonth) });
-      button.hidden = true;
+      // v2.8.53：租約結束後可以再申請；還有沒繳清的帳單就先請他繳清
+      const again = reapplyState();
+      const lines = [text("plan.ended", { month: monthLabel(endOf(myRental)) })];
+      if (again === "unpaid") lines.push(text("plan.reapplyUnpaid"));
+      $("#plan-cancel-text").textContent = lines.join(" ");
+      button.hidden = again !== "ok";
+      button.textContent = text("plan.reapply");
+      button.dataset.action = "reapply";
       return;
     }
     // v2.8.45：管理員已經核准「下個月不續租」
@@ -552,6 +571,11 @@
     const button = $("#plan-cancel");
     if (!currentUser || !db() || !myRental) return;
     const action = button.dataset.action;
+    if (action === "reapply") {
+      history.pushState(null, "", "#apply");
+      window.eloApp?.navigateTo?.("apply");
+      return;
+    }
     const early = penaltyFor(myRental).amount > 0;
     const reset = text(action === "withdraw" ? "plan.withdraw" : early ? "plan.cancelEarly" : "plan.cancel");
     if (action === "cancel" && !armConfirm(button, reset)) return;
@@ -682,7 +706,11 @@
   // 新增租戶（「新增租戶」表單和同意租借申請都走這裡）：開始月＝這個月、第一期帳單＝下個月
   async function createRental(uid, plan, accountId) {
     if (!canAdmin()) throw new Error(text("bills.saveError", { message: "" }));
-    if (adminRentals.some((rental) => rental.uid === uid)) throw new Error(text("tenants.errorExists"));
+    // v2.8.53：租約已經結束的人可以再租，算新的一次租借（蓋掉舊的租約，從這個月重新算，已付月數也重算）
+    if (adminRentals.some((rental) => rental.uid === uid && !rentalOver(rental))) throw new Error(text("tenants.errorExists"));
+    const previous = adminRentals.find((rental) => rental.uid === uid);
+    // 舊租約還有沒繳清的帳單（含違約金）先不能再租，不然新租約會蓋掉舊的欠款
+    if (previous && billsFor(previous, adminBills).some((bill) => bill.status !== "paid")) throw new Error(text("tenants.errorUnpaid"));
     if (!PLANS.includes(plan)) throw new Error(text("tenants.errorPlan"));
     if (!window.eloAccounts?.isFree?.(accountId, uid)) throw new Error(text("tenants.errorAccountTaken"));
     const current = monthOf(todayYmd());
@@ -1268,6 +1296,7 @@
       snapshot.forEach((document) => next.push({ id: document.id, ...document.data() }));
       myBills = next;
       renderMine();
+      window.dispatchEvent(new Event("elomybillschange"));
     }, (error) => console.warn("Bills unavailable:", error)));
     listeners.push(db().collection("cancelRequests").doc(uid).onSnapshot((snapshot) => {
       myCancel = snapshot.exists ? snapshot.data() : null;
@@ -1406,6 +1435,8 @@
     planOption,
     isTenant,
     rentalAccount,
+    rentalOver: (rental) => rentalOver(rental),
+    reapplyState,
     // v2.8.41 刪除自己的帳號前檢查："loading" 還在讀、"blocked" 還在租或有沒繳的帳單、"" 可以刪
     selfDeleteCheck() {
       if (!myRentalLoaded) return "loading";

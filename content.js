@@ -893,11 +893,13 @@ window.ELOSKIN2_TEXT = {
     errorAccount: "請指派一個租借帳號。",
     errorAccountTaken: "這個帳號已經有人在租了，請換一個。",
     errorExists: "這個人已經是租戶了。",
+    errorUnpaid: "他上一次租約還有沒繳清的帳單，先收款再同意。",
     cancel: "取消"
   },
   applications: {
     title: "租借申請",
     appliedAt: "{date} 申請",
+    returning: "以前租過，這次算新的租約",
     pickedPlan: "選了{name}",
     approve: "同意並指派",
     decline: "拒絕",
@@ -995,7 +997,7 @@ window.ELOSKIN2_TEXT = {
   tenantGate: {
     message: "開始租借帳號後才能使用",
     setup: "管理員還在設定你租的帳號，設定好就能使用",
-    ended: "租約已經結束，不能再使用",
+    ended: "租約已經結束，要再用請重新申請租借",
     loading: "讀取中，請稍等再試一次",
     go: "去租借",
     tradeLocked: "這個帳號 {time} 後才能交易"
@@ -1153,6 +1155,8 @@ window.ELOSKIN2_TEXT = {
     withdraw: "撤回申請",
     requested: "{date} 已申請下個月不續租，等管理員確認。",
     ended: "租到 {month}。",
+    reapply: "重新申請租借",
+    reapplyUnpaid: "請先繳清帳單，才能再申請租借。",
     cancelSent: "已申請下個月不續租",
     withdrawn: "已撤回申請",
     cancelError: "沒有成功：{message}",
@@ -1407,7 +1411,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.52",
+    copyright: "© 2026 ShareACC v2.8.53",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

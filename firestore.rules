@@ -46,6 +46,12 @@ service cloud.firestore {
       return string(t.year()) + "-" + (t.month() < 10 ? "0" : "") + string(t.month());
     }
 
+    // v2.8.53：租約已經結束（結束月份或核准不續租的月份已經過了）
+    function rentalIsOver(rental) {
+      return (rental.get("endMonth", "") != "" && rental.get("endMonth", "") < monthNow())
+        || (rental.get("leaveMonth", "") != "" && rental.get("leaveMonth", "") < monthNow());
+    }
+
     // v2.8.51：租約的最後一個月（endMonth，或核准不續租的 leaveMonth）過了就算結束，管理員還沒打開網站清掉帳號也一樣
     function rentalNotOver(rental) {
       return (rental.get("endMonth", "") == "" || rental.get("endMonth", "") >= monthNow())
@@ -622,7 +628,9 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
       allow create: if request.auth != null && request.auth.uid == userId
         && userAllowed()
-        && !exists(/databases/$(database)/documents/rentals/$(userId))
+        // v2.8.53：沒租過，或上一次租約已經結束（最後一個月過了）才能申請
+        && (!exists(/databases/$(database)/documents/rentals/$(userId))
+          || rentalIsOver(get(/databases/$(database)/documents/rentals/$(userId)).data))
         && request.resource.data.keys().hasOnly(["uid", "appliedAt", "plan", "rulesAgreedAt"])
         && request.resource.data.keys().hasAll(["uid", "appliedAt", "rulesAgreedAt"])
         && request.resource.data.uid == userId

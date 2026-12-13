@@ -173,6 +173,20 @@ await check("最後一個月當月還能下單", true, () => setDoc(doc(alice(),
 await endedSeed({ endMonth: "2099-12" });
 await check("租約還沒到最後一個月可以下單", true, () => setDoc(doc(alice(), "orders/e3"), order()));
 
+// ----- v2.8.53 租約結束後可以再申請 -----
+const applyAlice = () => setDoc(doc(alice(), "rentalApplications/alice"), { uid: "alice", appliedAt: now, rulesAgreedAt: now, plan: "standard" });
+await endedSeed({ endMonth: "2020-01" });
+await check("租約結束後可以再申請", true, applyAlice);
+await endedSeed({ leaveMonth: "2020-01" });
+await check("不續租的月份過了可以再申請", true, applyAlice);
+await endedSeed({ endMonth: thisMonth });
+await check("最後一個月還沒過不能再申請", false, applyAlice);
+await endedSeed({ endMonth: "" });
+await check("還在租不能申請", false, applyAlice);
+await endedSeed({ endMonth: "2020-01" });
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), "disabledUsers/alice"), { reason: "x", disabledAt: now }); });
+await check("租約結束但被撤銷不能再申請", false, applyAlice);
+
 // ----- v2.8 鎖定物品 -----
 const lockSeed = async (db) => {
   await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100, endMonth: "", accountId: "acc1", accountSteamId: "76561198591653291" });
