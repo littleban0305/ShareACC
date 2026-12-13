@@ -248,3 +248,6 @@
 }
 .bill-waive input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
 .bill-waive-reason { min-height: 34px; padding: 4px 8px; font-size: 13px; }
+
+/* v2.8.50 方案頁「月租 · 開始 · 已付 N / 6 個月」每段不拆開 */
+.plan-sub-part { white-space: nowrap; }

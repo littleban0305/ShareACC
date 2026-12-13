@@ -1405,7 +1405,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.49",
+    copyright: "© 2026 ShareACC v2.8.50",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

@@ -334,7 +334,13 @@
     $("#plan-name").textContent = planName(plan);
     const sub = [text("plan.monthly", { rent: rentFor(myRental, current) }), text("plan.since", { month: monthLabel(myRental.startMonth) }), progressText(myRental, myBills)];
     if (nextPlan !== plan) sub.push(text("plan.switching", { month: monthLabel(next), name: planName(nextPlan) }));
-    $("#plan-sub").textContent = sub.join(" · ");
+    // v2.8.50：每一段自己不換行，放不下時整段換到下一行（例如「已付 1 / 6 個月」不會被拆開）
+    $("#plan-sub").replaceChildren(...sub.flatMap((part, index) => {
+      const span = document.createElement("span");
+      span.className = "plan-sub-part";
+      span.textContent = part;
+      return index ? [" · ", span] : [span];
+    }));
     const ended = MONTH_PATTERN.test(myRental.endMonth || "");
     renderPlanChange(plan, nextPlan, ended);
     const button = $("#plan-cancel");

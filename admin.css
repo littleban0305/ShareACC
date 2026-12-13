@@ -1079,3 +1079,35 @@ body.admin-modal-open .toast { z-index: 70; }
   font-size: 13px;
 }
 .admin-stack-note[hidden] { display: none; }
+
+/* v2.8.50 租戶卡片的標籤：字不換行、一樣高；放不下時整顆換到下一行，點數也是同樣的標籤 */
+.tenant-card-info:not(#_) {
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+}
+.tenant-card-info > :is(.order-status, .tenant-card-points):not(#_) {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 24px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  border-radius: 999px !important;
+}
+.tenant-card-info > .order-status:empty:not(#_) { display: none !important; }
+.tenant-card-info > .tenant-card-points:not(#_) {
+  margin-left: auto !important;
+  color: #50dbc5 !important;
+  background: rgba(80, 219, 197, .12) !important;
+}
+/* 名字太長時用「…」，不要把右邊的數字擠出卡片 */
+.tenant-card-head .tenant-person:not(#_) { flex: 1 1 auto !important; min-width: 0 !important; }
+.tenant-card-head .tenant-person strong:not(#_) { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+.tenant-card-head > .tenant-card-badge:not(#_) { flex: 0 0 auto !important; }
+.tenant-card:not(#_) { grid-template-columns: minmax(0, 1fr) !important; min-width: 0 !important; }
+.tenant-grid:not(#_) { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)) !important; }
