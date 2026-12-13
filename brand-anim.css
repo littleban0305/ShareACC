@@ -1,4 +1,4 @@
-/* ShareACC v2.8.24 上方導覽列 logo 動畫（只有上方，頁尾不變）
+/* ShareACC v2.8.26 上方導覽列 logo 動畫（S 和 hare 同色綠、ACC 白色）（只有上方，頁尾不變）
    S 停 3 秒 → 原地轉一圈（360 度）→ 「hareACC」從 S 後面往右滑出來，跟 S 黏成「ShareACC」→ 停 4 秒 → 滑回去 → S 再轉一圈 → 重來。
    一輪 10 秒。S 用去掉深色底的 logo-s.png，大小跟文字一樣比例，底部對齊文字基線（brand-anim.js 量）。
    文字疊在 S 右邊（不推動右邊的點數、通知等按鈕），空間不夠時 brand-anim.js 會把字縮小，太擠就只轉 S。 */
@@ -44,7 +44,7 @@
 
 .header-brand .brand-slide-text {
   display: block;
-  color: #e8eef1;
+  color: #54e2ce; /* 跟 S 圖片同一個綠 */
   font-size: calc(var(--brand-font) * var(--brand-slide-scale)) !important;
   font-weight: 700;
   letter-spacing: .04em;
@@ -57,7 +57,7 @@
 
 .header-brand .brand-slide-text > span { font-size: inherit !important; }
 .header-brand .brand-baseline { display: inline-block; width: 0; height: 0; }
-.header-brand .brand-number { color: var(--green, #50dbc5); }
+.site-header .header-brand .brand-slide-text .brand-number { color: #e8eef1 !important; }
 
 /* 0–30% 停；30–38% 轉；38–44% 滑出；44–84% 停；84–90% 滑回；90–98% 轉；98–100% 停 */
 @keyframes brand-spin {
