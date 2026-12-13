@@ -94,6 +94,10 @@
     return text("bills.monthLabel", { year, month: mon });
   }
 
+  function agreedTime(ms) {
+    return new Date(Number(ms)).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
   function dateLabel(ymd) {
     const [, mon, day] = ymd.split("-").map(Number);
     return `${mon}/${day}`;
@@ -510,16 +514,20 @@
     if (!button || button.disabled) return;
     if (!currentUser || !db() || !myRental) return;
     const action = button.dataset.action;
-    const reset = button.textContent;
-    if (action !== "withdraw" && !armConfirm(button, reset)) return;
-    button.classList.remove("is-confirming");
+    // v2.8.45：換方案前先看規則，選「同意」才繼續（取代原本的「再按一次確認」）
+    let rulesAgreedAt = null;
+    if (action !== "withdraw") {
+      if (!PLANS.includes(action)) return;
+      rulesAgreedAt = await window.eloModal?.rulesAgree?.();
+      if (!rulesAgreedAt) return;
+    }
     button.disabled = true;
     const status = $("#plan-change-status");
     status.textContent = "";
     try {
       const reference = db().collection("planRequests").doc(currentUser.uid);
       if (action === "withdraw") await reference.delete();
-      else if (PLANS.includes(action)) await reference.set({ uid: currentUser.uid, plan: action, requestedAt: Date.now() });
+      else await reference.set({ uid: currentUser.uid, plan: action, requestedAt: Date.now(), rulesAgreedAt });
       toast(text(action === "withdraw" ? "plan.withdrawn" : "plan.changeSent"));
     } catch (error) {
       status.dataset.kind = "error";
@@ -737,7 +745,8 @@
     info.push(account ? text("bills.infoAccount", { account }) : text("bills.infoNoAccount"));
     if (nextPlan !== plan && !ended) info.push(text("plan.switching", { month: monthLabel(addMonths(current, 1)), name: planName(nextPlan) }));
     const planRequest = adminPlanRequests.get(rental.uid);
-    if (planRequest && !ended) info.push(text("plan.adminChangeRequested", { date: dateLabel(todayYmd(Number(planRequest.requestedAt) || Date.now())), name: planName(planRequest.plan) }));
+    if (planRequest && !ended) info.push([text("plan.adminChangeRequested", { date: dateLabel(todayYmd(Number(planRequest.requestedAt) || Date.now())), name: planName(planRequest.plan) }),
+      Number(planRequest.rulesAgreedAt) ? text("modal.rulesAgreedAt", { time: agreedTime(planRequest.rulesAgreedAt) }) : ""].filter(Boolean).join(" · "));
     if (current === rental.startMonth) info.push(text("bills.infoTrial"));
     if (ended) info.push(text("bills.infoEnded", { month: monthLabel(rental.endMonth) }));
     const leaving = !ended && MONTH_PATTERN.test(rental.leaveMonth || "");

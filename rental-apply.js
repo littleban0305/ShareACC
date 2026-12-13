@@ -101,13 +101,20 @@
     if (!currentUser || !db()) return;
     const status = $("#apply-status");
     status.textContent = "";
+    // v2.8.45：送出前先看規則，選「同意」才繼續
+    let rulesAgreedAt = null;
+    if (action === "apply") {
+      if (!PLANS.includes(picked)) return;
+      rulesAgreedAt = await window.eloModal?.rulesAgree?.();
+      if (!rulesAgreedAt) return;
+    }
     button.disabled = true;
     try {
       const reference = db().collection("rentalApplications").doc(currentUser.uid);
       if (action === "apply") {
         if (!PLANS.includes(picked)) return;
         const plan = picked;
-        await reference.set({ uid: currentUser.uid, appliedAt: Date.now(), plan });
+        await reference.set({ uid: currentUser.uid, appliedAt: Date.now(), plan, rulesAgreedAt });
         const name = window.eloUserProfile?.displayName || currentUser.displayName || "";
         await window.eloOrders?.notify?.("admin", text("apply.notifyAdminTitle"), text("apply.notifyAdminBody", { name, plan: planName(plan) }), "#admin", `${currentUser.uid}_application`)
           .catch((error) => console.warn("Application notice failed:", error));

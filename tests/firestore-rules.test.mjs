@@ -109,9 +109,9 @@ await check("自己核准儲值不行", false, () => updateDoc(doc(alice(), "top
 await check("儲值單直接填入帳點數不行", false, () => setDoc(doc(alice(), "topups/t2"), { uid: "alice", userName: "A", message: "hi", requestedAmount: 100, attachmentCount: 0, status: "approved", creditedAmount: 100, adminNote: "", createdAt: now, updatedAt: now }));
 // ----- 申請 -----
 await check("租戶不能直接改方案文件", false, () => setDoc(doc(alice(), "rentals/alice"), { uid: "alice", name: "A", startMonth: "2026-11", firstBillMonth: "2026-12", endMonth: "", rent: 100, planHistory: [{ plan: "vip" }], sentNotices: [], createdAt: now, updatedAt: now }));
-await check("申請 VIP 可以", true, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now }));
-await check("改別人的方案申請不行", false, () => setDoc(doc(bob(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now }));
-await check("申請租借可以", true, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now }));
+await check("申請 VIP 可以", true, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now, rulesAgreedAt: now }));
+await check("改別人的方案申請不行", false, () => setDoc(doc(bob(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now, rulesAgreedAt: now }));
+await check("申請租借可以", true, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, rulesAgreedAt: now }));
 // ----- 管理員資料 -----
 await check("不能改暫停營運", false, () => setDoc(doc(alice(), "siteSettings/site"), { maintenance: false, maintenanceMessage: "", announcement: "", updatedAt: now }));
 await check("不能改網站文字", false, () => setDoc(doc(alice(), "siteSettings/texts"), { overrides: {}, updatedAt: now }));
@@ -143,7 +143,7 @@ await check("有網站設定時 10 項商品下單可以", true, () => setDoc(do
 await seed(async (db) => { await setDoc(doc(db, "disabledUsers/alice"), { reason: "x", disabledAt: now }); });
 await check("被撤銷不能下單", false, () => setDoc(doc(alice(), "orders/d1"), order()));
 await check("被撤銷不能自己解除", false, () => deleteDoc(doc(alice(), "disabledUsers/alice")));
-await check("被撤銷不能申請 VIP", false, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now }));
+await check("被撤銷不能申請 VIP", false, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "vip", requestedAt: now, rulesAgreedAt: now }));
 await check("被撤銷不能重試賣回", false, () => updateDoc(doc(alice(), "sellBacks/aliceDone_0_0"), { status: "pending", updatedAt: now }));
 await check("被撤銷不能上傳儲值截圖", false, () => setDoc(doc(alice(), "topups/aliceTop/attachments/0"), { dataUrl: "data:image/png;base64,AAAA", name: "a.png", createdAt: now }));
 await check("被撤銷不能申請儲值", false, () => setDoc(doc(alice(), "topups/t3"), { uid: "alice", userName: "A", message: "hi", requestedAmount: 100, attachmentCount: 0, status: "pending", creditedAmount: 0, adminNote: "", createdAt: now, updatedAt: now }));
@@ -235,14 +235,23 @@ await check("租戶不能讀全部登記", false, () => getDocs(collection(alice
 await check("管理員可以改申請成等確認", true, () => updateDoc(doc(admin(), "lockRequests/alice_800"), { status: "needsAdmin", updatedAt: now }));
 await check("管理員改申請也不能改名稱", false, () => updateDoc(doc(admin(), "lockRequests/alice_800"), { name: "fake", updatedAt: now }));
 await seed();
-await check("申請租借可以選 VIP", true, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "vip" }));
-await check("申請租借不能亂填方案", false, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "free" }));
-await check("申請租借不能自己帶月租", false, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "vip", rent: 0 }));
-await check("已經是租戶不能再申請", false, () => setDoc(doc(alice(), "rentalApplications/alice"), { uid: "alice", appliedAt: now, plan: "vip" }));
-await check("不能替別人申請租借", false, () => setDoc(doc(alice(), "rentalApplications/bob"), { uid: "bob", appliedAt: now }));
+await check("申請租借可以選 VIP", true, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, rulesAgreedAt: now, plan: "vip" }));
+await check("申請租借不能亂填方案", false, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, rulesAgreedAt: now, plan: "free" }));
+await check("申請租借不能自己帶月租", false, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, rulesAgreedAt: now, plan: "vip", rent: 0 }));
+await check("已經是租戶不能再申請", false, () => setDoc(doc(alice(), "rentalApplications/alice"), { uid: "alice", appliedAt: now, rulesAgreedAt: now, plan: "vip" }));
+await check("不能替別人申請租借", false, () => setDoc(doc(alice(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, rulesAgreedAt: now }));
 await check("看不到別人的租借申請", false, () => getDoc(doc(alice(), "rentalApplications/bob")));
 await check("不能自己核准方案（改租約）", false, () => updateDoc(doc(alice(), "rentals/alice"), { rent: 200, planHistory: [], updatedAt: now }));
-await check("不能改別人的換方案申請", false, () => setDoc(doc(bob(), "planRequests/alice"), { uid: "alice", plan: "standard", requestedAt: now }));
+await check("不能改別人的換方案申請", false, () => setDoc(doc(bob(), "planRequests/alice"), { uid: "alice", plan: "standard", requestedAt: now, rulesAgreedAt: now }));
+// v2.8.45 申請前要同意規則
+await deleteDoc(doc(bob(), "rentalApplications/bob")).catch(() => {});
+await check("申請租借沒同意規則不行", false, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "vip" }));
+await check("申請租借同意時間不能是文字", false, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "vip", rulesAgreedAt: "now" }));
+await check("申請租借有同意規則可以", true, () => setDoc(doc(bob(), "rentalApplications/bob"), { uid: "bob", appliedAt: now, plan: "vip", rulesAgreedAt: now }));
+await deleteDoc(doc(alice(), "planRequests/alice")).catch(() => {});
+await check("換方案沒同意規則不行", false, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "standard", requestedAt: now }));
+await check("換方案同意時間不能是文字", false, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "standard", requestedAt: now, rulesAgreedAt: "now" }));
+await check("換方案有同意規則可以", true, () => setDoc(doc(alice(), "planRequests/alice"), { uid: "alice", plan: "standard", requestedAt: now, rulesAgreedAt: now }));
 await seed(async (db) => {
   await setDoc(doc(db, "rentals/alice"), { uid: "alice", name: "A", rent: 100, endMonth: "", accountId: "acc1", accountSteamId: "76561198591653291" });
   await setDoc(doc(db, "disabledUsers/alice"), { reason: "x", disabledAt: now });

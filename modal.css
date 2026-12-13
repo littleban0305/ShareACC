@@ -467,3 +467,65 @@ body.ui-modal-open .toast { z-index: 85 !important; }
   #cart-items .cart-row-visual:not(#_) { width: 56px !important; height: 56px !important; align-self: start; }
   #cart-items .cart-row-price:not(#_) { align-self: center; }
 }
+
+/* ---------- v2.8.45 申請前的規則視窗 ---------- */
+.rules-agree-article:not(#_) { margin: 0 0 16px !important; }
+.rules-agree-article h3:not(#_) { margin: 0 0 6px !important; color: #eef3f4 !important; font-size: 15px !important; font-weight: 700 !important; line-height: 1.5 !important; }
+.rules-agree-article :is(ol, p):not(#_) { margin: 0 !important; color: #c6d0d4 !important; font-size: 14px !important; line-height: 1.7 !important; }
+.rules-agree-article ol:not(#_) { padding-left: 22px !important; }
+.rules-agree-article li:not(#_) { margin: 0 0 4px !important; font-size: 14px !important; }
+.rules-agree-choice:not(#_) {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 10px !important;
+  margin: 20px 0 12px !important;
+  padding: 16px 0 0 !important;
+  border: 0 !important;
+  border-top: 1px solid #22313a !important;
+  min-width: 0 !important;
+}
+.rules-agree-choice legend:not(#_) {
+  grid-column: 1 / -1;
+  float: left;
+  width: 100%;
+  margin: 0 0 10px !important;
+  padding: 0 !important;
+  color: #9fb0b6 !important;
+  font-size: 14px !important;
+}
+.rules-agree-option:not(#_) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  color: #c6d0d4 !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  background: #151f27 !important;
+  border: 1px solid #2a3a43 !important;
+  border-radius: 10px !important;
+  cursor: pointer;
+}
+.rules-agree-option span:not(#_) { font-size: 15px !important; }
+.rules-agree-option input:not(#_) { width: 18px !important; height: 18px !important; margin: 0 !important; accent-color: #50dbc5; }
+.rules-agree-option:has(input:checked):not(#_) { color: #eef3f4 !important; border-color: #50dbc5 !important; background: rgba(80, 219, 197, .1) !important; }
+.rules-agree-continue:not(#_) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  margin: 0 0 4px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  border-radius: 10px !important;
+}
+.rules-agree-continue:disabled:not(#_) {
+  color: #7d8c92 !important;
+  background: #26333a !important;
+  border-color: #26333a !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}

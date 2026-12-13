@@ -1375,7 +1375,13 @@ window.ELOSKIN2_TEXT = {
     confirmTitle: "確認",
     ok: "確定",
     cancel: "取消",
-    close: "關閉"
+    close: "關閉",
+    rulesTitle: "租借規則",
+    rulesHint: "看完規則，選「同意」才能繼續",
+    rulesDisagree: "不同意",
+    rulesAgree: "同意",
+    rulesContinue: "繼續",
+    rulesAgreedAt: "同意規則 {time}"
   },
   cart: {
     title: "購物車",
@@ -1399,7 +1405,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.45",
+    copyright: "© 2026 ShareACC v2.8.46",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },

@@ -8,6 +8,7 @@
   const ADD_ICON = "assets/icon_new/add_circle_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png";
   const MINUS_ICON = "assets/icon_new/minus_circle_256dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png";
   let listening = false;
+  let currentArticles = Array.isArray(defaults) ? defaults : [];
 
   function icon(className, src) {
     const img = document.createElement("img");
@@ -25,6 +26,7 @@
   }
 
   function render(articles) {
+    currentArticles = articles;
     // 重畫時保留使用者展開的條文
     const opened = new Set([...list.querySelectorAll(".rules-item.is-open .rules-trigger span:first-child")].map((node) => node.textContent));
     const firstRender = list.childElementCount === 0;
@@ -103,5 +105,6 @@
     answer.inert = !expanded;
   });
 
-  window.eloRules = { validArticles };
+  // v2.8.45：申請前的規則視窗用目前這份條文（跟規則頁一樣）
+  window.eloRules = { validArticles, current: () => currentArticles };
 })();

@@ -372,9 +372,9 @@
     head.append(
       window.eloTenants?.avatar?.(uid) || element("span", ""),
       element("strong", "order-number", window.eloTenants?.nameOf?.(uid) || `…${uid.slice(-6)}`),
-      element("span", "order-time", text(application.plan ? "applications.appliedAtPlan" : "applications.appliedAt", {
+      element("span", "order-time", [text(application.plan ? "applications.appliedAtPlan" : "applications.appliedAt", {
         date: dateLabel(application.appliedAt), name: window.eloBills?.planName?.(application.plan) || ""
-      }))
+      }), application.rulesAgreedAt ? text("modal.rulesAgreedAt", { time: formatTime(application.rulesAgreedAt) }) : ""].filter(Boolean).join(" · "))
     );
     card.append(head);
 
@@ -502,7 +502,7 @@
     }, (error) => console.warn("Rental accounts unavailable:", error)));
     listeners.push(db().collection("rentalApplications").onSnapshot((snapshot) => {
       const next = [];
-      snapshot.forEach((document) => next.push({ uid: document.id, appliedAt: Number(document.data().appliedAt) || 0, plan: ["standard", "vip"].includes(document.data().plan) ? document.data().plan : "" }));
+      snapshot.forEach((document) => next.push({ uid: document.id, appliedAt: Number(document.data().appliedAt) || 0, plan: ["standard", "vip"].includes(document.data().plan) ? document.data().plan : "", rulesAgreedAt: Number(document.data().rulesAgreedAt) || 0 }));
       applications = next;
       changed();
     }, (error) => console.warn("Rental applications unavailable:", error)));

@@ -137,6 +137,77 @@
   document.getElementById("confirm-modal-cancel")?.addEventListener("click", () => finishConfirm(false));
   document.getElementById("confirm-modal-close")?.addEventListener("click", () => finishConfirm(false));
 
-  window.eloModal = { confirm: confirmDialog };
+  // v2.8.45 申請前的規則視窗：列出目前的規則，最下面「不同意／同意」，預設不同意、「繼續」是灰的
+  // 選「同意」才能按繼續；回傳同意的時間（毫秒），關掉或沒同意就回傳 null
+  let rulesResolve = null;
+  function finishRules(result) {
+    const modal = document.getElementById("rules-agree-modal");
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    const resolve = rulesResolve;
+    rulesResolve = null;
+    resolve?.(result);
+  }
+
+  function fillRules() {
+    const box = document.getElementById("rules-agree-list");
+    const articles = window.eloRules?.current?.() || window.ELOSKIN2_TEXT?.rules?.articles || [];
+    box.replaceChildren();
+    articles.forEach((article) => {
+      const section = document.createElement("section");
+      section.className = "rules-agree-article";
+      const title = document.createElement("h3");
+      title.textContent = article.title;
+      section.append(title);
+      if (Array.isArray(article.items)) {
+        const ol = document.createElement("ol");
+        article.items.forEach((line) => {
+          const li = document.createElement("li");
+          li.textContent = line;
+          ol.append(li);
+        });
+        section.append(ol);
+      } else if (article.text) {
+        const p = document.createElement("p");
+        p.textContent = article.text;
+        section.append(p);
+      }
+      box.append(section);
+    });
+  }
+
+  function syncRulesButton() {
+    const yes = document.getElementById("rules-agree-yes");
+    const button = document.getElementById("rules-agree-continue");
+    if (button) button.disabled = !yes?.checked;
+  }
+
+  function rulesAgree() {
+    const modal = document.getElementById("rules-agree-modal");
+    if (!modal) return Promise.resolve(null);
+    if (rulesResolve) finishRules(null);
+    fillRules();
+    document.getElementById("rules-agree-no").checked = true;
+    document.getElementById("rules-agree-yes").checked = false;
+    syncRulesButton();
+    const returnFocus = document.activeElement;
+    modal.hidden = false;
+    window.setTimeout(() => document.getElementById("rules-agree-close")?.focus({ preventScroll: true }), 30);
+    return new Promise((resolve) => {
+      rulesResolve = (result) => {
+        if (returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
+        resolve(result);
+      };
+    });
+  }
+
+  document.getElementById("rules-agree-modal")?.addEventListener("change", syncRulesButton);
+  document.getElementById("rules-agree-continue")?.addEventListener("click", () => {
+    if (!document.getElementById("rules-agree-yes")?.checked) return;
+    finishRules(Date.now());
+  });
+  document.getElementById("rules-agree-close")?.addEventListener("click", () => finishRules(null));
+
+  window.eloModal = { confirm: confirmDialog, rulesAgree };
   syncBodyLock();
 })();

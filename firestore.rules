@@ -604,10 +604,11 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == userId
         && userAllowed()
         && !exists(/databases/$(database)/documents/rentals/$(userId))
-        && request.resource.data.keys().hasOnly(["uid", "appliedAt", "plan"])
-        && request.resource.data.keys().hasAll(["uid", "appliedAt"])
+        && request.resource.data.keys().hasOnly(["uid", "appliedAt", "plan", "rulesAgreedAt"])
+        && request.resource.data.keys().hasAll(["uid", "appliedAt", "rulesAgreedAt"])
         && request.resource.data.uid == userId
         && request.resource.data.appliedAt is int
+        && request.resource.data.rulesAgreedAt is int
         && (!("plan" in request.resource.data) || request.resource.data.plan in ["standard", "vip"]);
       allow update: if false;
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
@@ -707,11 +708,12 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == userId
         && userAllowed()
         && exists(/databases/$(database)/documents/rentals/$(userId))
-        && request.resource.data.keys().hasOnly(["uid", "plan", "requestedAt"])
-        && request.resource.data.keys().hasAll(["uid", "plan", "requestedAt"])
+        && request.resource.data.keys().hasOnly(["uid", "plan", "requestedAt", "rulesAgreedAt"])
+        && request.resource.data.keys().hasAll(["uid", "plan", "requestedAt", "rulesAgreedAt"])
         && request.resource.data.uid == userId
         && request.resource.data.plan in ["standard", "vip"]
-        && request.resource.data.requestedAt is int;
+        && request.resource.data.requestedAt is int
+        && request.resource.data.rulesAgreedAt is int;
       allow update: if false;
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
     }

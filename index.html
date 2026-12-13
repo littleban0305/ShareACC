@@ -22,10 +22,10 @@
     <link rel="stylesheet" href="ui.css?v=19">
     <link rel="stylesheet" href="site.css?v=3">
     <link rel="stylesheet" href="plans.css?v=3">
-    <link rel="stylesheet" href="modal.css?v=3">
+    <link rel="stylesheet" href="modal.css?v=4">
     <link rel="stylesheet" href="brand-anim.css?v=3">
-    <script src="content.js?v=132" defer></script>
-    <script src="modal.js?v=1" defer></script>
+    <script src="content.js?v=133" defer></script>
+    <script src="modal.js?v=2" defer></script>
     <script src="item-details.js?v=4" defer></script>
     <script src="firebase-config.js?v=1" defer></script>
     <script src="steam-config.js?v=6" defer></script>
@@ -37,15 +37,15 @@
     <script src="orders.js?v=25" defer></script>
     <script src="sellback.js?v=6" defer></script>
     <script src="wallet.js?v=7" defer></script>
-    <script src="bills.js?v=19" defer></script>
-    <script src="rules.js?v=3" defer></script>
+    <script src="bills.js?v=20" defer></script>
+    <script src="rules.js?v=4" defer></script>
     <script src="watch.js?v=6" defer></script>
     <script src="tenants.js?v=6" defer></script>
     <script src="rules-admin.js?v=6" defer></script>
-    <script src="rental-accounts.js?v=6" defer></script>
+    <script src="rental-accounts.js?v=7" defer></script>
     <script src="tenant-gate.js?v=2" defer></script>
     <script src="locks.js?v=7" defer></script>
-    <script src="rental-apply.js?v=2" defer></script>
+    <script src="rental-apply.js?v=3" defer></script>
     <script src="welcome.js?v=2" defer></script>
     <script src="users.js?v=2" defer></script>
     <script src="account-delete.js?v=1" defer></script>
@@ -844,6 +844,20 @@
         <header class="ui-modal-head"><h2 class="ui-modal-title" id="filter-modal-title" data-copy="shop.filterTitle"></h2><button class="ui-modal-close" id="filter-modal-close" type="button" data-copy-aria="shop.filterCloseAria"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
         <div class="filter-modal-body ui-modal-body" id="filter-modal-body"></div>
         <div class="filter-modal-foot ui-modal-foot"><button class="admin-ghost-button" id="filter-modal-reset" type="button" data-copy="trade.resetFilters"></button><button class="admin-primary-button" id="filter-modal-apply" type="button" data-copy="shop.filterApply"></button></div>
+      </section>
+    </div>
+    <div class="ui-modal-backdrop" id="rules-agree-modal" hidden>
+      <section class="ui-modal ui-modal--md rules-agree-modal" role="dialog" aria-modal="true" aria-labelledby="rules-agree-title">
+        <header class="ui-modal-head"><h2 class="ui-modal-title" id="rules-agree-title" data-copy="modal.rulesTitle"></h2><button class="ui-modal-close" id="rules-agree-close" type="button" data-copy-aria="modal.close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+        <div class="ui-modal-body rules-agree-body">
+          <div class="rules-agree-list" id="rules-agree-list"></div>
+          <fieldset class="rules-agree-choice">
+            <legend data-copy="modal.rulesHint"></legend>
+            <label class="rules-agree-option"><input type="radio" name="rules-agree" value="no" id="rules-agree-no" checked><span data-copy="modal.rulesDisagree"></span></label>
+            <label class="rules-agree-option"><input type="radio" name="rules-agree" value="yes" id="rules-agree-yes"><span data-copy="modal.rulesAgree"></span></label>
+          </fieldset>
+          <button class="admin-primary-button rules-agree-continue" id="rules-agree-continue" type="button" data-copy="modal.rulesContinue" disabled></button>
+        </div>
       </section>
     </div>
     <div class="ui-modal-backdrop" id="confirm-modal" hidden>
