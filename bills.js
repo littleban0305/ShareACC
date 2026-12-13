@@ -403,8 +403,7 @@
         date: dateLabel(todayYmd(Number(myPlanRequest.requestedAt) || Date.now())), name: planName(myPlanRequest.plan)
       });
     } else if (nextPlan === plan) {
-      const target = plan === "vip" ? "standard" : "vip";
-      info.textContent = text(target === "vip" ? "plan.vipInfo" : "plan.standardInfo", { rent: VIP_RENT, standard: rentOf(myRental), points: VIP_MONTHLY_REWARD, bonus: ON_TIME_REWARD });
+      info.textContent = text("plan.effectiveNote");
     }
     box.replaceChildren(
       buildPlanCard("vip", data.vip, { current: plan === "vip", button: buttonFor("vip") }),

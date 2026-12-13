@@ -1119,8 +1119,7 @@ window.ELOSKIN2_TEXT = {
     nameStandard: "標準方案",
     nameVip: "VIP 方案",
     switching: "{month}起改成{name}",
-    vipInfo: "VIP 方案：月租 NT{rent}，每月準時繳清送 {points} 點，另加準時獎勵 {bonus} 點（逾期不送），可隨時自己改名稱和頭像。管理員同意後下個月 1 號生效。",
-    standardInfo: "標準方案：月租 NT{standard}，準時繳費送 {bonus} 點，名稱和頭像每 7 天免費換一次。管理員同意後下個月 1 號生效。",
+    effectiveNote: "管理員同意後，下個月 1 號生效",
     toVip: "申請升級 VIP",
     toStandard: "申請改回標準方案",
     changeRequested: "{date} 已申請改成{name}，等管理員同意。",
@@ -1338,7 +1337,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.32",
+    copyright: "© 2026 ShareACC v2.8.33",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },
