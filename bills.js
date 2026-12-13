@@ -275,18 +275,22 @@
     return {
       standard: {
         rent: standardRent,
+        // v2.8.28：標準方案列出所有福利；VIP 只列多出來的（第一行說明包含標準方案全部）
         perks: [
-          { text: text("plan.perkShared") },
+          { text: text("plan.perkPremier") },
+          { text: text("plan.perkWelcome", { welcome: WELCOME_REWARD }) },
           { text: text("plan.perkOnTime", { bonus: ON_TIME_REWARD }) },
-          { text: text("plan.perkWelcome", { welcome: WELCOME_REWARD }) }
+          { text: text("plan.perkSkins") },
+          { text: text("plan.perkShop") },
+          { text: text("plan.perkLock") },
+          { text: text("plan.perkSellBack") }
         ]
       },
       vip: {
         rent: VIP_RENT,
         perks: [
-          { text: text("plan.perkShared") },
-          { text: text("plan.perkName"), gold: true },
-          { text: text("plan.perkAvatar"), gold: true }
+          { text: text("plan.perkIncludesStandard") },
+          { text: text("plan.perkNameAvatar"), gold: true }
         ]
       }
     };
