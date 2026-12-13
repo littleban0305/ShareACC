@@ -709,6 +709,13 @@
       gift.dataset.rentalAction = "welcome";
       actions.append(gift);
     }
+    // v2.8.34：讓這位租戶下次打開網站再看一次租借成功視窗（首次 20 點領過就還是「已領取」，不會再送）
+    if (!ended) {
+      const replay = element("button", "admin-ghost-button", text("bills.welcomeReset"));
+      replay.type = "button";
+      replay.dataset.rentalAction = "welcomeReset";
+      actions.append(replay);
+    }
     const edit = element("button", "admin-ghost-button", text("bills.edit"));
     edit.type = "button";
     edit.dataset.rentalAction = "edit";
@@ -807,6 +814,11 @@
       }
       if (rentalAction === "welcome") {
         await giveWelcome(rental);
+        return;
+      }
+      if (rentalAction === "welcomeReset") {
+        await db().collection("welcomeSeen").doc(rental.uid).delete();
+        toast(text("bills.welcomeResetDone", { name: rental.name || "" }));
         return;
       }
       if (rentalAction === "planApprove" || rentalAction === "planDecline") {

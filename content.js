@@ -1194,6 +1194,8 @@ window.ELOSKIN2_TEXT = {
     infoWelcome: "已送首次租借 {points} 點",
     giveWelcome: "送首次租借 {points} 點",
     welcomeAlready: "這位租戶已經送過首次租借點數了。",
+    welcomeReset: "重設歡迎視窗",
+    welcomeResetDone: "{name} 下次打開網站會再看到租借成功視窗",
     alreadyPaid: "這期已經標記收款了。",
     ledgerOnTime: "準時繳 {month} 租金獎勵",
     ledgerVip: "VIP {month} 每月贈點",
@@ -1337,7 +1339,7 @@ window.ELOSKIN2_TEXT = {
     aboutSite: "關於 ShareACC",
     privacy: "隱私權政策",
     prototype: "展示原型說明",
-    copyright: "© 2026 ShareACC v2.8.33",
+    copyright: "© 2026 ShareACC v2.8.34",
     helperOnline: "網站小助理上線中",
     helperOffline: "網站小助理已離線"
   },
