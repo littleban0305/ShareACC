@@ -537,8 +537,21 @@ service cloud.firestore {
       return value is string && value.matches("^20[0-9]{2}-(0[1-9]|1[0-2])$");
     }
 
+    function validPenalty(p) {
+      return p is map
+        && p.keys().hasOnly(["amount", "months", "reason", "waived", "waiveReason", "createdAt", "paidAt", "paidAmount"])
+        && p.keys().hasAll(["amount", "months", "reason", "waived", "waiveReason", "createdAt", "paidAt", "paidAmount"])
+        && p.amount is int && p.amount >= 0 && p.amount <= 250
+        && p.months is int && p.months >= 0 && p.months <= 6
+        && p.reason in ["early", "overdue"]
+        && p.waived is bool
+        && p.waiveReason in ["", "rules", "account"]
+        && p.createdAt is int && p.paidAt is int && p.paidAt >= 0
+        && p.paidAmount is int && p.paidAmount >= 0 && p.paidAmount <= 100000;
+    }
+
     function validRental(data, userId) {
-      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "accountName", "accountAvatar", "accountTradeLockUntil", "createdAt", "updatedAt"])
+      return data.keys().hasOnly(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "planHistory", "accountId", "accountSteamId", "accountTradeUrl", "accountName", "accountAvatar", "accountTradeLockUntil", "leaveMonth", "penalty", "createdAt", "updatedAt"])
         && data.keys().hasAll(["uid", "name", "startMonth", "firstBillMonth", "endMonth", "rent", "sentNotices", "createdAt", "updatedAt"])
         && data.uid == userId
         && data.name is string && data.name.size() > 0 && data.name.size() <= 30
@@ -557,6 +570,9 @@ service cloud.firestore {
         && (!("accountName" in data) || (data.accountName is string && data.accountName.size() <= 100))
         && (!("accountAvatar" in data) || (data.accountAvatar is string && data.accountAvatar.size() <= 300))
         && (!("accountTradeLockUntil" in data) || (data.accountTradeLockUntil is int && data.accountTradeLockUntil >= 0))
+        // v2.8.45：核准「下個月不續租」時記的最後一個月；提前解約／逾期 30 天的違約金（paidAt 0＝還沒收）
+        && (!("leaveMonth" in data) || data.leaveMonth == "" || validMonth(data.leaveMonth))
+        && (!("penalty" in data) || data.penalty == null || validPenalty(data.penalty))
         && data.createdAt is int && data.updatedAt is int;
     }
 
@@ -571,10 +587,13 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
       allow create: if request.auth != null && request.auth.uid == userId
         && exists(/databases/$(database)/documents/rentals/$(userId))
-        && request.resource.data.keys().hasOnly(["uid", "requestedAt"])
+        && request.resource.data.keys().hasOnly(["uid", "requestedAt", "kind", "penalty"])
         && request.resource.data.keys().hasAll(["uid", "requestedAt"])
         && request.resource.data.uid == userId
-        && request.resource.data.requestedAt is int;
+        && request.resource.data.requestedAt is int
+        // v2.8.45：early＝未滿 6 個月的提前解約、normal＝下個月不續租；penalty 是申請時看到的違約金（管理員核准時會重算）
+        && (!("kind" in request.resource.data) || request.resource.data.kind in ["early", "normal"])
+        && (!("penalty" in request.resource.data) || (request.resource.data.penalty is int && request.resource.data.penalty >= 0 && request.resource.data.penalty <= 250));
       allow update: if false;
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
     }

@@ -358,6 +358,23 @@ await check("一般使用者不能改記號", false, () => updateDoc(doc(alice()
 await check("管理員疊加同名物品", true, () => updateDoc(doc(admin(), "listings/L2"), { stock: 3, "steam.assetIds": ["1", "2"], "steam.copies": { 1: { m: "AK (Field-Tested)", d: { f: 0.2 }, i: "" }, 2: { m: "AK (Minimal Wear)", d: { f: 0.1 }, i: "" } }, "steam.shown": "2", updatedAt: now }));
 await check("看不到下架中的商品", false, () => getDoc(doc(alice(), "listings/L2")) .then(() => updateDoc(doc(admin(), "listings/L2"), { listed: false, updatedAt: now })).then(() => getDoc(doc(alice(), "listings/L2"))));
 
+// ----- v2.8.45：最少 6 個月、提前解約違約金 -----
+const fullRental = (extra = {}) => ({ uid: "dave", name: "D", startMonth: "2026-11", firstBillMonth: "2026-12", endMonth: "", rent: 100, sentNotices: [], createdAt: now, updatedAt: now, ...extra });
+const penaltyOf = (extra = {}) => ({ amount: 200, months: 4, reason: "early", waived: false, waiveReason: "", createdAt: now, paidAt: 0, paidAmount: 0, ...extra });
+await check("管理員建租戶（沒有新欄位）", true, () => setDoc(doc(admin(), "rentals/dave"), fullRental()));
+await check("申請的違約金超過 250 不行", false, () => setDoc(doc(dave(), "cancelRequests/dave"), { uid: "dave", requestedAt: now, kind: "early", penalty: 999 }));
+await check("申請種類亂填不行", false, () => setDoc(doc(dave(), "cancelRequests/dave"), { uid: "dave", requestedAt: now, kind: "free" }));
+await check("租戶申請提前解約", true, () => setDoc(doc(dave(), "cancelRequests/dave"), { uid: "dave", requestedAt: now, kind: "early", penalty: 200 }));
+await check("舊的取消申請（沒有種類）還是可以", true, () => setDoc(doc(alice(), "cancelRequests/alice"), { uid: "alice", requestedAt: now }));
+await check("管理員核准提前解約、開違約金", true, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ endMonth: "2027-02", leaveMonth: "", penalty: penaltyOf() })));
+await check("管理員收違約金", true, () => updateDoc(doc(admin(), "rentals/dave"), { "penalty.paidAt": now, "penalty.paidAmount": 200, updatedAt: now }));
+await check("免違約金要選對原因", true, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ endMonth: "2027-02", penalty: penaltyOf({ waived: true, waiveReason: "account" }) })));
+await check("免違約金原因亂填不行", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ penalty: penaltyOf({ waived: true, waiveReason: "lazy" }) })));
+await check("違約金超過 250 不行", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ penalty: penaltyOf({ amount: 300 }) })));
+await check("違約金不能塞別的欄位", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ penalty: penaltyOf({ note: "x" }) })));
+await check("管理員核准下個月不續租", true, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ leaveMonth: "2027-05", penalty: null })));
+await check("不續租月份格式不對不行", false, () => setDoc(doc(admin(), "rentals/dave"), fullRental({ leaveMonth: "五月" })));
+await check("租戶自己不能免違約金", false, () => updateDoc(doc(dave(), "rentals/dave"), { penalty: null }));
 await env.cleanup();
 for (const r of results) console.log(r.join(" | "));
 const failed = results.filter((r) => r[0] === "FAIL").length;

@@ -236,3 +236,15 @@
   .bills-summary-card .bills-due-line,
   .bills-summary-card .bills-due-line * { font-size: 26px !important; }
 }
+
+/* v2.8.45：已付幾個月、提前解約的「免違約金」 */
+.tenant-progress-tag { color: #b9f5ea; background: rgba(45, 212, 191, .12); }
+.bill-waive {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 13px;
+}
+.bill-waive input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+.bill-waive-reason { min-height: 34px; padding: 4px 8px; font-size: 13px; }

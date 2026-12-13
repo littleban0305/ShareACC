@@ -14,6 +14,12 @@
 //   { month: 下個月, plan }，從那個月起帳單用新月租。planHistory 保留每次換方案的月份，所以舊帳單照舊價錢算。
 // v2.6 不是租戶的人看不到規則／帳單／方案（改看「申請租借」頁，rental-apply.js），isTenant() 給 app.js 判斷。
 //   新增租戶只要選使用者、方案、租借帳號：開始月＝這個月、第一期帳單＝下個月、月租照方案，名稱和頭像讀使用者自己的資料。
+// v2.8.45 最少 6 個付費月＋違約金（合約第一條）：
+//   已付幾個月＝有繳費紀錄的月份（試用月沒有帳單所以不算，VIP 月算）。
+//   違約金＝還差幾個月滿 6 個月 × 50 元，最多 250 元（已經出帳的月份照常繳，不算在違約金裡）。
+//   未滿 6 個月：租戶按「提前解約」→ cancelRequests 記 kind "early"；管理員核准（可勾免違約金）→ 租約馬上結束、rentals.penalty 記違約金。
+//   滿 6 個月：按「下個月不續租」→ 管理員核准 → rentals.leaveMonth＝這個月，下個月 1 號起不再出帳，管理員打開網站時自動結束租約。
+//   帳單逾期超過 30 天：管理員打開網站時自動當作提前解約（開違約金、結束租約、通知雙方）。
 (() => {
   const text = window.eloText;
   const $ = (selector) => document.querySelector(selector);
@@ -23,6 +29,11 @@
   const GRACE_LAST_DAY = 7; // 每月 1～7 號繳
   const LATE_FEE_PER_DAY = 5;
   const SUSPEND_AFTER_DAYS = 14; // 逾期超過 14 天可停權
+  const MIN_PAID_MONTHS = 6; // v2.8.45：最少要付 6 個月
+  const PENALTY_PER_MONTH = 50; // 提前解約：每少 1 個月 50 元
+  const PENALTY_MAX = 250; // 最多 250 元
+  const BREACH_AFTER_DAYS = 30; // 逾期超過 30 天自動當作提前解約
+  const WAIVE_REASONS = ["rules", "account"]; // 免違約金的原因：不同意規則修改／帳號非乙方原因無法使用
   const MAX_SENT_NOTICES = 60;
   const MONTH_PATTERN = /^20\d{2}-(0[1-9]|1[0-2])$/;
   const ON_TIME_REWARD = 10; // 準時繳費送的點數
@@ -126,9 +137,64 @@
     return MONTH_PATTERN.test(rental.firstBillMonth || "") ? rental.firstBillMonth : addMonths(rental.startMonth, 1);
   }
 
+  // 最後一期：結束月，或核准「下個月不續租」時記的 leaveMonth（v2.8.45）
+  function endOf(rental) {
+    if (MONTH_PATTERN.test(rental?.endMonth || "")) return rental.endMonth;
+    return MONTH_PATTERN.test(rental?.leaveMonth || "") ? rental.leaveMonth : "";
+  }
+
   function lastBillMonth(rental, today) {
     const current = monthOf(today);
-    return MONTH_PATTERN.test(rental.endMonth || "") && rental.endMonth < current ? rental.endMonth : current;
+    const end = endOf(rental);
+    return end && end < current ? end : current;
+  }
+
+  // ---------- v2.8.45：最少 6 個付費月、違約金 ----------
+
+  // 已經付了幾個月（這次租約的繳費紀錄）
+  function paidMonths(rental, records) {
+    const first = firstBillMonth(rental);
+    const end = endOf(rental);
+    return new Set(records.filter((record) => record.uid === rental.uid && MONTH_PATTERN.test(record.month || "")
+      && record.month >= first && (!end || record.month <= end)).map((record) => record.month)).size;
+  }
+
+  // 到 month 為止出過幾期帳單（繳了沒都算，因為出帳的那幾期本來就要繳）
+  function billedMonths(rental, month) {
+    const first = firstBillMonth(rental);
+    if (month < first) return 0;
+    const [fy, fm] = first.split("-").map(Number);
+    const [y, m] = month.split("-").map(Number);
+    return (y * 12 + m) - (fy * 12 + fm) + 1;
+  }
+
+  // 現在解約要付多少違約金：還差幾個月滿 6 個月 × 50，最多 250
+  function penaltyFor(rental, today = todayYmd()) {
+    const months = Math.max(0, MIN_PAID_MONTHS - billedMonths(rental, monthOf(today)));
+    return { months, amount: Math.min(PENALTY_MAX, months * PENALTY_PER_MONTH) };
+  }
+
+  // 違約金帳單（還沒收、沒有免除的才要繳）
+  function penaltyBill(rental) {
+    const penalty = rental?.penalty;
+    if (!penalty || typeof penalty !== "object" || penalty.waived || !(Number(penalty.amount) > 0)) return null;
+    const paid = Number(penalty.paidAt) > 0;
+    return {
+      penalty: true,
+      month: `penalty-${rental.uid}`,
+      rent: Number(penalty.amount),
+      lateDays: 0,
+      lateFee: 0,
+      total: Number(penalty.amount),
+      status: paid ? "paid" : "due",
+      record: paid ? { amount: Number(penalty.paidAmount) || 0, paidAt: Number(penalty.paidAt), paidDate: todayYmd(Number(penalty.paidAt)), onTime: true, reward: 0 } : null,
+      reason: penalty.reason
+    };
+  }
+
+  function progressText(rental, records) {
+    const paid = paidMonths(rental, records);
+    return paid >= MIN_PAID_MONTHS ? text("plan.paidDone", { count: paid }) : text("plan.paidProgress", { count: paid, min: MIN_PAID_MONTHS });
   }
 
   // 一個月的帳單狀態：paid（已繳）、due（寬限期內）、late（逾期）、overdue（逾期超過 14 天）
@@ -149,6 +215,8 @@
     for (let month = firstBillMonth(rental); month <= last && result.length < 120; month = addMonths(month, 1)) {
       result.push(billFor(rental, month, paid.get(month), today));
     }
+    const penalty = penaltyBill(rental);
+    if (penalty) result.push(penalty);
     return result;
   }
 
@@ -159,10 +227,20 @@
   }
 
   function statusText(bill) {
+    if (bill.penalty) return text(bill.status === "paid" ? "bills.statusPaid" : "bills.penaltyDue");
     if (bill.status === "due") return text("bills.statusDue", { date: dateLabel(graceEnd(bill.month)) });
     if (bill.status === "late") return text("bills.statusLate", { days: bill.lateDays });
     if (bill.status === "overdue") return text("bills.statusOverdue", { days: bill.lateDays });
     return text("bills.statusPaid");
+  }
+
+  function paidText(bill) {
+    if (!bill.penalty) return paidLine(bill.record);
+    return text("bills.penaltyPaidLine", { amount: Number(bill.record.amount || 0).toLocaleString(), date: dateLabel(bill.record.paidDate) });
+  }
+
+  function billLabel(bill) {
+    return bill.penalty ? text("bills.penaltyLabel") : monthLabel(bill.month);
   }
 
   function paidLine(record) {
@@ -172,6 +250,7 @@
   }
 
   function amountText(bill) {
+    if (bill.penalty) return text("bills.amount", { rent: bill.rent });
     return bill.lateFee > 0
       ? text("bills.amountWithFee", { rent: bill.rent, days: bill.lateDays, fee: bill.lateFee, total: bill.total })
       : text("bills.amount", { rent: bill.rent });
@@ -213,12 +292,12 @@
     card.dataset.month = bill.month;
     const head = element("div", "order-head");
     head.append(
-      element("strong", "order-number", monthLabel(bill.month)),
+      element("strong", "order-number", billLabel(bill)),
       element("span", `order-status bill-status-${bill.status}`, statusText(bill))
     );
     card.append(head);
     if (bill.status === "paid") {
-      card.append(element("div", "order-totals", paidLine(bill.record)));
+      card.append(element("div", "order-totals", paidText(bill)));
     } else {
       const totals = element("div", "order-totals");
       totals.append(element("strong", "", amountText(bill)));
@@ -242,7 +321,7 @@
     const plan = planOf(myRental, current);
     const nextPlan = planOf(myRental, next);
     $("#plan-name").textContent = planName(plan);
-    const sub = [text("plan.monthly", { rent: rentFor(myRental, current) }), text("plan.since", { month: monthLabel(myRental.startMonth) })];
+    const sub = [text("plan.monthly", { rent: rentFor(myRental, current) }), text("plan.since", { month: monthLabel(myRental.startMonth) }), progressText(myRental, myBills)];
     if (nextPlan !== plan) sub.push(text("plan.switching", { month: monthLabel(next), name: planName(nextPlan) }));
     $("#plan-sub").textContent = sub.join(" · ");
     const ended = MONTH_PATTERN.test(myRental.endMonth || "");
@@ -254,11 +333,26 @@
       button.hidden = true;
       return;
     }
+    // v2.8.45：管理員已經核准「下個月不續租」
+    if (MONTH_PATTERN.test(myRental.leaveMonth || "")) {
+      $("#plan-cancel-text").textContent = text("plan.leaving", { month: monthLabel(addMonths(myRental.leaveMonth, 1)) });
+      button.hidden = true;
+      return;
+    }
     button.hidden = false;
+    const penalty = penaltyFor(myRental);
     if (myCancel) {
-      $("#plan-cancel-text").textContent = text("plan.requested", { date: dateLabel(todayYmd(Number(myCancel.requestedAt) || Date.now())) });
+      const date = dateLabel(todayYmd(Number(myCancel.requestedAt) || Date.now()));
+      $("#plan-cancel-text").textContent = myCancel.kind === "early"
+        ? text("plan.requestedEarly", { date, amount: Number(myCancel.penalty) || penalty.amount })
+        : text("plan.requested", { date });
       button.textContent = text("plan.withdraw");
       button.dataset.action = "withdraw";
+    } else if (penalty.amount > 0) {
+      // 未滿 6 個月：先講清楚違約金多少，按兩下才送出
+      $("#plan-cancel-text").textContent = text("plan.earlyInfo", { min: MIN_PAID_MONTHS, amount: penalty.amount });
+      button.textContent = text("plan.cancelEarly");
+      button.dataset.action = "cancel";
     } else {
       $("#plan-cancel-text").textContent = text("plan.cancelInfo");
       button.textContent = text("plan.cancel");
@@ -441,7 +535,8 @@
     const button = $("#plan-cancel");
     if (!currentUser || !db() || !myRental) return;
     const action = button.dataset.action;
-    const reset = text(action === "withdraw" ? "plan.withdraw" : "plan.cancel");
+    const early = penaltyFor(myRental).amount > 0;
+    const reset = text(action === "withdraw" ? "plan.withdraw" : early ? "plan.cancelEarly" : "plan.cancel");
     if (action === "cancel" && !armConfirm(button, reset)) return;
     button.classList.remove("is-confirming");
     button.disabled = true;
@@ -449,9 +544,10 @@
     status.textContent = "";
     try {
       const reference = db().collection("cancelRequests").doc(currentUser.uid);
-      if (action === "cancel") await reference.set({ uid: currentUser.uid, requestedAt: Date.now() });
+      const penalty = penaltyFor(myRental);
+      if (action === "cancel") await reference.set({ uid: currentUser.uid, requestedAt: Date.now(), kind: penalty.amount > 0 ? "early" : "normal", penalty: penalty.amount });
       else await reference.delete();
-      toast(text(action === "cancel" ? "plan.cancelSent" : "plan.withdrawn"));
+      toast(text(action === "cancel" ? (penalty.amount > 0 ? "plan.cancelEarlySent" : "plan.cancelSent") : "plan.withdrawn"));
     } catch (error) {
       status.dataset.kind = "error";
       status.textContent = text("plan.cancelError", { message: error.message });
@@ -484,7 +580,7 @@
     $("#bills-total").textContent = total.toLocaleString();
 
     const current = monthOf(today);
-    const ended = MONTH_PATTERN.test(myRental.endMonth || "") && myRental.endMonth < current;
+    const ended = Boolean(endOf(myRental)) && endOf(myRental) < current;
     let sub;
     if (unpaid.length) sub = text("bills.subUnpaid", { count: unpaid.length });
     else if (ended) sub = text("bills.subEnded");
@@ -636,7 +732,7 @@
 
     const plan = planOf(rental, current);
     const nextPlan = planOf(rental, addMonths(current, 1));
-    const info = [text("bills.infoStart", { month: monthLabel(rental.startMonth) }), `${planName(plan)} ${text("bills.infoRent", { rent: rentFor(rental, current) })}`];
+    const info = [text("bills.infoStart", { month: monthLabel(rental.startMonth) }), `${planName(plan)} ${text("bills.infoRent", { rent: rentFor(rental, current) })}`, progressText(rental, adminBills)];
     const account = window.eloAccounts?.label?.(rental.accountId || "");
     info.push(account ? text("bills.infoAccount", { account }) : text("bills.infoNoAccount"));
     if (nextPlan !== plan && !ended) info.push(text("plan.switching", { month: monthLabel(addMonths(current, 1)), name: planName(nextPlan) }));
@@ -644,8 +740,16 @@
     if (planRequest && !ended) info.push(text("plan.adminChangeRequested", { date: dateLabel(todayYmd(Number(planRequest.requestedAt) || Date.now())), name: planName(planRequest.plan) }));
     if (current === rental.startMonth) info.push(text("bills.infoTrial"));
     if (ended) info.push(text("bills.infoEnded", { month: monthLabel(rental.endMonth) }));
-    const cancel = adminCancels.get(rental.uid);
-    if (cancel && !ended) info.push(text("plan.adminRequested", { date: dateLabel(todayYmd(Number(cancel.requestedAt) || Date.now())) }));
+    const leaving = !ended && MONTH_PATTERN.test(rental.leaveMonth || "");
+    if (leaving) info.push(text("plan.adminLeaving", { month: monthLabel(addMonths(rental.leaveMonth, 1)) }));
+    const cancel = !ended && !leaving ? adminCancels.get(rental.uid) : null;
+    // v2.8.45：違約金照現在重算（不看申請時存的數字），還沒滿 6 個月就是提前解約
+    const penaltyNow = cancel ? penaltyFor(rental, today) : null;
+    if (cancel) {
+      const date = dateLabel(todayYmd(Number(cancel.requestedAt) || Date.now()));
+      info.push(penaltyNow.amount > 0 ? text("plan.adminRequestedEarly", { date, amount: penaltyNow.amount }) : text("plan.adminRequested", { date }));
+    }
+    if (rental.penalty?.waived) info.push(text("bills.penaltyWaived", { reason: text(`bills.waive_${rental.penalty.waiveReason}`) }));
     const welcome = adminRewards.get(`${rental.uid}_welcome`);
     if (welcome) info.push(text("bills.infoWelcome", { points: Number(welcome.amount) || 0 }));
     card.append(element("div", "order-buyer", info.join(" · ")));
@@ -656,7 +760,7 @@
         const row = element("div", `bill-row bill-${bill.status}`);
         row.dataset.month = bill.month;
         const label = element("div", "bill-row-label");
-        label.append(element("strong", "", monthLabel(bill.month)), element("span", `order-status bill-status-${bill.status}`, statusText(bill)), element("span", "bill-row-amount", amountText(bill)));
+        label.append(element("strong", "", billLabel(bill)), element("span", `order-status bill-status-${bill.status}`, statusText(bill)), element("span", "bill-row-amount", amountText(bill)));
         const input = document.createElement("input");
         input.type = "number";
         input.min = "0";
@@ -664,7 +768,7 @@
         input.inputMode = "numeric";
         input.className = "order-admin-note-input bill-amount-input";
         input.value = String(bill.total);
-        input.setAttribute("aria-label", text("bills.amountAria", { month: monthLabel(bill.month) }));
+        input.setAttribute("aria-label", text("bills.amountAria", { month: billLabel(bill) }));
         const button = element("button", "admin-primary-button", text("bills.markPaid"));
         button.type = "button";
         button.dataset.billAction = "paid";
@@ -682,8 +786,8 @@
         const row = element("div", "bill-row bill-paid");
         row.dataset.month = bill.month;
         row.append(
-          element("strong", "", monthLabel(bill.month)),
-          element("span", "bill-row-amount", paidLine(bill.record))
+          element("strong", "", billLabel(bill)),
+          element("span", "bill-row-amount", paidText(bill))
         );
         const undo = element("button", "admin-faq-delete", text("bills.undoPaid"));
         undo.type = "button";
@@ -695,6 +799,38 @@
     }
 
     const actions = element("div", "order-actions");
+    if (cancel) {
+      if (penaltyNow.amount > 0) {
+        // 提前解約：可以勾「免違約金」並選原因（合約寫的兩種情況）
+        const waive = element("label", "bill-waive");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.dataset.waive = "";
+        const select = document.createElement("select");
+        select.className = "admin-select bill-waive-reason";
+        select.dataset.waiveReason = "";
+        WAIVE_REASONS.forEach((reason) => {
+          const option = element("option", "", text(`bills.waive_${reason}`));
+          option.value = reason;
+          select.append(option);
+        });
+        waive.append(box, element("span", "", text("bills.waive")), select);
+        actions.append(waive);
+      }
+      const approve = element("button", "admin-primary-button", penaltyNow.amount > 0 ? text("plan.approveEarly", { amount: penaltyNow.amount }) : text("plan.approveLeave"));
+      approve.type = "button";
+      approve.dataset.rentalAction = "cancelApprove";
+      const decline = element("button", "admin-ghost-button", text("plan.decline"));
+      decline.type = "button";
+      decline.dataset.rentalAction = "cancelDecline";
+      actions.append(approve, decline);
+    }
+    if (leaving) {
+      const stay = element("button", "admin-ghost-button", text("plan.stay"));
+      stay.type = "button";
+      stay.dataset.rentalAction = "stay";
+      actions.append(stay);
+    }
     if (planRequest && !ended) {
       const approve = element("button", "admin-primary-button", text("plan.approve", { name: planName(planRequest.plan) }));
       approve.type = "button";
@@ -803,10 +939,21 @@
         if (adminCancels.has(rental.uid)) await db().collection("cancelRequests").doc(rental.uid).delete().catch(() => {});
         return;
       }
+      if (rentalAction === "cancelApprove" || rentalAction === "cancelDecline") {
+        await answerCancel(rental, rentalAction === "cancelApprove", card);
+        return;
+      }
+      if (rentalAction === "stay") {
+        await rentalReference.update({ leaveMonth: "", updatedAt: Date.now() });
+        return;
+      }
       if (rentalAction === "resume") {
         // 原本的帳號已經給別人了就先拿掉，請管理員按「修改」重新指派
         const taken = rental.accountId && !window.eloAccounts?.isFree?.(rental.accountId, rental.uid);
-        await rentalReference.update(taken ? { endMonth: "", accountId: "", updatedAt: Date.now() } : { endMonth: "", updatedAt: Date.now() });
+        const reset = { endMonth: "", leaveMonth: "", updatedAt: Date.now() };
+        // v2.8.45：恢復租約時，還沒收的違約金一起拿掉（收過的留著當紀錄）
+        if (rental.penalty && !(Number(rental.penalty.paidAt) > 0)) reset.penalty = null;
+        await rentalReference.update(taken ? { ...reset, accountId: "" } : reset);
         if (taken) {
           await window.eloAccounts.sync(rental.uid, "");
           toast(text("bills.resumeNoAccount"));
@@ -838,6 +985,15 @@
       }
 
       const month = row.dataset.month;
+      // v2.8.45：違約金的收款記在租戶資料的 penalty 裡
+      if (month.startsWith("penalty-")) {
+        const now = Date.now();
+        await rentalReference.update(billAction === "undo"
+          ? { "penalty.paidAt": 0, "penalty.paidAmount": 0, updatedAt: now }
+          : { "penalty.paidAt": now, "penalty.paidAmount": amount, updatedAt: now });
+        if (billAction !== "undo") await notify(rental.uid, text("bills.penaltyPaidTitle"), text("bills.penaltyPaidBody", { amount: amount.toLocaleString() }), `${rental.uid}_penalty`);
+        return;
+      }
       const billReference = db().collection("bills").doc(`${rental.uid}_${month}`);
       if (billAction === "undo") {
         await billReference.delete();
@@ -916,6 +1072,64 @@
     }
   });
 
+  // v2.8.45 核准／拒絕取消訂閱：違約金照現在重算。未滿 6 個月＝提前解約（馬上結束、開違約金，可免除）；滿了＝這個月底結束
+  async function answerCancel(rental, approve, card) {
+    if (!adminCancels.has(rental.uid)) return;
+    const today = todayYmd();
+    const current = monthOf(today);
+    const penalty = penaltyFor(rental, today);
+    const now = Date.now();
+    let key = "plan.notifyCancelDeclined";
+    const values = { amount: penalty.amount, month: monthLabel(addMonths(current, 1)) };
+    if (approve) {
+      if (penalty.amount > 0) {
+        const waived = Boolean(card.querySelector("[data-waive]")?.checked);
+        const reason = card.querySelector("[data-waive-reason]")?.value || "";
+        await db().collection("rentals").doc(rental.uid).update({
+          endMonth: current,
+          leaveMonth: "",
+          penalty: { amount: penalty.amount, months: penalty.months, reason: "early", waived, waiveReason: waived && WAIVE_REASONS.includes(reason) ? reason : "", createdAt: now, paidAt: 0, paidAmount: 0 },
+          updatedAt: now
+        });
+        key = waived ? "plan.notifyEarlyWaived" : "plan.notifyEarly";
+      } else {
+        await db().collection("rentals").doc(rental.uid).update({ leaveMonth: current, updatedAt: now });
+        key = "plan.notifyLeave";
+      }
+    }
+    await db().collection("cancelRequests").doc(rental.uid).delete();
+    await notify(rental.uid, text(`${key}Title`, values), text(`${key}Body`, values), `${rental.uid}_cancel_${current}`);
+  }
+
+  // v2.8.45 管理員打開網站時：
+  //   - 帳單逾期超過 30 天 → 當作提前解約（開違約金、結束租約、通知租戶和管理員）
+  //   - 核准過「下個月不續租」、月份已經過了 → 正式結束租約（拿回帳號）
+  async function closeRentals(today) {
+    const current = monthOf(today);
+    for (const rental of adminRentals) {
+      if (MONTH_PATTERN.test(rental.endMonth || "")) continue;
+      const reference = db().collection("rentals").doc(rental.uid);
+      if (MONTH_PATTERN.test(rental.leaveMonth || "") && rental.leaveMonth < current) {
+        await reference.update({ endMonth: rental.leaveMonth, leaveMonth: "", updatedAt: Date.now() });
+        continue;
+      }
+      const late = billsFor(rental, adminBills, today).find((bill) => !bill.penalty && bill.status !== "paid" && bill.lateDays > BREACH_AFTER_DAYS);
+      if (!late) continue;
+      const penalty = penaltyFor(rental, today);
+      const now = Date.now();
+      await reference.update({
+        endMonth: current,
+        leaveMonth: "",
+        penalty: { amount: penalty.amount, months: penalty.months, reason: "overdue", waived: false, waiveReason: "", createdAt: now, paidAt: 0, paidAmount: 0 },
+        updatedAt: now
+      });
+      if (adminCancels.has(rental.uid)) await db().collection("cancelRequests").doc(rental.uid).delete().catch(() => {});
+      const values = { month: monthLabel(late.month), days: late.lateDays, amount: penalty.amount, name: window.eloTenants?.nameOf?.(rental.uid) || rental.name || "" };
+      await notify(rental.uid, text("bills.breachTitle", values), text(penalty.amount > 0 ? "bills.breachBody" : "bills.breachBodyNoFee", values), `${rental.uid}_breach`);
+      await notify("admin", text("bills.breachAdminTitle", values), text("bills.breachAdminBody", values), `${rental.uid}_breach`);
+    }
+  }
+
   // 同意／拒絕換方案：同意就從下個月 1 號起改用新方案（同一個月重複同意會蓋掉前一次）
   async function answerPlanRequest(rental, approve) {
     const request = adminPlanRequests.get(rental.uid);
@@ -965,11 +1179,12 @@
     noticesRunning = true;
     try {
       const today = todayYmd();
+      await closeRentals(today);
       for (const rental of adminRentals) {
         const sent = Array.isArray(rental.sentNotices) ? rental.sentNotices : [];
         const newKeys = [];
         for (const bill of billsFor(rental, adminBills, today)) {
-          if (bill.status === "paid") continue;
+          if (bill.status === "paid" || bill.penalty) continue;
           const kind = bill.status === "overdue" ? "overdue" : bill.status === "late" ? "late" : "bill";
           if (sent.includes(`${bill.month}:${kind}`)) continue;
           const values = { month: monthLabel(bill.month), rent: bill.rent, date: dateLabel(graceEnd(bill.month)), days: bill.lateDays, total: bill.total };
@@ -1149,6 +1364,7 @@
     planRequest: (uid) => adminPlanRequests.get(uid) || null,
     planOf,
     planName,
+    progress: (rental) => progressText(rental, adminBills),
     currentMonth: () => monthOf(todayYmd()),
     openForm: () => { if (canAdmin()) openForm(null); },
     adminRentalsLoaded: () => adminRentalsLoaded,
@@ -1161,7 +1377,7 @@
       if (!myRentalLoaded) return "loading";
       if (!myRental) return "";
       const today = todayYmd();
-      const end = myRental.endMonth || "";
+      const end = endOf(myRental);
       const ended = MONTH_PATTERN.test(end) && end < monthOf(today);
       const unpaid = billsFor(myRental, myBills, today).some((bill) => bill.status !== "paid");
       return ended && !unpaid ? "" : "blocked";

@@ -126,8 +126,12 @@
     head.append(person, badge(pendingCount((uid) => uid === rental.uid)));
     const info = element("span", "tenant-card-info");
     info.append(billTag(rental));
+    // v2.8.45：已付幾個月（最少 6 個月）
+    const progress = window.eloBills?.progress?.(rental);
+    if (progress) info.append(element("span", "order-status tenant-progress-tag", progress));
     if (window.eloBills?.planOf?.(rental, window.eloBills.currentMonth()) === "vip") info.append(element("span", "order-status tenant-vip-tag", text("plan.tagVip")));
-    if (!rental.endMonth && window.eloBills?.cancelRequested?.(rental.uid)) info.append(element("span", "order-status bill-status-late", text("plan.tagRequested")));
+    if (!rental.endMonth && !rental.leaveMonth && window.eloBills?.cancelRequested?.(rental.uid)) info.append(element("span", "order-status bill-status-late", text("plan.tagRequested")));
+    if (!rental.endMonth && rental.leaveMonth) info.append(element("span", "order-status bill-status-late", text("plan.tagLeaving")));
     const planRequest = !rental.endMonth && window.eloBills?.planRequest?.(rental.uid);
     if (planRequest) info.append(element("span", "order-status bill-status-late", text(planRequest.plan === "vip" ? "plan.tagChangeVip" : "plan.tagChangeStandard")));
     info.append(element("span", "tenant-card-points", balanceText(rental.uid)));
