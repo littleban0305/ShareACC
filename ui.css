@@ -279,15 +279,21 @@ body.filter-modal-open { overflow: hidden; }
   /* 舊主題在手機上會把最後一張藏起來（2 個商品只剩 1 張），這裡取消 */
   .featured-grid .product-card:last-child { display: block !important; }
   .featured-grid .product-card:last-child::after { display: none !important; }
+  /* v2.8.27：「看更多」箭頭移回原位，疊在商品列最右邊（滑動時固定不動，在卡片上下中間，不擋愛心） */
   .home-market-more {
-    position: static !important;
-    width: 100% !important;
-    height: 48px;
-    aspect-ratio: auto !important;
-    margin-top: 12px;
-    transform: none !important;
+    position: absolute !important;
+    z-index: 3;
+    top: calc(50% - 2px) !important;
+    right: 6px !important;
+    width: 42px !important;
+    height: 42px !important;
+    aspect-ratio: 1 !important;
+    margin: 0 !important;
+    transform: translateY(-50%) !important;
+    background: rgba(23, 35, 42, .92) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
   }
-  .home-market-more:hover { transform: none !important; }
+  .home-market-more:hover { transform: translateY(-50%) !important; }
 
   /* 底部分頁列：只用底色標出目前頁面，拿掉跑到格子上方的小橫線 */
   .main-nav .nav-link.active::before { display: none !important; }
